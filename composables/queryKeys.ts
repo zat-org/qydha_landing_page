@@ -50,6 +50,7 @@ export const appKeys = {
   tournamentAcceptedTeams: "getTournamnetAcceptedTeamsJoinRequest",
   tournamentAcceptedSingles: "getTournamnetAcceptedSingleJoinRequest",
   tournamentStatistics: (id: string) => `getTournamentStatistics-${id}`,
+  mainApplicationStatistics: "getMainApplicationStatistics",
   allTournaments: "getAllTournament",
   adminTourRequests: "AdminTourReqests",
   organizerTourRequests: "OrganizerTourReqests",

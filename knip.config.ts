@@ -6,6 +6,8 @@ const config: KnipConfig = {
     '.output/**',
     // Referenced in nuxt.config.ts css array
     'assets/css/main.css',
+    // Loaded with node --require from scripts/dev.mjs, not imported
+    'scripts/dev-ignore-aborted.cjs',
   ],
   ignoreExportsUsedInFile: true,
   // Nuxt 4 Knip plugin expects app/ dir; this project uses root srcDir

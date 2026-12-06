@@ -5,14 +5,15 @@
   },
   "scripts": {
     "build": "node --max-old-space-size=4096 ./node_modules/nuxt/bin/nuxt.mjs build",
-    "dev": "nuxt dev --host",
+    "dev": "node scripts/dev.mjs",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "knip": "knip",
-    "simulate:join": "node --env-file=.env scripts/simulate-mobile-team-join.mjs"
+    "simulate:join": "node --env-file=.env scripts/simulate-mobile-team-join.mjs",
+    "promo:bulk": "node scripts/bulk-promo-by-phone.mjs"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.0.0",
