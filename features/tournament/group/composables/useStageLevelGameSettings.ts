@@ -2,7 +2,10 @@ import type {
   StageLevelGameSettings,
   UpdateLevelGameSettingsBody,
 } from "~/features/tournament/models/tournamentRound";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
 import { appKeys } from "~/composables/queryKeys";
+import { useManualAppQuery } from "~/features/tournament/shared/composables/useManualAppQuery";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 
 export function useStageLevelGameSettings() {
   const { $api } = useNuxtApp();
@@ -11,14 +14,18 @@ export function useStageLevelGameSettings() {
     const tournamentId = ref("");
     const stageId = ref("");
     const { data, pending, error, refresh, status, execute } =
-      useAppApiData<StageLevelGameSettings[]>(
-        appKeys.match("stageLevelsGameSettings"),
-        () =>
+      useManualAppQuery<StageLevelGameSettings[]>({
+        queryKey: () =>
+          appKeys.match(
+            "stageLevelsGameSettings",
+            tournamentId.value,
+            stageId.value,
+          ),
+        queryFn: () =>
           $api(
             `/tournaments/${tournamentId.value}/stages/${stageId.value}/levels/game-settings`,
           ),
-        { immediate: false },
-      );
+      });
 
     const fetchREQ = async (_tournamentId: string, _stageId: string) => {
       tournamentId.value = _tournamentId;
@@ -29,26 +36,24 @@ export function useStageLevelGameSettings() {
     return { data, pending, error, refresh, status, fetchREQ };
   };
 
-  const updateLevelGameSettings = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      _tournamentId: string,
-      _stageId: string,
-      level: number,
-      body: UpdateLevelGameSettingsBody,
-    ) => {
-      await execute(async () => {
+  const updateLevelGameSettings = () =>
+    useTournamentMutation(
+      async (
+        _tournamentId: string,
+        _stageId: string,
+        level: number,
+        body: UpdateLevelGameSettingsBody,
+      ) => {
         await $api(
           `/tournaments/${_tournamentId}/stages/${_stageId}/levels/${level}/game-settings`,
           { method: "put", body },
         );
-        await refreshAppData(appKeys.match("stageLevelsGameSettings"));
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: () =>
+          invalidateAppQueries(appKeys.match("stageLevelsGameSettings")),
+      },
+    );
 
   return {
     getLevelsGameSettings,

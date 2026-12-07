@@ -8,6 +8,10 @@ import {
 } from "~/features/tournament/models/tournamentRequest";
 import { TournamentPrizeCurrency } from "~/features/tournament/models/tournamentPrize";
 import { TournamentType } from "~/features/tournament/models/tournamenetType";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 
 type TournamentRequestsPage = getTournamentRequestResponse["data"];
 
@@ -67,22 +71,15 @@ export const useTournamentRequest = () => {
   const { $api } = useNuxtApp();
 
   const invalidateTournamentRequestList = async () => {
-    const prefix = `${appKeys.adminTourRequests}:`;
-    const isListKey = (key: string) =>
-      key === appKeys.adminTourRequests || key.startsWith(prefix);
-    const nuxtApp = useNuxtApp();
-    const keys = Object.keys(nuxtApp.payload.data ?? {}).filter(isListKey);
-    clearNuxtData((key) => isListKey(String(key)));
-    if (keys.length) {
-      await refreshNuxtData(keys);
-    }
+    await Promise.all([
+      invalidateAppQueries(appKeys.adminTourRequests.root),
+      invalidateAppQueries(appKeys.organizerTourRequests.root),
+    ]);
   };
 
-  const AddTournamentRequest = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_body: TournamentCreationRequest) => {
-      await execute(async () => {
+  const AddTournamentRequest = () =>
+    useTournamentMutation(
+      async (_body: TournamentCreationRequest) => {
         const body = new FormData();
         body.append("title", _body.title);
         body.append("description", _body.description);
@@ -133,7 +130,6 @@ export const useTournamentRequest = () => {
         body.append("location", JSON.stringify(_body.location));
         if (_body.logo) body.append("logo", _body.logo);
         _body.sponsors.forEach((sponsor, index) => {
-          console.log(`Sponsor ${index}:`, sponsor.name, sponsor.size, "bytes");
           body.append(`sponsors[${index}]`, sponsor);
         });
         body.append("prizes", JSON.stringify(_body.prizes));
@@ -153,25 +149,26 @@ export const useTournamentRequest = () => {
           method: "post",
           body,
         });
-        await invalidateTournamentRequestList();
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: () => invalidateTournamentRequestList() },
+    );
 
-  const OrganizerCancelRequest = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_id: string) => {
-      await execute(async () => {
+  const OrganizerCancelRequest = () =>
+    useTournamentMutation(
+      async (_id: string) => {
         await $api(`/tournaments/creation-requests/${_id}/cancel`, {
           method: "post",
         });
-        await invalidateTournamentRequestList();
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async (_data, [id]) => {
+          await Promise.all([
+            invalidateTournamentRequestList(),
+            invalidateAppQueries(appKeys.adminTourRequests.detail(id)),
+          ]);
+        },
+      },
+    );
 
   const AdminGetTournamentRequests = (
     params: Ref<GetTournamentRequestParams>,
@@ -187,59 +184,64 @@ export const useTournamentRequest = () => {
       },
     );
 
-    const { data, status, pending } = useAppApiData<TournamentRequestsPage>(
-      () => buildAppDataKey(appKeys.adminTourRequests, toCreationRequestListQuery(params.value)),
-      () =>
+    const { data, status, pending } = useAppQuery<TournamentRequestsPage>({
+      queryKey: () =>
+        appKeys.adminTourRequests.list(
+          toCreationRequestListQuery(params.value),
+        ),
+      queryFn: () =>
         $api("tournaments/creation-requests", {
           query: toCreationRequestListQuery(params.value),
         }),
-      { watch: [params] },
-    );
+    });
     return { data, status, pending };
   };
 
-  const AdminApproveRequest = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_id: string) => {
-      await execute(async () => {
+  const AdminApproveRequest = () =>
+    useTournamentMutation(
+      async (_id: string) => {
         await $api(`/tournaments/creation-requests/${_id}/approve`, {
           method: "post",
         });
-        await invalidateTournamentRequestList();
-        clearNuxtData((key) => key.startsWith("getAllTournament"));
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async (_data, [id]) => {
+          await Promise.all([
+            invalidateTournamentRequestList(),
+            invalidateAppQueries(appKeys.adminTourRequests.detail(id)),
+            invalidateAppQueries(appKeys.allTournaments),
+          ]);
+        },
+      },
+    );
 
-  const AdminRejectRequest = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_id: string) => {
-      await execute(async () => {
+  const AdminRejectRequest = () =>
+    useTournamentMutation(
+      async (_id: string) => {
         await $api(`/tournaments/creation-requests/${_id}/reject`, {
           method: "post",
         });
-        await invalidateTournamentRequestList();
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async (_data, [id]) => {
+          await Promise.all([
+            invalidateTournamentRequestList(),
+            invalidateAppQueries(appKeys.adminTourRequests.detail(id)),
+          ]);
+        },
+      },
+    );
 
   const AdminGetSingleTournamentRequest = (id: string) => {
-    return useAppLazyApiData<DetailTournamentRequest>(
-      appKeys.adminSingleTourRequest(id),
-      () => $api(`/tournaments/creation-requests/${unref(id)}`),
-      { server: false },
-    );
+    return useAppQuery<DetailTournamentRequest>({
+      queryKey: () => appKeys.adminTourRequests.detail(unref(id)),
+      queryFn: () => $api(`/tournaments/creation-requests/${unref(id)}`),
+    });
   };
 
   const updateTournamentRequest = (id: string) => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchReq = async (_body: UpdateTournamentCreationRequest) => {
-      await execute(async () => {
+    const mutation = useTournamentMutation(
+      async (_body: UpdateTournamentCreationRequest) => {
         const body = new FormData();
         body.append("title", _body.title);
         body.append("description", _body.description);
@@ -317,10 +319,11 @@ export const useTournamentRequest = () => {
           method: "put",
           body,
         });
-        await invalidateTournamentRequestList();
-        await refreshAppData(appKeys.adminSingleTourRequest(id));
-      });
-    };
+      },
+      // admin root already covers the single-request detail key
+      { onSuccess: () => invalidateTournamentRequestList() },
+    );
+    const { pending, status, error, fetchREQ: fetchReq } = mutation;
     return { pending, status, error, fetchReq };
   };
 

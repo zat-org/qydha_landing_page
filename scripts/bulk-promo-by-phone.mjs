@@ -26,129 +26,55 @@ const CONFIG = {
   role: "User",
   concurrency: 3,
   staggerMs: 150,
-  /** Promo assigned to each resolved user */
+  /** Promo assigned to each resolved user (ignored when createPromo=false) */
   promoCode: "survey 10",
   promoDays: 10,
-  /** Phone list from phone.txt (duplicates removed at runtime) */
+  /** false = only resolve phone → userId (no promo create) */
+  createPromo: true,
+  /** Append-only human log: phone - userId - username - sent - date */
+  sendLogFile: path.join(__dirname, "out", "promo-send-log.txt"),
+  /** Phone list (spaces/+/00 ok; duplicates removed at runtime) */
   phones: [
-    "966542466611",
-    "966553821188",
-    "966553996629",
-    "966546882926",
-    "966553832569",
-    "966562353930",
-    "966583382828",
-    "96598893011",
-    "96599050241",
-    "966567993732",
-    "218911711631",
-    "966553106015",
-    "966507848872",
-    "966550388819",
-    "9660555384054",
-    "971559559116",
-    "966536397776",
-    "966557088743",
-    "966508057736",
-    "966502199085",
-    "966537559952",
-    "96565657449",
-    "9660553294231",
-    "966577556954",
-    "96598505552",
-    "966534426847",
-    "9660530207370",
-    "966503401823",
-    "966508601986",
-    "966564046373",
-    "9660562811461",
-    "966568330289",
-    "966566185982",
-    "966537596951",
-    "9660583389672",
-    "966555372095",
-    "966555237726",
-    "966590995119",
-    "966540998145",
-    "966537111719",
-    "966501516380",
-    "966507622337",
-    "966551511451",
-    "966557921455",
-    "9660558573396",
-    "966506644143",
-    "966534036816",
-    "97333323220",
-    "966503488835",
-    "966541403733",
-    "96560007682",
-    "96555188650",
-    "966503472854",
-    "966503462887",
-    "962780660491",
-    "96596622043",
-    "971529965467",
-    "966533570005",
-    "966598588298",
-    "9660557976608",
-    "971562553835",
-    "9660533891033",
-    "9660578224296",
-    "966542335055",
-    "966507442147",
-    "966502272755",
-    "966541862050",
-    "966554096296",
-    "9660507684008",
-    "966556311682",
-    "966560671505",
-    "966545249491",
-    "966542195004",
-    "966570776902",
-    "966508520626",
-    "966501163945",
-    "966551174409",
-    "966505764162",
-    "966558222600",
-    "966500628375",
-    "966562729078",
-    "9660595009779",
-    "966533198718",
-    "966557160012",
-    "966507435352",
-    "966505333301",
-    "966530453425",
-    "966566912976",
-    "966555223664",
-    "9660551013713",
-    "96555991000",
-    "966505544144",
-    "966559886777",
-    "966530550249",
-    "96407726671566",
-    "966537011806",
-    "966531861694",
-    "966558583085",
-    "9660555697684",
-    "966556991866",
-    "966583021034",
-    "9660549038275",
-    "966533682334",
-    "96597352901",
-    "966569697191",
-    "966543085808",
-    "9660508268238",
-    "966597000022",
-    "966545032526",
-    "97450636624",
-    "966535112129",
-    "966504478108",
-    "966538387988",
-    "966503148170",
-    "966565372662",
-    "966541288844",
-    "966568064088",
-    "966501231209",
+    "+966558277800",
+    "+966554105506",
+    "966550887766",
+    "966 0570576422",
+    "0555872887",
+    "966551553611",
+    "0583388399",
+    "+965 94749911",
+    "966546178180",
+    "0500437523",
+    "0557817029",
+    "+966534764593",
+    "966509139221",
+    "552813491",
+    "966566720136",
+    "966537701840",
+    "+966594143170",
+    "+965 67750893",
+    "966549328084",
+    "00966562387346",
+    "+966540448989",
+    "+966502148008",
+    "00966566399255",
+    "0536890284",
+    "+966502590376",
+    "+9660533756054",
+    "966569131356",
+    "00966543508393",
+    "966538334921",
+    "00966531485967",
+    "971505204535",
+    "966557488445",
+    "+966532741991",
+    "+96653117319",
+    "+966531173197",
+    "966555758880",
+    "+966552517996",
+    "966535074523",
+    "0565596865",
+    "50076873",
   ],
 };
 // ────────────────────────────────────────────────────────────────────────────
@@ -266,30 +192,48 @@ function digitsOnly(value) {
   return String(value || "").replace(/\D/g, "");
 }
 
+/** Strip intl dial prefix 00… → country code digits. */
+function stripIntlPrefix(digits) {
+  let n = digits;
+  while (n.startsWith("00")) n = n.slice(2);
+  return n;
+}
+
+function normalizeNational(digits) {
+  let n = stripIntlPrefix(digits);
+
+  // 9660XXXXXXXXX → national 5XXXXXXXX
+  if (n.startsWith("9660") && n.length >= 13) return n.slice(4);
+  if (n.startsWith("966") && n.length >= 12) return n.slice(3);
+
+  // 965… Kuwait local 8 digits
+  if (n.startsWith("965") && n.length >= 11) return n.slice(3);
+
+  // 971… UAE
+  if (n.startsWith("971") && n.length >= 12) return n.slice(3);
+
+  // local trunk 0 (05XXXXXXXX)
+  if (n.startsWith("0") && n.length >= 10) return n.slice(1);
+
+  return n;
+}
+
 /** SA-style phone search variants. */
 function phoneVariants(raw) {
   const original = String(raw || "").trim();
   if (!original) return [];
 
-  const digits = digitsOnly(original);
+  const digits = stripIntlPrefix(digitsOnly(original));
   const variants = new Set();
   const push = (v) => {
     if (v) variants.add(v);
   };
 
-  push(original);
+  push(original.replace(/\s+/g, ""));
   push(digits);
+  push(`+${digits}`);
 
-  let national = digits;
-
-  // 9660XXXXXXXXX → drop country + trunk 0
-  if (national.startsWith("9660") && national.length >= 13) {
-    national = national.slice(4);
-  } else if (national.startsWith("966") && national.length >= 12) {
-    national = national.slice(3);
-  } else if (national.startsWith("0") && national.length >= 10) {
-    national = national.slice(1);
-  }
+  const national = normalizeNational(digits);
 
   // SA mobile 5XXXXXXXX
   if (/^5\d{8}$/.test(national)) {
@@ -299,30 +243,45 @@ function phoneVariants(raw) {
     push(national);
   }
 
-  // Other GCC / intl: keep +digits and digits
-  if (digits) {
-    push(`+${digits}`);
+  // KW mobile 8 digits (often 5/6/9…)
+  if (/^[569]\d{7}$/.test(national) && !digits.startsWith("966")) {
+    push(`+965${national}`);
+    push(`965${national}`);
+    push(national);
+  }
+
+  // UAE mobile 5XXXXXXXX
+  if (/^5\d{8}$/.test(national) && digits.startsWith("971")) {
+    push(`+971${national}`);
+    push(`971${national}`);
   }
 
   return [...variants];
 }
 
 function phonesEqual(a, b) {
-  const da = digitsOnly(a);
-  const db = digitsOnly(b);
+  const da = stripIntlPrefix(digitsOnly(a));
+  const db = stripIntlPrefix(digitsOnly(b));
   if (!da || !db) return false;
   if (da === db) return true;
 
   const norm = (d) => {
-    let n = d;
-    if (n.startsWith("9660") && n.length >= 13) n = n.slice(4);
-    else if (n.startsWith("966") && n.length >= 12) n = n.slice(3);
-    else if (n.startsWith("0") && n.length >= 10) n = n.slice(1);
-    // drop leftover trunk 0 (0555… → 555…)
+    let n = normalizeNational(d);
     if (n.startsWith("0") && n.length === 10) n = n.slice(1);
     return n;
   };
   return norm(da) === norm(db);
+}
+
+/** Prefer normalized key so 00966… / 05… / +966… collapse. */
+function phoneDedupeKey(phone) {
+  const digits = stripIntlPrefix(digitsOnly(phone));
+  const national = normalizeNational(digits);
+  if (/^5\d{8}$/.test(national)) return `966${national}`;
+  if (/^[569]\d{7}$/.test(national) && !digits.startsWith("966")) {
+    return `965${national}`;
+  }
+  return digits;
 }
 
 function unwrapItems(payload) {
@@ -381,14 +340,6 @@ async function createPromo(adminJwt, { code, userId, numberOfDays, expireAt }) {
   });
 }
 
-/** Prefer SA-normalized form so 9660… and 966… collapse. */
-function phoneDedupeKey(phone) {
-  let n = digitsOnly(phone);
-  if (n.startsWith("9660") && n.length >= 13) n = "966" + n.slice(4);
-  else if (n.startsWith("9640") && n.length >= 14) n = "964" + n.slice(4);
-  return n;
-}
-
 function dedupePhones(phones) {
   const seen = new Set();
   const unique = [];
@@ -431,6 +382,102 @@ function ensureOutDir() {
   return outDir;
 }
 
+const LOG_HEADER =
+  "phone - userId - username - sent - date - code - note\n";
+
+function formatLogLine({
+  phone,
+  userId,
+  username,
+  sent,
+  date,
+  code = "",
+  note = "",
+}) {
+  return [
+    phone || "",
+    userId || "",
+    username || "",
+    sent,
+    date,
+    code || "",
+    note || "",
+  ].join(" - ");
+}
+
+/** Load already-sent keys from append log (by userId + phone dedupe key). */
+function loadSentIndex(logPath) {
+  const byUserId = new Map();
+  const byPhone = new Map();
+  if (!fs.existsSync(logPath)) return { byUserId, byPhone };
+
+  const lines = fs.readFileSync(logPath, "utf8").split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("phone -")) continue;
+    const parts = trimmed.split(" - ").map((p) => p.trim());
+    if (parts.length < 5) continue;
+    const [phone, userId, username, sent, date] = parts;
+    if (String(sent).toLowerCase() !== "yes") continue;
+    const row = { phone, userId, username, sent, date };
+    if (userId) byUserId.set(userId, row);
+    const key = phoneDedupeKey(phone);
+    if (key) byPhone.set(key, row);
+  }
+  return { byUserId, byPhone };
+}
+
+function appendSendLog(logPath, rows) {
+  ensureOutDir();
+  if (!fs.existsSync(logPath)) {
+    fs.writeFileSync(logPath, LOG_HEADER, "utf8");
+  }
+  const chunk = rows.map((r) => formatLogLine(r)).join("\n") + "\n";
+  fs.appendFileSync(logPath, chunk, "utf8");
+}
+
+/**
+ * Seed log from previous JSON reports (promo.success) so we don't re-send.
+ * Only adds users not already present as sent=yes.
+ */
+function seedLogFromJsonReports(logPath, outDir) {
+  const { byUserId } = loadSentIndex(logPath);
+  const files = fs
+    .readdirSync(outDir)
+    .filter((f) => f.startsWith("promo-bulk-") && f.endsWith(".json"));
+  const toAppend = [];
+
+  for (const file of files) {
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(path.join(outDir, file), "utf8"));
+    } catch {
+      continue;
+    }
+    const successes = data?.promo?.success || [];
+    const fromName = file.replace(/^promo-bulk-/, "").replace(/\.json$/, "");
+    for (const row of successes) {
+      if (!row.userId || byUserId.has(row.userId)) continue;
+      byUserId.set(row.userId, row);
+      toAppend.push({
+        phone: row.userPhone || row.phone || "",
+        userId: row.userId,
+        username: row.username || "",
+        sent: "yes",
+        date: row.sentAt || fromName,
+        code: row.code || data?.config?.promoCode || "",
+        note: `seeded-from:${file}`,
+      });
+    }
+  }
+
+  if (toAppend.length) {
+    appendSendLog(logPath, toAppend);
+    console.log(`seeded send-log with ${toAppend.length} prior promo sends`);
+  }
+  return loadSentIndex(logPath);
+}
+
 async function main() {
   if (
     !CONFIG.appToken ||
@@ -455,15 +502,18 @@ async function main() {
   const promoCode = CONFIG.promoCode || "survey 10";
   const expireAt = promoExpireAt(numberOfDays);
 
+  const doCreatePromo = CONFIG.createPromo === true;
+
   console.log(
     [
       `API: ${CONFIG.apiBase}`,
       `phones raw: ${rawPhones.length}`,
       `phones unique: ${phones.length}`,
       phoneDupes.length ? `phones skipped (dup): ${phoneDupes.join(", ")}` : null,
-      `promo code: ${promoCode}`,
-      `promo days: ${numberOfDays}`,
-      `expireAt: ${expireAt}`,
+      `createPromo: ${doCreatePromo}`,
+      doCreatePromo ? `promo code: ${promoCode}` : null,
+      doCreatePromo ? `promo days: ${numberOfDays}` : null,
+      doCreatePromo ? `expireAt: ${expireAt}` : null,
       `concurrency: ${CONFIG.concurrency}`,
       `role: ${CONFIG.role || "(none)"}`,
       "",
@@ -532,79 +582,199 @@ async function main() {
       userIdDupes.length
         ? `skipped duplicate userIds: ${userIdDupes.map((u) => u.userId).join(", ")}`
         : null,
-      "",
-      "=== STEP 2: create promo codes ===",
     ]
       .filter((line) => line !== null)
       .join("\n"),
   );
 
+  const outDir = ensureOutDir();
+  const logPath = CONFIG.sendLogFile || path.join(outDir, "promo-send-log.txt");
+  const sentIndex = seedLogFromJsonReports(logPath, outDir);
+
+  const alreadySent = [];
+  const toSend = [];
+  for (const user of uniqueUsers) {
+    const phoneKey = phoneDedupeKey(user.userPhone || user.phone);
+    const prior =
+      sentIndex.byUserId.get(user.userId) ||
+      (phoneKey ? sentIndex.byPhone.get(phoneKey) : null);
+    if (prior) {
+      alreadySent.push({ user, prior });
+    } else {
+      toSend.push(user);
+    }
+  }
+
+  console.log(
+    [
+      "",
+      `=== overlap with previous sends ===`,
+      `already sent (skip): ${alreadySent.length}`,
+      ...alreadySent.map(
+        (x) =>
+          `  SKIP ${x.user.phone} / ${x.user.username} (${x.user.userId}) — prior ${x.prior.date}`,
+      ),
+      `new to send: ${toSend.length}`,
+    ].join("\n"),
+  );
+
   const promoSuccess = [];
   const promoErrors = [];
+  const logRows = [];
+  const nowIso = new Date().toISOString();
 
-  await runWithConcurrency(
-    uniqueUsers,
-    CONFIG.concurrency,
-    CONFIG.staggerMs,
-    async (user, index) => {
-      const label = `[promo ${index + 1}/${uniqueUsers.length}] ${user.username} (${user.userId})`;
-      try {
-        const { ok, status, json } = await createPromo(adminJwt, {
-          code: promoCode,
-          userId: user.userId,
-          numberOfDays,
-          expireAt,
-        });
-        if (!ok) {
-          console.error(
-            `${label} FAIL ${status}: ${JSON.stringify(json)}`,
-          );
+  // Log not-found phones
+  for (const row of notFound) {
+    logRows.push({
+      phone: row.phone,
+      userId: "",
+      username: "",
+      sent: "no",
+      date: nowIso,
+      code: "",
+      note: "not-found-in-system",
+    });
+  }
+
+  // Log already-sent overlaps
+  for (const { user, prior } of alreadySent) {
+    logRows.push({
+      phone: user.userPhone || user.phone,
+      userId: user.userId,
+      username: user.username,
+      sent: "no",
+      date: nowIso,
+      code: prior.code || promoCode,
+      note: `skipped-already-sent:${prior.date}`,
+    });
+  }
+
+  if (doCreatePromo) {
+    console.log("\n=== STEP 2: create promo codes ===\n");
+    await runWithConcurrency(
+      toSend,
+      CONFIG.concurrency,
+      CONFIG.staggerMs,
+      async (user, index) => {
+        const label = `[promo ${index + 1}/${toSend.length}] ${user.username} (${user.userId})`;
+        try {
+          const { ok, status, json } = await createPromo(adminJwt, {
+            code: promoCode,
+            userId: user.userId,
+            numberOfDays,
+            expireAt,
+          });
+          if (!ok) {
+            console.error(
+              `${label} FAIL ${status}: ${JSON.stringify(json)}`,
+            );
+            promoErrors.push({
+              ...user,
+              code: promoCode,
+              status,
+              error: json,
+            });
+            logRows.push({
+              phone: user.userPhone || user.phone,
+              userId: user.userId,
+              username: user.username,
+              sent: "no",
+              date: nowIso,
+              code: promoCode,
+              note: `create-failed:${status}`,
+            });
+            return;
+          }
+          console.log(`${label} OK → code="${promoCode}" days=${numberOfDays}`);
+          promoSuccess.push({
+            ...user,
+            code: promoCode,
+            numberOfDays,
+            expireAt,
+            sentAt: nowIso,
+          });
+          logRows.push({
+            phone: user.userPhone || user.phone,
+            userId: user.userId,
+            username: user.username,
+            sent: "yes",
+            date: nowIso,
+            code: promoCode,
+            note: `expireAt:${expireAt}`,
+          });
+        } catch (err) {
+          console.error(`${label} ERROR: ${err?.message || err}`);
           promoErrors.push({
             ...user,
             code: promoCode,
-            status,
-            error: json,
+            error: String(err?.message || err),
           });
-          return;
+          logRows.push({
+            phone: user.userPhone || user.phone,
+            userId: user.userId,
+            username: user.username,
+            sent: "no",
+            date: nowIso,
+            code: promoCode,
+            note: `error:${err?.message || err}`,
+          });
         }
-        console.log(`${label} OK → code="${promoCode}" days=${numberOfDays}`);
-        promoSuccess.push({
-          ...user,
-          code: promoCode,
-          numberOfDays,
-          expireAt,
-        });
-      } catch (err) {
-        console.error(`${label} ERROR: ${err?.message || err}`);
-        promoErrors.push({
-          ...user,
-          code: promoCode,
-          error: String(err?.message || err),
-        });
-      }
-    },
-  );
+      },
+    );
+  } else {
+    console.log("\n(createPromo=false — skipped promo create)\n");
+    for (const user of toSend) {
+      logRows.push({
+        phone: user.userPhone || user.phone,
+        userId: user.userId,
+        username: user.username,
+        sent: "no",
+        date: nowIso,
+        code: "",
+        note: "resolve-only",
+      });
+    }
+  }
+
+  if (logRows.length) {
+    appendSendLog(logPath, logRows);
+    console.log(`appended ${logRows.length} rows → ${logPath}`);
+  }
 
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const outDir = ensureOutDir();
   const report = {
-    config: { promoCode, numberOfDays, expireAt },
+    config: {
+      createPromo: doCreatePromo,
+      promoCode: doCreatePromo ? promoCode : null,
+      numberOfDays: doCreatePromo ? numberOfDays : null,
+      expireAt: doCreatePromo ? expireAt : null,
+    },
     phoneDupesSkipped: phoneDupes,
+    alreadySent: alreadySent.map(({ user, prior }) => ({
+      ...user,
+      priorDate: prior.date,
+    })),
     resolve: { resolved, uniqueUsers, notFound, errors: resolveErrors, userIdDupes },
     promo: { success: promoSuccess, errors: promoErrors },
   };
-  const reportFile = path.join(outDir, `promo-bulk-${stamp}.json`);
+  const reportName = doCreatePromo ? `promo-bulk-${stamp}.json` : `phone-resolve-${stamp}.json`;
+  const reportFile = path.join(outDir, reportName);
   fs.writeFileSync(reportFile, JSON.stringify(report, null, 2), "utf8");
 
   console.log(
     [
       "",
       "=== DONE ===",
-      `promo success=${promoSuccess.length}`,
-      `promo errors=${promoErrors.length}`,
+      `users with id=${uniqueUsers.length}`,
+      `already sent (skipped)=${alreadySent.length}`,
       `not found phones=${notFound.length}`,
+      doCreatePromo ? `promo success=${promoSuccess.length}` : null,
+      doCreatePromo ? `promo errors=${promoErrors.length}` : null,
+      `text log: ${logPath}`,
       `report: ${reportFile}`,
-    ].join("\n"),
+    ]
+      .filter((line) => line !== null)
+      .join("\n"),
   );
 
   if (

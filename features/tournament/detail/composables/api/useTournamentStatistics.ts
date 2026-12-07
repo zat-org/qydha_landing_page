@@ -1,4 +1,6 @@
 import type { TournamentStatistics } from "~/features/tournament/models/tournament";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { appKeys } from "~/composables/queryKeys";
 
 const STAT_KEYS: (keyof TournamentStatistics["statistics"])[] = [
   "sra",
@@ -46,66 +48,34 @@ export function normalizeTournamentStatistics(
   const statsBag = Object.keys(nestedStats).length ? nestedStats : body;
 
   const statistics = {} as TournamentStatistics["statistics"];
-  const missingKeys: string[] = [];
   for (const key of STAT_KEYS) {
-    const parsed = pickNumber(statsBag, key);
-    if (parsed === undefined) missingKeys.push(key);
-    statistics[key] = parsed ?? 0;
+    statistics[key] = pickNumber(statsBag, key) ?? 0;
   }
 
-  const normalized = {
+  return {
     matchesCount: pickNumber(body, "matchesCount") ?? 0,
     totalGames: pickNumber(body, "totalGames") ?? 0,
     statistics,
   };
-
-  console.log("[tournament-statistics] normalize", {
-    rawType: typeof raw,
-    bodyKeys: Object.keys(body),
-    statsBagKeys: Object.keys(statsBag),
-    missingKeys,
-    normalized,
-  });
-
-  return normalized;
 }
 
 export function useTournamentStatistics(tournamentId: string) {
   const { $api } = useNuxtApp();
 
-  return useAppApiData<TournamentStatistics>(
-    appKeys.tournamentStatistics(tournamentId),
-    async () => {
-      const path = `/tournaments/${tournamentId}/statistics`;
-      console.log("[tournament-statistics] request", { tournamentId, path });
-      try {
-        const response = await $api(path);
-        const envelope = asRecord(response);
-        const inner =
-          envelope.data !== undefined && envelope.data !== null
-            ? envelope.data
-            : response;
-        console.log("[tournament-statistics] network response", {
-          tournamentId,
-          path,
-          response,
-          usedInnerFromEnvelopeData:
-            envelope.data !== undefined && envelope.data !== null,
-          inner,
-        });
-        return {
-          data: normalizeTournamentStatistics(inner),
-          message:
-            typeof envelope.message === "string" ? envelope.message : undefined,
-        };
-      } catch (error) {
-        console.error("[tournament-statistics] network error", {
-          tournamentId,
-          path,
-          error,
-        });
-        throw error;
-      }
+  return useAppQuery<TournamentStatistics>({
+    queryKey: () => appKeys.tournaments.statistics(tournamentId),
+    queryFn: async () => {
+      const response = await $api(`/tournaments/${tournamentId}/statistics`);
+      const envelope = asRecord(response);
+      const inner =
+        envelope.data !== undefined && envelope.data !== null
+          ? envelope.data
+          : response;
+      return {
+        data: normalizeTournamentStatistics(inner),
+        message:
+          typeof envelope.message === "string" ? envelope.message : undefined,
+      };
     },
-  );
+  });
 }

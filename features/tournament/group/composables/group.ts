@@ -8,6 +8,18 @@ import type {
 import { useMyAuthStore } from "~/store/Auth";
 import type { Privilege } from "~/models/user";
 import type { TournamentRoundUpdate } from "~/features/tournament/models/tournamentRound";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import {
+  awaitInitialQuery,
+  useManualAppQuery,
+} from "~/features/tournament/shared/composables/useManualAppQuery";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import {
+  invalidateTournamentOverview,
+  roundsGroupDetailsKey,
+} from "~/features/tournament/shared/tournamentQueryInvalidation";
 
 type GroupsPayload = {
   groups: Group[];
@@ -28,31 +40,39 @@ export const useGroup = () => {
 
   const getGroups = (tourid: string, filters?: GetGroupsFilters) => {
     const { data, pending, error, refresh, status, execute } =
-      useAppApiData<GroupsPayload>(appKeys.tournamentGroups(tourid, filters), () =>
-        $api(`/tournaments/${tourid}/groups`, {
-          query: {
-            ...(filters?.stageId ? { stageId: filters.stageId } : {}),
-            ...(filters?.placeId ? { placeId: filters.placeId } : {}),
-          },
-        }),
-      );
+      useAppQuery<GroupsPayload>({
+        queryKey: () => appKeys.tournaments.groups(tourid, filters),
+        queryFn: () =>
+          $api(`/tournaments/${tourid}/groups`, {
+            query: {
+              ...(filters?.stageId ? { stageId: filters.stageId } : {}),
+              ...(filters?.placeId ? { placeId: filters.placeId } : {}),
+            },
+          }),
+      });
 
-    watch(status, () => {
-      if (status.value == "success" && data.value) {
-        userStore.permissions =
-          data.value.requesterPrivilege.permissions ?? [];
-        userStore.privilege = data.value.requesterPrivilege.privilege;
-      }
-    });
+    watch(
+      [status, data],
+      () => {
+        if (status.value == "success" && data.value) {
+          userStore.permissions =
+            data.value.requesterPrivilege.permissions ?? [];
+          userStore.privilege = data.value.requesterPrivilege.privilege;
+        }
+      },
+      { immediate: true },
+    );
 
     return { data, pending, error, refresh, status, execute };
   };
 
   const getGroupDetails = async (tour_id: string, group_id: string) => {
-    return await useAppApiData<DetailGroup>(
-      appKeys.tournamentGroupDetails(tour_id, group_id),
-      () => $api(`tournaments/${tour_id}/groups/${group_id}`),
-    );
+    const result = useAppQuery<DetailGroup>({
+      queryKey: () => appKeys.tournaments.groupDetails(tour_id, group_id),
+      queryFn: () => $api(`tournaments/${tour_id}/groups/${group_id}`),
+    });
+    await awaitInitialQuery(result);
+    return result;
   };
 
   const getRoundsGroupDetails = (
@@ -63,11 +83,12 @@ export const useGroup = () => {
     const TOURID = ref(tour_id);
     const GROUPID = ref(group_id);
 
-    const result = useAppApiData<RoundGroupDetails>(
-      () => appKeys.match("getRoundsGroupDetails", TOURID.value, GROUPID.value),
-      () => $api(`tournaments/${TOURID.value}/groups/${GROUPID.value}/rounds`),
-      { immediate: options.immediate },
-    );
+    const result = useManualAppQuery<RoundGroupDetails>({
+      queryKey: () => roundsGroupDetailsKey(TOURID.value, GROUPID.value),
+      queryFn: () =>
+        $api(`tournaments/${TOURID.value}/groups/${GROUPID.value}/rounds`),
+      immediate: options.immediate,
+    });
     const fetchREQ = async (_tour_id: string, _group_id: string) => {
       TOURID.value = _tour_id;
       GROUPID.value = _group_id;
@@ -84,12 +105,13 @@ export const useGroup = () => {
     const TOURID = ref(tour_id);
     const GROUPID = ref(group_id);
 
-    const result = useAppApiData<GroupMatchesPayload>(
-      () => appKeys.match("getGroupMatch", TOURID.value, GROUPID.value),
-      () =>
+    const result = useManualAppQuery<GroupMatchesPayload>({
+      queryKey: () =>
+        appKeys.match("getGroupMatch", TOURID.value, GROUPID.value),
+      queryFn: () =>
         $api(`tournaments/${TOURID.value}/groups/${GROUPID.value}/matches`),
-      { immediate: options.immediate },
-    );
+      immediate: options.immediate,
+    });
 
     const fetchREQ = async (_tour_id: string, _group_id: string) => {
       TOURID.value = _tour_id;
@@ -100,149 +122,103 @@ export const useGroup = () => {
     return { ...result, fetchREQ };
   };
 
-  const addAvailableTeamsToFinalGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_tour_id: string) => {
-      await execute(async () => {
+  const addAvailableTeamsToFinalGroup = () =>
+    useTournamentMutation(
+      async (_tour_id: string) => {
         await $api(`tournaments/${_tour_id}/groups/final/teams-links`, {
           method: "post",
         });
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [tour_id]) => invalidateTournamentOverview(tour_id),
+      },
+    );
 
-  const updateTournamentRound = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      _tour_id: string,
-      _round_id: string,
-      _group_id: string,
-      _body: TournamentRoundUpdate,
-    ) => {
-      await execute(async () => {
+  const updateTournamentRound = () =>
+    useTournamentMutation(
+      async (
+        _tour_id: string,
+        _round_id: string,
+        _group_id: string,
+        _body: TournamentRoundUpdate,
+      ) => {
         await $api(
           `tournaments/${_tour_id}/groups/${_group_id}/rounds/${_round_id}`,
           { method: "put", body: _body },
         );
-        await refreshAppData(
-          appKeys.match("getRoundsGroupDetails", _tour_id, _group_id),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [_tour_id, , _group_id]) =>
+          invalidateAppQueries(roundsGroupDetailsKey(_tour_id, _group_id)),
+      },
+    );
 
-  const ceateMatchesForGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      _tour_id: string,
-      _group_id: string,
-      _body: CreateMatch,
-    ) => {
-      await execute(async () => {
+  const ceateMatchesForGroup = () =>
+    useTournamentMutation(
+      async (_tour_id: string, _group_id: string, _body: CreateMatch) => {
         await $api(`tournaments/${_tour_id}/groups/${_group_id}/matches`, {
           method: "post",
           body: _body,
         });
-        await refreshAppData(
-          appKeys.tournamentGroups(_tour_id),
-          appKeys.tournament(_tour_id),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [_tour_id]) => invalidateTournamentOverview(_tour_id) },
+    );
 
-  const ceateMatchesForFinalGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      _tour_id: string,
-      _body: CreateMatch,
-      _group_id?: string,
-    ) => {
-      await execute(async () => {
+  const ceateMatchesForFinalGroup = () =>
+    useTournamentMutation(
+      async (_tour_id: string, _body: CreateMatch, _group_id?: string) => {
         await $api(`tournaments/${_tour_id}/generate-final-group-matches`, {
           method: "post",
           body: _body,
         });
-        const keys = [
-          appKeys.tournamentGroups(_tour_id),
-          appKeys.tournament(_tour_id),
-        ];
-        if (_group_id) {
-          keys.push(
-            appKeys.tournamentGroupDetails(_tour_id, _group_id),
-            appKeys.match("getRoundsGroupDetails", _tour_id, _group_id),
-          );
-        }
-        await refreshAppData(...keys);
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async (_data, [_tour_id, , _group_id]) => {
+          await Promise.all([
+            invalidateTournamentOverview(_tour_id),
+            ...(_group_id
+              ? [invalidateAppQueries(roundsGroupDetailsKey(_tour_id, _group_id))]
+              : []),
+          ]);
+        },
+      },
+    );
 
-  const unlinkTeamFromGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      group_id: string,
-      teams_id: string[],
-    ) => {
-      await execute(async () => {
+  const unlinkTeamFromGroup = () =>
+    useTournamentMutation(
+      async (tour_id: string, group_id: string, teams_id: string[]) => {
         await $api(`/tournaments/${tour_id}/groups/${group_id}/teams-links`, {
           method: "delete",
           body: { teamsIds: teams_id },
         });
-        await refreshAppData(
-          appKeys.tournamentGroupDetails(tour_id, group_id),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [tour_id, group_id]) =>
+          invalidateAppQueries(appKeys.tournaments.groupDetails(tour_id, group_id)),
+      },
+    );
 
-  const revertGroupToLinkingState = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, group_id: string) => {
-      await execute(async () => {
+  const revertGroupToLinkingState = () =>
+    useTournamentMutation(
+      async (tour_id: string, group_id: string) => {
         await $api(`/tournaments/${tour_id}/groups/${group_id}/matches`, {
           method: "delete",
         });
-        await refreshAppData(
-          appKeys.tournamentGroupDetails(tour_id, group_id),
-          appKeys.tournamentGroups(tour_id),
-          appKeys.tournament(tour_id),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      // groups prefix also covers every group-details query
+      { onSuccess: (_data, [tour_id]) => invalidateTournamentOverview(tour_id) },
+    );
 
-  const revertFinalGroupGeneratedMatches = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, group_id: string) => {
-      await execute(async () => {
+  const revertFinalGroupGeneratedMatches = () =>
+    useTournamentMutation(
+      async (tour_id: string, _group_id: string) => {
         await $api(
           `/tournaments/${tour_id}/revert-final-group-generated-matches`,
           { method: "post" },
         );
-        await refreshAppData(
-          appKeys.tournamentGroupDetails(tour_id, group_id),
-          appKeys.tournamentGroups(tour_id),
-          appKeys.tournament(tour_id),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [tour_id]) => invalidateTournamentOverview(tour_id) },
+    );
 
   return {
     getGroups,

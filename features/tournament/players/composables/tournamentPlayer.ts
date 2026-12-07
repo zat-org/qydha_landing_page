@@ -2,6 +2,10 @@ import type {
   IPlayer,
   IPlayerCreate,
 } from "~/features/tournament/models/tournamentTeam";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useManualAppQuery } from "~/features/tournament/shared/composables/useManualAppQuery";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 
 type PlayersPage = {
   items: IPlayer[];
@@ -9,24 +13,25 @@ type PlayersPage = {
   currentPage: number;
 };
 
+const invalidatePlayers = () =>
+  Promise.all([
+    invalidateAppQueries(appKeys.tournamentPlayers),
+    invalidateAppQueries(appKeys.tournamentTeams),
+  ]);
+
 export const useTournamentPlayer = () => {
   const { $api } = useNuxtApp();
 
-  const addPlayer = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, new_player: IPlayerCreate) => {
-      await execute(async () => {
+  const addPlayer = () =>
+    useTournamentMutation(
+      async (tour_id: string, new_player: IPlayerCreate) => {
         await $api(`/tournaments/${tour_id}/players`, {
           method: "post",
           body: new_player,
         });
-        await refreshAppData(appKeys.tournamentPlayers);
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: () => invalidatePlayers() },
+    );
 
   const getPlayer = async () => {
     const tourId = ref();
@@ -34,9 +39,15 @@ export const useTournamentPlayer = () => {
     const page = ref<number>();
     const searchtoken = ref<string>();
     const { data, pending, error, refresh, status, execute } =
-      await useAppApiData<PlayersPage>(
-        appKeys.tournamentPlayers,
-        () =>
+      useManualAppQuery<PlayersPage>({
+        queryKey: () =>
+          appKeys.tournaments.players({
+            tourId: tourId.value,
+            hasTeam: hasTeam.value,
+            page: page.value,
+            searchToken: searchtoken.value,
+          }),
+        queryFn: () =>
           $api(`/tournaments/${tourId.value}/players`, {
             query: {
               HasTeam: hasTeam.value,
@@ -44,8 +55,7 @@ export const useTournamentPlayer = () => {
               SearchToken: searchtoken.value,
             },
           }),
-        { immediate: false },
-      );
+      });
     const fetchREQ = async (
       tour_id: string,
       has_team: boolean | null = null,
@@ -61,40 +71,26 @@ export const useTournamentPlayer = () => {
     return { data, pending, error, refresh, status, fetchREQ };
   };
 
-  const deletePlayer = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, player_id: string) => {
-      await execute(async () => {
+  const deletePlayer = () =>
+    useTournamentMutation(
+      async (tour_id: string, player_id: string) => {
         await $api(`/tournaments/${tour_id}/players/${player_id}`, {
           method: "delete",
         });
-        await refreshAppData(appKeys.tournamentPlayers);
-      });
-    };
+      },
+      { onSuccess: () => invalidatePlayers() },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const updatePlayer = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      player_id: string,
-      new_player: IPlayerCreate,
-    ) => {
-      await execute(async () => {
+  const updatePlayer = () =>
+    useTournamentMutation(
+      async (tour_id: string, player_id: string, new_player: IPlayerCreate) => {
         await $api(`/tournaments/${tour_id}/players/${player_id}`, {
           method: "put",
           body: new_player,
         });
-        await refreshAppData(appKeys.tournamentPlayers);
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: () => invalidatePlayers() },
+    );
 
   return { addPlayer, getPlayer, deletePlayer, updatePlayer };
 };

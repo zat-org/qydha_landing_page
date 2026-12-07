@@ -1,15 +1,15 @@
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import { invalidateTournamentDetail } from "~/features/tournament/shared/tournamentQueryInvalidation";
+
 export function useResetFinalGroupMatches(tournamentId: string) {
   const { $api } = useNuxtApp();
-  const { pending, status, error, execute } = useMutationRequest();
 
-  const fetchREQ = async () => {
-    await execute(async () => {
+  return useTournamentMutation(
+    async () => {
       await $api(`/tournaments/${tournamentId}/reset-final-group-matches`, {
         method: "POST",
       });
-      await refreshAppData(appKeys.tournament(tournamentId));
-    });
-  };
-
-  return { pending, status, error, fetchREQ };
+    },
+    { onSuccess: () => invalidateTournamentDetail(tournamentId) },
+  );
 }

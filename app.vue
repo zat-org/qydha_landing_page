@@ -16,11 +16,20 @@
         <NuxtPage  />
       </NuxtLayout>
     </div>
+    <ClientOnly>
+      <VueQueryDevtools v-if="showDevtools" />
+    </ClientOnly>
     </UApp>
   </div>
 </template>
 
 <script setup lang="ts">
+const showDevtools = import.meta.dev;
+const VueQueryDevtools = showDevtools
+  ? defineAsyncComponent(() =>
+      import("@tanstack/vue-query-devtools").then((m) => m.VueQueryDevtools),
+    )
+  : null;
 </script>
 
 <style>

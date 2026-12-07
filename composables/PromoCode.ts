@@ -1,4 +1,9 @@
 import type { IPromoCode, IPromoCodeCreate } from "~/models/PromoCode";
+import { useAppMutationRequest } from "~/composables/query/useAppMutation";
+import { useAppOnDemandQuery } from "~/composables/query/useAppOnDemandQuery";
+import { safeMutate } from "~/composables/query/safeMutate";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
 
 type PromoCodesPage = {
   currentPage: number;
@@ -15,32 +20,30 @@ export const usePromoCode = () => {
 
   const getPromoCodes = async () => {
     const page = ref("1");
-    const { data, pending, error, refresh, execute, status } =
-      await useAppApiData<PromoCodesPage>(
-        appKeys.promoCodes,
-        () => $api("/promo-codes", { query: { PageNumber: page.value } }),
-        { immediate: false },
-      );
+    const { data, pending, error, refresh, status, load } =
+      useAppOnDemandQuery<PromoCodesPage>({
+        queryKey: computed(() => [...appKeys.promoCodes, page.value]),
+        queryFn: () =>
+          $api("/promo-codes", { query: { PageNumber: page.value } }),
+      });
 
     const fetchREQ = async (page_number: string = "1") => {
       page.value = page_number;
-      await execute();
+      await load();
     };
 
     return { data, pending, error, refresh, status, fetchREQ };
   };
 
   const addPromoCodes = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (new_code: IPromoCodeCreate) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (new_code: IPromoCodeCreate) => {
         await $api("/promo-codes", { method: "POST", body: new_code });
-        await refreshAppData(appKeys.promoCodes);
-      });
-    };
+      },
+      { onSuccess: () => invalidateAppQueries(appKeys.promoCodes) },
+    );
 
-    return { pending, status, error, fetchREQ };
+    return { pending, status, error, fetchREQ: safeMutate(fetchREQ) };
   };
 
   return { getPromoCodes, addPromoCodes };

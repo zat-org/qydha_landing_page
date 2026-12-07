@@ -4,6 +4,7 @@ import { useMyAuthStore } from "~/store/Auth";
 import type { IUserData } from "~/models/user";
 import type { NuxtError } from "#app";
 import { useMyClientInfoStore } from "~/store/ClientInfo";
+import { clearAppQueries } from "~/composables/query/queryClient";
 
 interface DecodedToken {
   exp: number;
@@ -50,6 +51,7 @@ export default defineNuxtPlugin(() => {
       // If token is expired, clear user data and redirect
       if (decoded.exp && decoded.exp < currentTime) {
         user.value = null;
+        clearAppQueries();
         // Only navigate if not already on home page
         if (useRoute().path !== '/') {
           navigateTo("/");
@@ -59,6 +61,7 @@ export default defineNuxtPlugin(() => {
       // If token is invalid, clear user data
       console.error("Invalid token:", error);
       user.value = null;
+      clearAppQueries();
     }
   }
 
@@ -106,6 +109,7 @@ export default defineNuxtPlugin(() => {
     onResponseError: (error) => {
       if ( error.response.status == 401) {
         user.value = null;
+        clearAppQueries();
         navigateTo("/");
       }else if (error.response.status == 403) {
         // navigateTo("/unauthorized");

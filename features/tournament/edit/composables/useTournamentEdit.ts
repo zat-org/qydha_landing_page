@@ -1,4 +1,7 @@
 import type { TournamentUpdate } from "~/features/tournament/models/tournament";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 
 function buildUpdateFormData(body: TournamentUpdate) {
   const formData = new FormData();
@@ -43,17 +46,17 @@ function buildUpdateFormData(body: TournamentUpdate) {
 
 export function useTournamentEdit(tournamentId: string) {
   const { $api } = useNuxtApp();
-  const { pending, status, error, execute } = useMutationRequest();
 
-  const fetchREQ = async (body: TournamentUpdate) => {
-    await execute(async () => {
+  return useTournamentMutation(
+    async (body: TournamentUpdate) => {
       await $api(`/tournaments/${tournamentId}`, {
         method: "PUT",
         body: buildUpdateFormData(body),
       });
-      await refreshAppData(appKeys.tournament(tournamentId));
-    });
-  };
-
-  return { pending, status, error, fetchREQ };
+    },
+    {
+      onSuccess: () =>
+        invalidateAppQueries(appKeys.tournaments.detail(tournamentId)),
+    },
+  );
 }

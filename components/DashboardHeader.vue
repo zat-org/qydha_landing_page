@@ -49,6 +49,7 @@
 
 <script setup lang="ts">
 import { useMyAuthStore } from "~/store/Auth";
+import { clearAppQueries } from "~/composables/query/queryClient";
 import SideBar from "./SideBar.vue";
 
 const userStore = useMyAuthStore();
@@ -59,6 +60,7 @@ const { links  ,reversedLinks} = useNavLinks();
 
 const onLogOut = () => {
   user.value = null;
+  clearAppQueries();
   return navigateTo("/");
 };
 

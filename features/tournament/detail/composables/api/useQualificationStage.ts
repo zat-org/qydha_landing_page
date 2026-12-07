@@ -1,174 +1,150 @@
 import type { GenerateQualificationBracketsPayload } from "~/features/tournament/models/group";
-import { appKeys } from "~/composables/queryKeys";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import {
+  invalidateTournamentOverview,
+  invalidateTournamentTeams,
+  roundsGroupDetailsKey,
+} from "~/features/tournament/shared/tournamentQueryInvalidation";
 
 export function useQualificationStage() {
   const { $api } = useNuxtApp();
 
-  const generateBrackets = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (
-      tourId: string,
-      body: GenerateQualificationBracketsPayload,
-    ) => {
-      await execute(async () => {
-        await $api(`/tournaments/${tourId}/qualification-stage/generate-brackets`, {
-          method: "POST",
-          body,
-        });
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
+  const generateBrackets = () =>
+    useTournamentMutation(
+      async (tourId: string, body: GenerateQualificationBracketsPayload) => {
+        await $api(
+          `/tournaments/${tourId}/qualification-stage/generate-brackets`,
+          {
+            method: "POST",
+            body,
+          },
         );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [tourId]) => invalidateTournamentOverview(tourId) },
+    );
 
-  const revertGeneratedBrackets = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (tourId: string) => {
-      await execute(async () => {
+  const revertGeneratedBrackets = () =>
+    useTournamentMutation(
+      async (tourId: string) => {
         await $api(
           `/tournaments/${tourId}/qualification-stage/revert-generated-brackets`,
           { method: "POST" },
         );
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [tourId]) => invalidateTournamentOverview(tourId) },
+    );
 
-  const confirmBrackets = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (tourId: string) => {
-      await execute(async () => {
+  const confirmBrackets = () =>
+    useTournamentMutation(
+      async (tourId: string) => {
         await $api(
           `/tournaments/${tourId}/qualification-stage/confirm-brackets`,
           { method: "POST" },
         );
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [tourId]) => invalidateTournamentOverview(tourId) },
+    );
 
-  const revertTeamLinking = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (tourId: string) => {
-      await execute(async () => {
+  const revertTeamLinking = () =>
+    useTournamentMutation(
+      async (tourId: string) => {
         await $api(
           `/tournaments/${tourId}/qualification-stage/revert-team-linking`,
           { method: "POST" },
         );
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
-          appKeys.tournamentTeams,
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async (_data, [tourId]) => {
+          await Promise.all([
+            invalidateTournamentOverview(tourId),
+            invalidateTournamentTeams(),
+          ]);
+        },
+      },
+    );
 
-  const confirmResults = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (tourId: string) => {
-      await execute(async () => {
+  const confirmResults = () =>
+    useTournamentMutation(
+      async (tourId: string) => {
         await $api(
           `/tournaments/${tourId}/qualification-stage/confirm-results`,
           { method: "PATCH" },
         );
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
-          appKeys.tournamentTeams,
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
+      },
+      {
+        onSuccess: async (_data, [tourId]) => {
+          await Promise.all([
+            invalidateTournamentOverview(tourId),
+            invalidateTournamentTeams(),
+          ]);
+        },
+      },
+    );
+
+  /** Tournament + groups (incl. group details) + rounds of one group. */
+  const invalidateGroupAction = async (tourId: string, groupId: string) => {
+    await Promise.all([
+      invalidateTournamentOverview(tourId),
+      invalidateAppQueries(roundsGroupDetailsKey(tourId, groupId)),
+    ]);
   };
 
-  const startGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (tourId: string, groupId: string) => {
-      await execute(async () => {
+  const startGroup = () =>
+    useTournamentMutation(
+      async (tourId: string, groupId: string) => {
         await $api(
           `/tournaments/${tourId}/qualification-stage/groups/${groupId}/start`,
           { method: "PATCH" },
         );
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
-          appKeys.tournamentGroupDetails(tourId, groupId),
-          appKeys.match("getRoundsGroupDetails", tourId, groupId),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [tourId, groupId]) =>
+          invalidateGroupAction(tourId, groupId),
+      },
+    );
 
-  const resetGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (tourId: string, groupId: string) => {
-      await execute(async () => {
+  const resetGroup = () =>
+    useTournamentMutation(
+      async (tourId: string, groupId: string) => {
         await $api(
           `/tournaments/${tourId}/qualification-stage/groups/${groupId}/reset`,
           { method: "PATCH" },
         );
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
-          appKeys.tournamentGroupDetails(tourId, groupId),
-          appKeys.match("getRoundsGroupDetails", tourId, groupId),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [tourId, groupId]) =>
+          invalidateGroupAction(tourId, groupId),
+      },
+    );
 
-  const finishGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (tourId: string, groupId: string) => {
-      await execute(async () => {
+  const finishGroup = () =>
+    useTournamentMutation(
+      async (tourId: string, groupId: string) => {
         await $api(
           `/tournaments/${tourId}/qualification-stage/groups/${groupId}/finish`,
           { method: "PATCH" },
         );
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
-          appKeys.tournamentGroupDetails(tourId, groupId),
-          appKeys.match("getRoundsGroupDetails", tourId, groupId),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [tourId, groupId]) =>
+          invalidateGroupAction(tourId, groupId),
+      },
+    );
 
-  const resumeGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const fetchREQ = async (tourId: string, groupId: string) => {
-      await execute(async () => {
+  const resumeGroup = () =>
+    useTournamentMutation(
+      async (tourId: string, groupId: string) => {
         await $api(
           `/tournaments/${tourId}/qualification-stage/groups/${groupId}/resume`,
           { method: "PATCH" },
         );
-        await refreshAppData(
-          appKeys.tournament(tourId),
-          appKeys.tournamentGroups(tourId),
-          appKeys.tournamentGroupDetails(tourId, groupId),
-          appKeys.match("getRoundsGroupDetails", tourId, groupId),
-        );
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [tourId, groupId]) =>
+          invalidateGroupAction(tourId, groupId),
+      },
+    );
 
   return {
     generateBrackets,

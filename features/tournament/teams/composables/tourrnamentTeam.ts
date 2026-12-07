@@ -6,6 +6,11 @@ import type {
   TournamentTeamStateFilter,
 } from "~/features/tournament/models/tournamentTeam";
 import { PlayerState } from "~/features/tournament/models/Player";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useManualAppQuery } from "~/features/tournament/shared/composables/useManualAppQuery";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import { invalidateTournamentTeams } from "~/features/tournament/shared/tournamentQueryInvalidation";
 
 /** جلب أكبر عدد ممكن من الفرق غير المرتبطة بالمجموعة في طلب واحد (قد يفرض الخادم حداً أقصى أقل) */
 const NOT_IN_GROUP_TEAMS_PAGE_SIZE = 10_000;
@@ -50,9 +55,16 @@ export const useTourrnamentTeam = () => {
     const state = ref<TournamentTeamStateFilter>("All");
     const searchToken = ref<string | null>(null);
     const { data, pending, error, refresh, status, execute } =
-      await useAppApiData<TeamsPage>(
-        appKeys.tournamentTeams,
-        () => {
+      useManualAppQuery<TeamsPage>({
+        queryKey: () =>
+          appKeys.tournaments.teams({
+            tourId: tourId.value,
+            page: page.value,
+            stageFilter: stageFilter.value,
+            state: state.value,
+            searchToken: searchToken.value,
+          }),
+        queryFn: () => {
           const query: GetTournamentTeamsQuery = {
             PageNumber: page.value,
             State: state.value,
@@ -65,8 +77,8 @@ export const useTourrnamentTeam = () => {
           }
           return $api(`/tournaments/${tourId.value}/teams`, { query });
         },
-        { immediate: false },
-      );
+      });
+
     const fetchREQ = async (
       tour_id: string,
       _pageOrParams: number | GetAllTourTeamsParams = 1,
@@ -98,9 +110,15 @@ export const useTourrnamentTeam = () => {
     const groupId = ref<string>();
     const pageSize = ref<number>(NOT_IN_GROUP_TEAMS_PAGE_SIZE);
     const { data, pending, error, refresh, status, execute } =
-      await useAppApiData<TeamsPage>(
-        appKeys.tournamentNotInGroupTeams,
-        () =>
+      useManualAppQuery<TeamsPage>({
+        queryKey: () =>
+          appKeys.tournaments.notInGroupTeams({
+            tourId: tourId.value,
+            page: page.value,
+            groupId: groupId.value,
+            pageSize: pageSize.value,
+          }),
+        queryFn: () =>
           $api(`/tournaments/${tourId.value}/teams`, {
             query: {
               PageNumber: page.value,
@@ -110,8 +128,7 @@ export const useTourrnamentTeam = () => {
               State: "All",
             },
           }),
-        { immediate: false },
-      );
+      });
     const fetchREQ = async (
       tour_id: string,
       _groupId: string,
@@ -127,210 +144,139 @@ export const useTourrnamentTeam = () => {
     return { data, pending, error, refresh, status, fetchREQ };
   };
 
-  const addTourTeam = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, newTeam: ITeamCreate) => {
-      await execute(async () => {
+  const addTourTeam = () =>
+    useTournamentMutation(
+      async (tour_id: string, newTeam: ITeamCreate) => {
         await $api(`/tournaments/${tour_id}/teams`, {
           method: "post",
           body: [newTeam],
         });
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const deleteTourTeam = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, team_id: string) => {
-      await execute(async () => {
+  const deleteTourTeam = () =>
+    useTournamentMutation(
+      async (tour_id: string, team_id: string) => {
         await $api(`/tournaments/${tour_id}/teams/${team_id}`, {
           method: "delete",
         });
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const updateTourTeamName = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      team_id: string,
-      { name }: { name: string },
-    ) => {
-      await execute(async () => {
+  const updateTourTeamName = () =>
+    useTournamentMutation(
+      async (tour_id: string, team_id: string, { name }: { name: string }) => {
         await $api(`/tournaments/${tour_id}/teams/${team_id}`, {
           method: "put",
           body: { name },
         });
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const updateTourTeamStatus = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      team_id: string,
-      teamStatus: PlayerState,
-    ) => {
-      await execute(async () => {
+  const updateTourTeamStatus = () =>
+    useTournamentMutation(
+      async (tour_id: string, team_id: string, teamStatus: PlayerState) => {
         await $api(`/tournaments/${tour_id}/teams/${team_id}/status`, {
           method: "patch",
           body: { status: teamStatus },
         });
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const acceptTourTeam = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, team_id: string) => {
-      await execute(async () => {
+  const acceptTourTeam = () =>
+    useTournamentMutation(
+      async (tour_id: string, team_id: string) => {
         await $api(`/tournaments/${tour_id}/teams/${team_id}/accept`, {
           method: "post",
         });
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const refuseTourTeam = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, team_id: string) => {
-      await execute(async () => {
+  const refuseTourTeam = () =>
+    useTournamentMutation(
+      async (tour_id: string, team_id: string) => {
         await $api(`/tournaments/${tour_id}/teams/${team_id}/refuse`, {
           method: "post",
         });
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const addPlayerToTeam = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      team_id: string,
-      player_id: string,
-    ) => {
-      await execute(async () => {
+  const addPlayerToTeam = () =>
+    useTournamentMutation(
+      async (tour_id: string, team_id: string, player_id: string) => {
         await $api(
           `/tournaments/${tour_id}/teams/${team_id}/players/${player_id}`,
           { method: "post" },
         );
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const removePlayerFromTeam = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      team_id: string,
-      player_id: string,
-    ) => {
-      await execute(async () => {
+  const removePlayerFromTeam = () =>
+    useTournamentMutation(
+      async (tour_id: string, team_id: string, player_id: string) => {
         await $api(
           `/tournaments/${tour_id}/teams/${team_id}/players/${player_id}`,
           { method: "delete" },
         );
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
 
   const imprtTeamsFromExcel = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-    const result = { pending, status, error };
-
-    const fetchREQ = async (tour_id: string, file: File) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useTournamentMutation(
+      async (tour_id: string, file: File) => {
         const body = new FormData();
         body.append("file", file);
         await $api(`/tournaments/${tour_id}/teams/import`, {
           method: "post",
           body,
         });
-        await refreshAppData(appKeys.tournamentTeams);
-      });
-    };
+      },
+      { onSuccess: () => invalidateTournamentTeams() },
+    );
+    const result = { pending, status, error };
 
     return { result, fetchREQ };
   };
 
-  const linkTeamToGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
+  const linkTeamToGroup = () =>
+    useTournamentMutation(
+      async (tour_id: string, group_id: string, team_ids: string[]) => {
+        await $api(`/tournaments/${tour_id}/groups/${group_id}/teams-links`, {
+          method: "post",
+          body: { teamsIds: team_ids },
+        });
+      },
+      {
+        onSuccess: (_data, [tour_id, group_id]) =>
+          invalidateAppQueries(appKeys.tournaments.groupDetails(tour_id, group_id)),
+      },
+    );
 
-    const fetchREQ = async (
-      tour_id: string,
-      group_id: string,
-      team_ids: string[],
-    ) => {
-      await execute(async () => {
-        await $api(
-          `/tournaments/${tour_id}/groups/${group_id}/teams-links`,
-          { method: "post", body: { teamsIds: team_ids } },
-        );
-        await refreshAppData(
-          appKeys.tournamentGroupDetails(tour_id, group_id),
-        );
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
-
-  const unlinkTeamFromGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      group_id: string,
-      team_ids: string[],
-    ) => {
-      await execute(async () => {
-        await $api(
-          `/tournaments/${tour_id}/groups/${group_id}/teams-links`,
-          { method: "delete", body: { teamsIds: team_ids } },
-        );
-        await refreshAppData(
-          appKeys.tournamentGroupDetails(tour_id, group_id),
-          appKeys.tournamentNotInGroupTeams,
-        );
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+  const unlinkTeamFromGroup = () =>
+    useTournamentMutation(
+      async (tour_id: string, group_id: string, team_ids: string[]) => {
+        await $api(`/tournaments/${tour_id}/groups/${group_id}/teams-links`, {
+          method: "delete",
+          body: { teamsIds: team_ids },
+        });
+      },
+      {
+        onSuccess: async (_data, [tour_id, group_id]) => {
+          await Promise.all([
+            invalidateAppQueries(appKeys.tournaments.groupDetails(tour_id, group_id)),
+            invalidateAppQueries(appKeys.tournamentNotInGroupTeams),
+          ]);
+        },
+      },
+    );
 
   return {
     getTourTeam,

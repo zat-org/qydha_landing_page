@@ -1,25 +1,30 @@
 import type { IMeUser, UserPlayer } from "~/models/user";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 
 export type UserPlayerMutationResult = {
   data: UserPlayer;
 };
 
 async function refreshMeUser() {
-  await refreshAppData(appKeys.getMeUser);
+  await invalidateAppQueries(appKeys.getMeUser);
 }
 
 export const useUserPlayersApi = () => {
   const { $api } = useNuxtApp();
 
   const getMe = () => {
-    return useAppApiData<IMeUser>(appKeys.getMeUser, () => $api("/users/me"));
+    return useAppQuery<IMeUser>({
+      queryKey: () => appKeys.getMeUser,
+      queryFn: () => $api("/users/me"),
+    });
   };
 
-  const addPlayer = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (name: string, image?: File | null) => {
-      await execute(async () => {
+  const addPlayer = () =>
+    useTournamentMutation(
+      async (name: string, image?: File | null) => {
         const body = new FormData();
         body.append("name", name);
         if (image) {
@@ -29,21 +34,13 @@ export const useUserPlayersApi = () => {
           method: "post",
           body,
         });
-        await refreshMeUser();
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: () => refreshMeUser() },
+    );
 
   const updatePlayerName = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (playerId: string, name: string) => {
-      if (!playerId) {
-        throw new Error("Player ID is required");
-      }
-      await execute(async () => {
+    const mutation = useTournamentMutation(
+      async (playerId: string, name: string) => {
         await $api(`/users/me/players/${playerId}`, {
           method: "put",
           body: { name },
@@ -51,21 +48,24 @@ export const useUserPlayersApi = () => {
             "Content-Type": "application/json",
           },
         });
-        await refreshMeUser();
-      });
+      },
+      { onSuccess: () => refreshMeUser() },
+    );
+
+    const fetchREQ = async (playerId: string, name: string) => {
+      if (!playerId) {
+        throw new Error("Player ID is required");
+      }
+      await mutation.fetchREQ(playerId, name);
     };
 
+    const { pending, status, error } = mutation;
     return { pending, status, error, fetchREQ };
   };
 
   const updatePlayerImage = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (playerId: string, image: File) => {
-      if (!playerId) {
-        throw new Error("Player ID is required");
-      }
-      await execute(async () => {
+    const mutation = useTournamentMutation(
+      async (playerId: string, image: File) => {
         const body = new FormData();
         body.append("image", image);
         await $api<UserPlayerMutationResult>(
@@ -75,28 +75,39 @@ export const useUserPlayersApi = () => {
             body,
           },
         );
-        await refreshMeUser();
-      });
+      },
+      { onSuccess: () => refreshMeUser() },
+    );
+
+    const fetchREQ = async (playerId: string, image: File) => {
+      if (!playerId) {
+        throw new Error("Player ID is required");
+      }
+      await mutation.fetchREQ(playerId, image);
     };
 
+    const { pending, status, error } = mutation;
     return { pending, status, error, fetchREQ };
   };
 
   const deletePlayer = () => {
-    const { pending, status, error, execute } = useMutationRequest();
+    const mutation = useTournamentMutation(
+      async (playerId: string) => {
+        await $api(`/users/me/players/${playerId}`, {
+          method: "delete",
+        });
+      },
+      { onSuccess: () => refreshMeUser() },
+    );
 
     const fetchREQ = async (playerId: string) => {
       if (!playerId) {
         throw new Error("Player ID is required");
       }
-      await execute(async () => {
-        await $api(`/users/me/players/${playerId}`, {
-          method: "delete",
-        });
-        await refreshMeUser();
-      });
+      await mutation.fetchREQ(playerId);
     };
 
+    const { pending, status, error } = mutation;
     return { pending, status, error, fetchREQ };
   };
 

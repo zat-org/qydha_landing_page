@@ -77,6 +77,8 @@
 <script lang="ts" setup>
 import { TournamentType } from "~/features/tournament/models/tournamenetType";
 import type { DetailTournamentRequest } from "~/features/tournament/models/tournamentRequest";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { appKeys } from "~/composables/queryKeys";
 
 const props = defineProps<{ modelValue: any; errors?: Record<string, string | undefined>; onFieldBlur?: (field: string) => void }>();
 const { errors, onFieldBlur } = toRefs(props);
@@ -84,8 +86,14 @@ const sponsersAvilabel = ref(false)
 
 const route =useRoute()
 const id= route.params.id.toString()
-const adminData =useNuxtData<DetailTournamentRequest>(appKeys.adminSingleTourRequest(id))
-const SelectedRequest = computed(()=> unref(adminData.data))
+const { $api } = useNuxtApp()
+// cache-only observer: reads the detail query loaded by the parent, never fetches itself
+const adminData = useAppQuery<DetailTournamentRequest>({
+  queryKey: () => appKeys.adminTourRequests.detail(id),
+  queryFn: () => $api(`/tournaments/creation-requests/${id}`),
+  enabled: false,
+})
+const SelectedRequest = computed(() => adminData.data.value)
 const logoImageUrl = ref<string>("");
 const logoCleared = ref(false);
 watch(SelectedRequest, () => {

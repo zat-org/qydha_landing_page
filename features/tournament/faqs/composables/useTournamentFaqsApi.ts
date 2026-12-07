@@ -2,71 +2,55 @@ import type {
   TournamentFaq,
   TournamentFaqInput,
 } from "~/features/tournament/models/faq";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 
-async function refreshFaqs(tour_id: string) {
-  await refreshAppData(appKeys.tournamentFaqs(tour_id));
-}
+const refreshFaqs = (tour_id: string) =>
+  invalidateAppQueries(appKeys.tournaments.faqs(tour_id));
 
 export const useTournamentFaqsApi = () => {
   const { $api } = useNuxtApp();
 
   const getFaqs = (tour_id: string) => {
-    return useAppApiData<TournamentFaq[]>(
-      appKeys.tournamentFaqs(tour_id),
-      () => $api(`/tournaments/${tour_id}/faqs`),
-    );
+    return useAppQuery<TournamentFaq[]>({
+      queryKey: () => appKeys.tournaments.faqs(tour_id),
+      queryFn: () => $api(`/tournaments/${tour_id}/faqs`),
+    });
   };
 
-  const createFaq = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, body: TournamentFaqInput) => {
-      await execute(async () => {
+  const createFaq = () =>
+    useTournamentMutation(
+      async (tour_id: string, body: TournamentFaqInput) => {
         await $api(`/tournaments/${tour_id}/faqs`, {
           method: "post",
           body,
         });
-        await refreshFaqs(tour_id);
-      });
-    };
+      },
+      { onSuccess: (_data, [tour_id]) => refreshFaqs(tour_id) },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const updateFaq = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      faq_id: string,
-      body: TournamentFaqInput,
-    ) => {
-      await execute(async () => {
+  const updateFaq = () =>
+    useTournamentMutation(
+      async (tour_id: string, faq_id: string, body: TournamentFaqInput) => {
         await $api(`/tournaments/${tour_id}/faqs/${faq_id}`, {
           method: "put",
           body,
         });
-        await refreshFaqs(tour_id);
-      });
-    };
+      },
+      { onSuccess: (_data, [tour_id]) => refreshFaqs(tour_id) },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const deleteFaq = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, faq_id: string) => {
-      await execute(async () => {
+  const deleteFaq = () =>
+    useTournamentMutation(
+      async (tour_id: string, faq_id: string) => {
         await $api(`/tournaments/${tour_id}/faqs/${faq_id}`, {
           method: "delete",
         });
-        await refreshFaqs(tour_id);
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [tour_id]) => refreshFaqs(tour_id) },
+    );
 
   return { getFaqs, createFaq, updateFaq, deleteFaq };
 };

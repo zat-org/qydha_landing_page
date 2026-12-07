@@ -1,4 +1,8 @@
 import type { IRefre } from "~/features/tournament/models/Refre";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 
 export const useTournamentRefree = () => {
   const { $api } = useNuxtApp();
@@ -7,67 +11,56 @@ export const useTournamentRefree = () => {
     tour_id: string,
     place_id: MaybeRefOrGetter<string>,
   ) => {
-    return useAppApiData<IRefre[]>(
-      () =>
-        appKeys.tournamentReferees(tour_id, toValue(place_id) || "none"),
-      () => {
+    return useAppQuery<IRefre[]>({
+      queryKey: () =>
+        appKeys.tournaments.referees(tour_id, toValue(place_id) || "none"),
+      queryFn: () => {
         const pid = toValue(place_id);
         if (!pid) {
           return Promise.resolve({ data: [] as IRefre[] });
         }
         return $api(`/tournaments/${tour_id}/places/${pid}/referees`);
       },
-      {
-        watch: [() => toValue(place_id)],
-      },
-    );
+    });
   };
 
-  const addTourRefree = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      _tour_id: string,
-      _place_id: string,
-      refree: { username: string },
-    ) => {
-      await execute(async () => {
+  const addTourRefree = () =>
+    useTournamentMutation(
+      async (
+        _tour_id: string,
+        _place_id: string,
+        refree: { username: string },
+      ) => {
         await $api(`/tournaments/${_tour_id}/places/${_place_id}/referees`, {
           method: "post",
           body: refree,
         });
-        await refreshAppData(
-          appKeys.tournamentReferees(_tour_id, _place_id),
-        );
-      });
-    };
+      },
+      {
+        onSuccess: (_data, [_tour_id, _place_id]) =>
+          invalidateAppQueries(
+            appKeys.tournaments.referees(_tour_id, _place_id),
+          ),
+      },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const deleteTourRefree = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      _tour_id: string,
-      _place_id: string,
-      _refree_id: string,
-    ) => {
-      await execute(async () => {
+  const deleteTourRefree = () =>
+    useTournamentMutation(
+      async (_tour_id: string, _place_id: string, _refree_id: string) => {
         await $api(
           `/tournaments/${_tour_id}/places/${_place_id}/referees/${_refree_id}`,
           {
             method: "delete",
           },
         );
-        await refreshAppData(
-          appKeys.tournamentReferees(_tour_id, _place_id),
-        );
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [_tour_id, _place_id]) =>
+          invalidateAppQueries(
+            appKeys.tournaments.referees(_tour_id, _place_id),
+          ),
+      },
+    );
 
   return { getTournamentRefree, addTourRefree, deleteTourRefree };
 };

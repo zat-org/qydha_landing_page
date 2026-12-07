@@ -2,24 +2,41 @@ import type {
   CreateTournamentPlaceDto,
   GetTournamentPlace,
 } from "~/features/tournament/models/place";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 
 async function refreshPlaceRelated(tour_id: string) {
-  await refreshAppData(appKeys.tournamentPlaces(tour_id));
-  await refreshAppData(appKeys.tournament(tour_id));
+  await Promise.all([
+    invalidateAppQueries(appKeys.tournaments.places(tour_id)),
+    invalidateAppQueries(appKeys.tournaments.detail(tour_id)),
+  ]);
 }
 
 export const useTournamentPlacesApi = () => {
   const { $api } = useNuxtApp();
 
   const getPlaces = (tour_id: string) => {
-    return useAppApiData<GetTournamentPlace[]>(
-      appKeys.tournamentPlaces(tour_id),
-      () => $api(`/tournaments/${tour_id}/places`),
-    );
+    return useAppQuery<GetTournamentPlace[]>({
+      queryKey: () => appKeys.tournaments.places(tour_id),
+      queryFn: () => $api(`/tournaments/${tour_id}/places`),
+    });
   };
 
   const addPlace = () => {
-    const { pending, status, error, execute } = useMutationRequest();
+    const mutation = useTournamentMutation(
+      async (tour_id: string, body: CreateTournamentPlaceDto) => {
+        await $api(`/tournaments/${tour_id}/places`, {
+          method: "post",
+          body,
+          headers: {
+            "Content-Type": "application/json",
+          },
+        });
+      },
+      { onSuccess: (_data, [tour_id]) => refreshPlaceRelated(tour_id) },
+    );
 
     const fetchREQ = async (
       tour_id: string,
@@ -28,23 +45,30 @@ export const useTournamentPlacesApi = () => {
       if (!tour_id) {
         throw new Error("Tournament ID is required");
       }
-      await execute(async () => {
-        await $api(`/tournaments/${tour_id}/places`, {
-          method: "post",
+      await mutation.fetchREQ(tour_id, body);
+    };
+
+    const { pending, status, error } = mutation;
+    return { pending, status, error, fetchREQ };
+  };
+
+  const updatePlace = () => {
+    const mutation = useTournamentMutation(
+      async (
+        tour_id: string,
+        place_id: string,
+        body: CreateTournamentPlaceDto,
+      ) => {
+        await $api(`/tournaments/${tour_id}/places/${place_id}`, {
+          method: "put",
           body,
           headers: {
             "Content-Type": "application/json",
           },
         });
-        await refreshPlaceRelated(tour_id);
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
-
-  const updatePlace = () => {
-    const { pending, status, error, execute } = useMutationRequest();
+      },
+      { onSuccess: (_data, [tour_id]) => refreshPlaceRelated(tour_id) },
+    );
 
     const fetchREQ = async (
       tour_id: string,
@@ -54,35 +78,22 @@ export const useTournamentPlacesApi = () => {
       if (!tour_id || !place_id) {
         throw new Error("Tournament ID and Place ID are required");
       }
-      await execute(async () => {
-        await $api(`/tournaments/${tour_id}/places/${place_id}`, {
-          method: "put",
-          body,
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-        await refreshPlaceRelated(tour_id);
-      });
+      await mutation.fetchREQ(tour_id, place_id, body);
     };
 
+    const { pending, status, error } = mutation;
     return { pending, status, error, fetchREQ };
   };
 
-  const deletePlace = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (tour_id: string, place_id: string) => {
-      await execute(async () => {
+  const deletePlace = () =>
+    useTournamentMutation(
+      async (tour_id: string, place_id: string) => {
         await $api(`/tournaments/${tour_id}/places/${place_id}`, {
           method: "delete",
         });
-        await refreshPlaceRelated(tour_id);
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [tour_id]) => refreshPlaceRelated(tour_id) },
+    );
 
   return { getPlaces, addPlace, updatePlace, deletePlace };
 };

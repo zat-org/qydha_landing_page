@@ -1,5 +1,8 @@
 import type { IUserData } from "~/models/user";
 import { useMyAuthStore } from "~/store/Auth";
+import { useAppMutation, useAppMutationRequest } from "~/composables/query/useAppMutation";
+import { safeMutate } from "~/composables/query/safeMutate";
+import { clearAppQueries } from "~/composables/query/queryClient";
 
 export const useAuth = () => {
   const userStore = useMyAuthStore();
@@ -7,11 +10,9 @@ export const useAuth = () => {
   const { $api } = useNuxtApp();
 
   const login = () => {
-    const { pending, status, error, execute } = useMutationRequest();
     const data = ref<{ data: IUserData; messgae: string } | null>(null);
-
-    const fetchREQ = async (_data: { username: string; password: string }) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (_data: { username: string; password: string }) => {
         const result = await $api<{ data: IUserData; messgae: string }>(
           "/auth/qydha-plus-login",
           {
@@ -25,91 +26,102 @@ export const useAuth = () => {
         data.value = result;
         user.value = result.data;
         navigateTo(userStore.defaultHomePath);
-      });
+      },
+    );
+    const run = safeMutate(fetchREQ);
+
+    const login = async (_data: { username: string; password: string }) => {
+      await run(_data);
       if (status.value === "error") console.log(error.value);
     };
 
-    return { data, pending, error, status, fetchREQ };
+    return { data, pending, error, status, fetchREQ: login };
   };
 
   const loginWithQydha = () => {
-    const { pending, status, error, execute } = useMutationRequest();
     const data = ref<{ data: { requestId: string }; message: string } | null>(
       null,
     );
-
-    const fetchREQ = async (_username: string) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (_username: string) => {
         data.value = await $api("/auth/login-with-qydha", {
           method: "POST",
           body: { username: _username },
         });
-      });
-    };
+      },
+    );
 
-    return { data, pending, error, fetchREQ, status };
+    return { data, pending, error, fetchREQ: safeMutate(fetchREQ), status };
   };
 
   const confirmLoginWithQydha = () => {
-    const { pending, status, error, execute } = useMutationRequest();
     const data = ref<{ data: IUserData; message: string } | null>(null);
-
-    const fetchREQ = async (_request_id: string, _code: string) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (vars: { requestId: string; code: string }) => {
         const result = await $api<{ data: IUserData; message: string }>(
-          `/auth/login-with-qydha/${_request_id}/confirm`,
+          `/auth/login-with-qydha/${vars.requestId}/confirm`,
           {
             method: "POST",
-            body: { code: _code },
+            body: { code: vars.code },
           },
         );
         data.value = result;
         userStore.user = result.data;
-        return navigateTo("/tournament");
-      });
-    };
+        await navigateTo("/tournament");
+      },
+    );
+    const run = safeMutate(fetchREQ);
 
-    return { data, pending, error, status, fetchREQ };
+    return {
+      data,
+      pending,
+      error,
+      status,
+      fetchREQ: (_request_id: string, _code: string) =>
+        run({ requestId: _request_id, code: _code }),
+    };
   };
 
   const logout = () => {
-    const { pending, status, error } = useMutationRequest();
+    const { pending, status, error, execute } = useAppMutation();
     const data = ref(null);
 
     const fetchREQ = async () => {
-      user.value = null;
-      return navigateTo("/");
+      await execute(async () => {
+        user.value = null;
+        clearAppQueries();
+        await navigateTo("/");
+      });
     };
 
     return { data, pending, error, status, fetchREQ };
   };
 
   const registerConfirm = () => {
-    const { pending, status, error, execute } = useMutationRequest();
     const data = ref(null);
-
-    const fetchREQ = async (_id: string, _code: string) => {
-      await execute(async () => {
-        data.value = await $api(`/auth/register/${_id}/confirm`, {
-          body: { code: _code },
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (vars: { id: string; code: string }) => {
+        data.value = await $api(`/auth/register/${vars.id}/confirm`, {
+          body: { code: vars.code },
           method: "POST",
         });
-      });
-    };
+      },
+    );
+    const run = safeMutate(fetchREQ);
 
-    return { data, pending, error, status, fetchREQ };
+    return {
+      data,
+      pending,
+      error,
+      status,
+      fetchREQ: (_id: string, _code: string) => run({ id: _id, code: _code }),
+    };
   };
 
   const register = () => {
-    const { pending, status, error, execute } = useMutationRequest();
     const data = ref<{ data: { requestId: string } } | null>(null);
-
-    const fetchREQ = async (_data: {
-      username: string;
-      password: string;
-      phone: string;
-    }) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (_data: { username: string; password: string; phone: string }) => {
         data.value = await $api("/auth/register", {
           body: {
             username: _data.username,
@@ -119,11 +131,20 @@ export const useAuth = () => {
           },
           method: "POST",
         });
-      });
+      },
+    );
+    const run = safeMutate(fetchREQ);
+
+    const registerFn = async (_data: {
+      username: string;
+      password: string;
+      phone: string;
+    }) => {
+      await run(_data);
       if (status.value === "error") console.log(error.value);
     };
 
-    return { data, pending, error, status, fetchREQ };
+    return { data, pending, error, status, fetchREQ: registerFn };
   };
 
   return {

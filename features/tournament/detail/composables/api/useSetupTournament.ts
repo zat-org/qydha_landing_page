@@ -1,29 +1,25 @@
-import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import { invalidateTournamentOverview } from "~/features/tournament/shared/tournamentQueryInvalidation";
 
 export function useSetupTournament(tournamentId: string) {
   const toast = useToast();
   const { $api } = useNuxtApp();
-  const { pending, status, error, execute } = useMutationRequest();
 
-  const fetchREQ = async () => {
-    await execute(async () => {
+  return useTournamentMutation(
+    async () => {
       await $api(`/tournaments/${tournamentId}/setup-stages`, {
         method: "POST",
       });
-      await refreshAppData(
-        appKeys.tournament(tournamentId),
-        appKeys.tournamentGroups(tournamentId),
-      );
-    });
-
-    if (status.value === "success") {
-      toast.add({
-        title: "تم بدء تنظيم البطولة",
-        description: "تم بدء تنظيم مراحل ومجموعات البطولة بنجاح",
-        color: "success",
-      });
-    }
-  };
-
-  return { pending, status, error, fetchREQ };
+    },
+    {
+      onSuccess: async () => {
+        await invalidateTournamentOverview(tournamentId);
+        toast.add({
+          title: "تم بدء تنظيم البطولة",
+          description: "تم بدء تنظيم مراحل ومجموعات البطولة بنجاح",
+          color: "success",
+        });
+      },
+    },
+  );
 }

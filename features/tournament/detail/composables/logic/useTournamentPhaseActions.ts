@@ -7,6 +7,7 @@ import type {
 } from "~/features/tournament/detail/types/phase.types";
 import { organizeAction } from "~/features/tournament/phase/phaseActions";
 import { useTournamentPhaseStore } from "~/store/tournamentPhase";
+import { useAppMutation } from "~/composables/query/useAppMutation";
 
 export function useTournamentPhaseActions(
   tournamentId: string,
@@ -15,7 +16,7 @@ export function useTournamentPhaseActions(
   const toast = useToast();
   const overlay = useOverlay();
   const { $api } = useNuxtApp();
-  const { pending, status, error, execute } = useMutationRequest();
+  const { pending, status, error, execute } = useAppMutation();
   const phaseStore = useTournamentPhaseStore();
 
   const runningId = ref<PhaseActionId | null>(null);

@@ -1,4 +1,4 @@
-import type { MutationError } from "~/composables/useMutationRequest";
+import type { MutationError } from "~/composables/query/useAppMutation";
 
 export type TournamentRequestFieldErrors = Record<string, string>;
 

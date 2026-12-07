@@ -52,6 +52,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from "vue";
 import { useMyAuthStore } from "~/store/Auth";
+import { clearAppQueries } from "~/composables/query/queryClient";
 
 const SideBar = defineAsyncComponent(() => import("./SideBar.vue"));
 
@@ -63,6 +64,7 @@ const logedin = computed(() => {
 
 const onLogOut = () => {
   user.value = null;
+  clearAppQueries();
   return navigateTo("/");
 };
 

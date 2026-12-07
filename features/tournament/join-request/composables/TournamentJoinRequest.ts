@@ -16,7 +16,12 @@ import {
   randomRequestsBody,
   selectedIdsBody,
 } from "~/features/tournament/join-request/composables/joinRequestQuery.utils";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
 import { appKeys } from "~/composables/queryKeys";
+import { awaitInitialQuery } from "~/features/tournament/shared/composables/useManualAppQuery";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import { invalidateJoinRequestLists } from "~/features/tournament/shared/tournamentQueryInvalidation";
 
 const TournamentJoinRequestTypeLabel: Record<
   TournamentJoinRequestType,
@@ -56,19 +61,8 @@ const TournamentJoinRequestStateColors: Record<
   [TournamentJoinRequestState.Withdrawn]: "neutral",
 };
 
-const TEAM_JOIN_REQUESTS_KEY_PREFIX = "getTeamJoinRequests-";
-
-const refreshJoinRequestLists = async (tournamentId?: string) => {
-  clearNuxtData((key) => String(key).startsWith(TEAM_JOIN_REQUESTS_KEY_PREFIX));
-  await refreshAppData(
-    ...(tournamentId
-      ? [appKeys.tournament(tournamentId), appKeys.tournamentPlaces(tournamentId)]
-      : []),
-    appKeys.tournamentJoinRequests,
-    appKeys.tournamentAcceptedTeams,
-    appKeys.tournamentAcceptedSingles,
-  );
-};
+const refreshJoinRequestLists = (tournamentId?: string) =>
+  invalidateJoinRequestLists(tournamentId);
 
 export const useTournamentJoinRequest = () => {
   const { $api } = useNuxtApp();
@@ -79,18 +73,22 @@ export const useTournamentJoinRequest = () => {
     params: Ref<GetTeamJoinRequestsParams>,
     instanceKey: string,
   ) => {
-    return useAppApiData<GetTeamJoinRequestsResponse>(
-      () =>
-        `getTeamJoinRequests-${instanceKey}-${tournamentId}-${JSON.stringify(unref(params))}`,
-      () => {
+    return useAppQuery<GetTeamJoinRequestsResponse>({
+      queryKey: () =>
+        appKeys.tournaments.joinRequests({
+          kind: "teamRequests",
+          instanceKey,
+          tournamentId,
+          params: { ...unref(params) },
+        }),
+      queryFn: () => {
         const p = unref(params);
         const query = buildTeamJoinRequestsQuery(p);
         return $api(
           `/tournaments/${tournamentId}/tournament-team-join-requests?${query}`,
         );
       },
-      { watch: [params], deep: true },
-    );
+    });
   };
 
   const patchJoinRequests = async (
@@ -189,20 +187,29 @@ export const useTournamentJoinRequest = () => {
     params: Ref<GetTournamentJoinRequestParams>,
   ) => {
     const param = ref(params);
-    return useAppApiData<GetTournamentJoinRequestResponse>(
-      appKeys.tournamentJoinRequests,
-      () =>
+    return useAppQuery<GetTournamentJoinRequestResponse>({
+      queryKey: () =>
+        appKeys.tournaments.joinRequests({
+          kind: "tournamentJoinRequests",
+          tournamentId,
+          params: { ...unref(param) },
+        }),
+      queryFn: () =>
         $api(`/tournaments/${tournamentId}/tournament-team-join-requests`, {
           params: unref(param),
         }),
-      { watch: [unref(param)], deep: true },
-    );
+    });
   };
 
   const getTouranmentnumberofUserWantstoIn = (tournamentId: string) => {
-    return useAppData<number>(
-      `getTouranmentnumberofUserWantstoIn-${tournamentId}`,
-      async () => {
+    return useAppQuery<number>({
+      queryKey: () =>
+        appKeys.tournaments.joinRequests({
+          kind: "numberOfUserWantsToIn",
+          tournamentId,
+        }),
+      unwrap: false,
+      queryFn: async () => {
         const [teamsResponse, singlesResponse] = await Promise.all([
           $api<{ data: GetTournamentJoinRequestResponse; message: string }>(
             `/tournaments/${tournamentId}/join-requests/`,
@@ -231,7 +238,7 @@ export const useTournamentJoinRequest = () => {
 
         return teamsCount * 2 + singlesCount;
       },
-    );
+    });
   };
 
   const getTournamnetAcceptedSingleJoinRequest = async (
@@ -248,14 +255,19 @@ export const useTournamentJoinRequest = () => {
         }
       },
     );
-    return await useAppApiData<GetTournamentJoinRequestResponse>(
-      appKeys.tournamentAcceptedSingles,
-      () =>
+    const result = useAppQuery<GetTournamentJoinRequestResponse>({
+      queryKey: () =>
+        appKeys.tournaments.acceptedSingles({
+          tournamentId,
+          params: { ...param.value },
+        }),
+      queryFn: () =>
         $api(`/tournaments/${tournamentId}/join-requests`, {
           params: unref(param),
         }),
-      { watch: [unref(param)], deep: true },
-    );
+    });
+    await awaitInitialQuery(result);
+    return result;
   };
 
   const getTournamnetAcceptedTeamsJoinRequest = async (
@@ -263,95 +275,104 @@ export const useTournamentJoinRequest = () => {
     params: Ref<{ pageNumber: number; pageSize: number }>,
   ) => {
     const param = ref(params);
-    return await useAppApiData<GetTournamentAcceptedTeamsJoinRequestResponse>(
-      appKeys.tournamentAcceptedTeams,
-      () =>
+    const result = useAppQuery<GetTournamentAcceptedTeamsJoinRequestResponse>({
+      queryKey: () =>
+        appKeys.tournaments.acceptedTeams({
+          tournamentId,
+          params: { ...unref(param) },
+        }),
+      queryFn: () =>
         $api(`/tournaments/${tournamentId}/join-requests/staged-teams`, {
           params: unref(param),
         }),
-      { watch: [unref(param)] },
-    );
+    });
+    await awaitInitialQuery(result);
+    return result;
   };
 
-  const AcceptJoinRequest = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_joinRequestId: string, _tournamentId: string) => {
-      await execute(async () => {
+  const AcceptJoinRequest = () =>
+    useTournamentMutation(
+      async (_joinRequestId: string, _tournamentId: string) => {
         await $api(
           `/tournaments/${_tournamentId}/join-request/${_joinRequestId}/accept`,
           { method: "patch" },
         );
-        await refreshJoinRequestLists(_tournamentId);
-        toast.add({ title: "تم القبول بنجاح", color: "success" });
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async (_data, [, _tournamentId]) => {
+          await refreshJoinRequestLists(_tournamentId);
+          toast.add({ title: "تم القبول بنجاح", color: "success" });
+        },
+      },
+    );
 
-  const RejectJoinRequest = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_joinRequestId: string, _tournamentId: string) => {
-      await execute(async () => {
+  const RejectJoinRequest = () =>
+    useTournamentMutation(
+      async (_joinRequestId: string, _tournamentId: string) => {
         await $api(`/tournaments/join-request/${_joinRequestId}/reject`, {
           method: "patch",
         });
-        await refreshAppData(appKeys.tournamentJoinRequests);
-        toast.add({ title: "تم الرفض بنجاح", color: "error" });
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async () => {
+          await invalidateAppQueries(appKeys.tournamentJoinRequests);
+          toast.add({ title: "تم الرفض بنجاح", color: "error" });
+        },
+      },
+    );
 
-  const RevertJoinRequest = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_joinRequestId: string, _tournamentId: string) => {
-      await execute(async () => {
+  const RevertJoinRequest = () =>
+    useTournamentMutation(
+      async (_joinRequestId: string, _tournamentId: string) => {
         await $api(
           `/tournaments/${_tournamentId}/join-request/${_joinRequestId}/revert`,
           { method: "patch" },
         );
-        await refreshJoinRequestLists(_tournamentId);
-        toast.add({ title: "تم التراجع بنجاح", color: "success" });
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async (_data, [, _tournamentId]) => {
+          await refreshJoinRequestLists(_tournamentId);
+          toast.add({ title: "تم التراجع بنجاح", color: "success" });
+        },
+      },
+    );
 
   const MergeSingles = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchReq = async (_tournamentId: string) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useTournamentMutation(
+      async (_tournamentId: string) => {
         await $api(`/tournaments/${_tournamentId}/join-request/merge`, {
           method: "patch",
         });
-        await refreshAppData(
-          appKeys.tournamentAcceptedTeams,
-          appKeys.tournamentAcceptedSingles,
-        );
-        toast.add({ title: "تم الدمج بنجاح", color: "success" });
-      });
-    };
-    return { pending, status, error, fetchReq };
+      },
+      {
+        onSuccess: async () => {
+          await Promise.all([
+            invalidateAppQueries(appKeys.tournamentAcceptedTeams),
+            invalidateAppQueries(appKeys.tournamentAcceptedSingles),
+          ]);
+          toast.add({ title: "تم الدمج بنجاح", color: "success" });
+        },
+      },
+    );
+    return { pending, status, error, fetchReq: fetchREQ };
   };
 
   const AutoCompleteJoinRequest = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchReq = async (_tournamentId: string) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useTournamentMutation(
+      async (_tournamentId: string) => {
         await $api(
           `/tournaments/${_tournamentId}/join-request/auto-complete`,
           { method: "patch" },
         );
-        await refreshJoinRequestLists(_tournamentId);
-        toast.add({ title: "تم الاكمال التلقائي بنجاح", color: "success" });
-      });
-    };
-    return { pending, status, error, fetchReq };
+      },
+      {
+        onSuccess: async (_data, [_tournamentId]) => {
+          await refreshJoinRequestLists(_tournamentId);
+          toast.add({ title: "تم الاكمال التلقائي بنجاح", color: "success" });
+        },
+      },
+    );
+    return { pending, status, error, fetchReq: fetchREQ };
   };
 
   const getTournamentJoinRequestStateOptions = () => {
@@ -388,21 +409,20 @@ export const useTournamentJoinRequest = () => {
     );
   };
 
-  const submitAcceptedTeams = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_tournamentId: string) => {
-      await execute(async () => {
+  const submitAcceptedTeams = () =>
+    useTournamentMutation(
+      async (_tournamentId: string) => {
         await $api(`/tournaments/${_tournamentId}/join-request/submit`, {
           method: "post",
         });
-        await refreshAppData(appKeys.tournamentAcceptedTeams);
-        toast.add({ title: "تم التسليم بنجاح", color: "success" });
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: async () => {
+          await invalidateAppQueries(appKeys.tournamentAcceptedTeams);
+          toast.add({ title: "تم التسليم بنجاح", color: "success" });
+        },
+      },
+    );
 
   return {
     getTournamentJoinRequests,

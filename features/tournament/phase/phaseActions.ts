@@ -6,13 +6,10 @@ import type {
   PhaseAction,
   TournamentPhaseContext,
 } from "~/features/tournament/detail/types/phase.types";
-import { appKeys } from "~/composables/queryKeys";
+import { invalidateTournamentOverview } from "~/features/tournament/shared/tournamentQueryInvalidation";
 
 async function refreshTournament(tournamentId: string) {
-  await refreshAppData(
-    appKeys.tournament(tournamentId),
-    appKeys.tournamentGroups(tournamentId),
-  );
+  await invalidateTournamentOverview(tournamentId);
 }
 
 export function canModifyTournament(ctx: TournamentPhaseContext): boolean {

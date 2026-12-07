@@ -3,6 +3,11 @@ import type {
   PagedList,
   TournamentUserQuestion,
 } from "~/features/tournament/models/userQuestion";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import { tournamentUserQuestionsRoot } from "~/features/tournament/shared/tournamentQueryInvalidation";
 
 function buildQuestionsQuery(p: GetTournamentUserQuestionsParams): Record<string, string> {
   const query: Record<string, string> = {
@@ -15,13 +20,6 @@ function buildQuestionsQuery(p: GetTournamentUserQuestionsParams): Record<string
   return query;
 }
 
-async function refreshQuestionsList(
-  tour_id: string,
-  params: GetTournamentUserQuestionsParams,
-) {
-  await refreshAppData(appKeys.tournamentUserQuestions(tour_id, params));
-}
-
 export const useTournamentUserQuestionsApi = () => {
   const { $api } = useNuxtApp();
 
@@ -29,54 +27,50 @@ export const useTournamentUserQuestionsApi = () => {
     tour_id: string,
     params: Ref<GetTournamentUserQuestionsParams>,
   ) => {
-    return useAppApiData<PagedList<TournamentUserQuestion>>(
-      () =>
-        appKeys.tournamentUserQuestions(tour_id, unref(params)),
-      () =>
+    return useAppQuery<PagedList<TournamentUserQuestion>>({
+      queryKey: () =>
+        appKeys.tournaments.userQuestions(tour_id, { ...unref(params) }),
+      queryFn: () =>
         $api(`/tournaments/${tour_id}/questions`, {
           query: buildQuestionsQuery(unref(params)),
         }),
-    );
+    });
   };
 
-  const answerQuestion = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      question_id: string,
-      params: GetTournamentUserQuestionsParams,
-    ) => {
-      await execute(async () => {
+  const answerQuestion = () =>
+    useTournamentMutation(
+      async (
+        tour_id: string,
+        question_id: string,
+        _params: GetTournamentUserQuestionsParams,
+      ) => {
         await $api(
           `/tournaments/${tour_id}/questions/${question_id}/answer`,
           { method: "patch" },
         );
-        await refreshQuestionsList(tour_id, params);
-      });
-    };
+      },
+      {
+        onSuccess: (_data, [tour_id]) =>
+          invalidateAppQueries(tournamentUserQuestionsRoot(tour_id)),
+      },
+    );
 
-    return { pending, status, error, fetchREQ };
-  };
-
-  const deleteQuestion = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      tour_id: string,
-      question_id: string,
-      params: GetTournamentUserQuestionsParams,
-    ) => {
-      await execute(async () => {
+  const deleteQuestion = () =>
+    useTournamentMutation(
+      async (
+        tour_id: string,
+        question_id: string,
+        _params: GetTournamentUserQuestionsParams,
+      ) => {
         await $api(`/tournaments/${tour_id}/questions/${question_id}`, {
           method: "delete",
         });
-        await refreshQuestionsList(tour_id, params);
-      });
-    };
-
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      {
+        onSuccess: (_data, [tour_id]) =>
+          invalidateAppQueries(tournamentUserQuestionsRoot(tour_id)),
+      },
+    );
 
   return { getQuestions, answerQuestion, deleteQuestion };
 };

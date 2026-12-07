@@ -1,58 +1,66 @@
 import type { CategoryCreate, ICategory } from "~/models/influncerCode";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { useAppMutationRequest } from "~/composables/query/useAppMutation";
+import { safeMutate } from "~/composables/query/safeMutate";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
 
 export const useCategory = () => {
   const { $api } = useNuxtApp();
 
+  const onCategoriesChanged = () => invalidateAppQueries(appKeys.categories);
+
   const getAllCategory = () =>
-    useAppApiData<ICategory[]>(appKeys.categories, () =>
-      $api("/influencer-codes-categories/"),
-    );
+    useAppQuery<ICategory[]>({
+      queryKey: appKeys.categories,
+      queryFn: () => $api("/influencer-codes-categories/"),
+    });
 
   const addCategory = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (newCat: CategoryCreate) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (newCat: CategoryCreate) => {
         await $api("/influencer-codes-categories/", {
           method: "POST",
           body: newCat,
         });
-        await refreshAppData(appKeys.categories);
-      });
-    };
+      },
+      { onSuccess: onCategoriesChanged },
+    );
 
-    return { pending, status, error, fetchREQ };
+    return { pending, status, error, fetchREQ: safeMutate(fetchREQ) };
   };
 
   const deleteCategory = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (catId: string) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (catId: string) => {
         await $api(`/influencer-codes-categories/${catId}`, {
           method: "DELETE",
         });
-        await refreshAppData(appKeys.categories);
-      });
-    };
+      },
+      { onSuccess: onCategoriesChanged },
+    );
 
-    return { pending, status, error, fetchREQ };
+    return { pending, status, error, fetchREQ: safeMutate(fetchREQ) };
   };
 
   const updateCategory = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (body: CategoryCreate, catId: string) => {
-      await execute(async () => {
-        await $api(`/influencer-codes-categories/${catId}`, {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (vars: { body: CategoryCreate; catId: string }) => {
+        await $api(`/influencer-codes-categories/${vars.catId}`, {
           method: "PUT",
-          body,
+          body: vars.body,
         });
-        await refreshAppData(appKeys.categories);
-      });
-    };
+      },
+      { onSuccess: onCategoriesChanged },
+    );
+    const run = safeMutate(fetchREQ);
 
-    return { pending, status, error, fetchREQ };
+    return {
+      pending,
+      status,
+      error,
+      fetchREQ: (body: CategoryCreate, catId: string) => run({ body, catId }),
+    };
   };
 
   /** @deprecated Use getAllCategory */

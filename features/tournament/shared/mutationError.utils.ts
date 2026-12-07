@@ -1,4 +1,4 @@
-import type { MutationError } from "~/composables/useMutationRequest";
+import type { MutationError } from "~/composables/query/useAppMutation";
 
 export function mutationErrorDescription(
   err: MutationError | null | undefined,

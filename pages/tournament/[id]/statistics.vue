@@ -331,7 +331,7 @@ const totalGames = computed<number | null>(
   () => (apiData.value?.totalGames ?? null) as number | null,
 );
 const refresh = () => {
-  refreshAppData(appKeys.tournamentStatistics(id));
+  void statsReq.refresh();
 };
 
 onMounted(() => {

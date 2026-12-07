@@ -1,113 +1,138 @@
 import type { State, TeamData } from "~/features/tournament/models/Player";
+import { useAppMutationRequest } from "~/composables/query/useAppMutation";
+import { useAppOnDemandQuery } from "~/composables/query/useAppOnDemandQuery";
+import { safeMutate } from "~/composables/query/safeMutate";
 
 export const useLeague = () => {
   const { $api } = useNuxtApp();
 
   const checkExistByPhone = async () => {
-    const phoneNumber = ref();
-    const { data, pending, error, refresh, execute, status } =
-      await useAppApiData<State>(
-        "checkExist",
-        () => $api(`/players/phone/${phoneNumber.value}`),
-        { immediate: false },
-      );
+    const phoneNumber = ref<string>();
+    const { data, pending, error, refresh, load, status } =
+      useAppOnDemandQuery<State>({
+        queryKey: computed(() => [
+          "players",
+          "checkExist",
+          "phone",
+          phoneNumber.value ?? "",
+        ]),
+        queryFn: () => $api(`/players/phone/${phoneNumber.value}`),
+      });
 
     const fetchREQ = async (_phone_numebr: string) => {
       phoneNumber.value = _phone_numebr;
-      await execute();
+      await load();
     };
 
     return { data, pending, error, refresh, fetchREQ, status };
   };
 
   const checkExistByEmail = async () => {
-    const email = ref();
-    const { data, pending, error, refresh, execute, status } =
-      await useAppApiData<State>(
-        "checkExist",
-        () => $api(`/players/email/${email.value}`),
-        { immediate: false },
-      );
+    const email = ref<string>();
+    const { data, pending, error, refresh, load, status } =
+      useAppOnDemandQuery<State>({
+        queryKey: computed(() => [
+          "players",
+          "checkExist",
+          "email",
+          email.value ?? "",
+        ]),
+        queryFn: () => $api(`/players/email/${email.value}`),
+      });
 
     const fetchREQ = async (_email: string) => {
       email.value = _email;
-      await execute();
+      await load();
     };
 
     return { data, pending, error, refresh, fetchREQ, status };
   };
 
   const checkExistByID = async () => {
-    const id = ref();
-    const { data, pending, error, refresh, execute, status } =
-      await useAppApiData<State>(
-        "checkExist",
-        () => $api(`/players/${id.value}`),
-        { immediate: false },
-      );
+    const id = ref<string>();
+    const { data, pending, error, refresh, load, status } =
+      useAppOnDemandQuery<State>({
+        queryKey: computed(() => [
+          "players",
+          "checkExist",
+          "id",
+          id.value ?? "",
+        ]),
+        queryFn: () => $api(`/players/${id.value}`),
+      });
 
     const fetchREQ = async (_id: string) => {
       id.value = _id;
-      await execute();
+      await load();
     };
 
     return { data, pending, error, refresh, fetchREQ, status };
   };
 
   const sendOtp = () => {
-    const { pending, status, error, execute } = useMutationRequest();
     const data = ref<{ requestId: string } | null>(null);
-
-    const fetchREQ = async (
-      _firstPlayerid: string,
-      _secoundPlayerid: string,
-    ) => {
-      data.value = null;
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (vars: { firstPlayerId: string; secondPlayerId: string }) => {
         const res = await $api<{ data: { requestId: string }; message: string }>(
           "/send-team-confirmation-otp",
           {
             method: "post",
             body: {
-              firstPlayerId: _firstPlayerid,
-              secondPlayerId: _secoundPlayerid,
+              firstPlayerId: vars.firstPlayerId,
+              secondPlayerId: vars.secondPlayerId,
             },
           },
         );
         data.value = res.data;
-      });
-    };
+      },
+    );
+    const run = safeMutate(fetchREQ);
 
-    return { data, pending, status, error, fetchREQ };
+    return {
+      data,
+      pending,
+      status,
+      error,
+      fetchREQ: (_firstPlayerid: string, _secoundPlayerid: string) => {
+        data.value = null;
+        return run({
+          firstPlayerId: _firstPlayerid,
+          secondPlayerId: _secoundPlayerid,
+        });
+      },
+    };
   };
 
   const confirmOtp = () => {
-    const { pending, status, error, execute } = useMutationRequest();
     const data = ref<TeamData | null>(null);
-
-    const fetchREQ = async (
-      firstotp: string,
-      secoundotp: string,
-      reqID: string,
-    ) => {
-      data.value = null;
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (vars: { firstotp: string; secoundotp: string; reqID: string }) => {
         const res = await $api<{ data: TeamData; message: string }>(
           "/confirm-team-otp",
           {
             method: "post",
             body: {
-              firstPlayerOtp: firstotp,
-              SecondPlayerOtp: secoundotp,
-              requestId: reqID,
+              firstPlayerOtp: vars.firstotp,
+              SecondPlayerOtp: vars.secoundotp,
+              requestId: vars.reqID,
             },
           },
         );
         data.value = res.data;
-      });
-    };
+      },
+    );
+    const run = safeMutate(fetchREQ);
 
-    return { data, pending, status, error, fetchREQ };
+    return {
+      data,
+      pending,
+      status,
+      error,
+      fetchREQ: (firstotp: string, secoundotp: string, reqID: string) => {
+        data.value = null;
+        return run({ firstotp, secoundotp, reqID });
+      },
+    };
   };
 
   return {

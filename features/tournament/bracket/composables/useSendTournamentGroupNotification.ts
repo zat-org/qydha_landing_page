@@ -1,4 +1,5 @@
-import type { ApiResponse } from "~/composables/useAppData";
+import type { ApiResponse } from "~/composables/query/useAppQuery";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
 import type { GroupNotificationActionType } from "~/features/tournament/bracket/constants/groupNotification";
 
 const EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
@@ -14,15 +15,13 @@ export type SendTournamentGroupNotificationPayload = {
 
 export function useSendTournamentGroupNotification() {
   const { $api } = useNuxtApp();
-  const { pending, status, error, execute } = useMutationRequest();
   const recipientCount = ref<number | null>(null);
 
-  const fetchREQ = async (
-    tournamentId: string,
-    payload: SendTournamentGroupNotificationPayload,
-  ) => {
-    recipientCount.value = null;
-    await execute(async () => {
+  const mutation = useTournamentMutation(
+    async (
+      tournamentId: string,
+      payload: SendTournamentGroupNotificationPayload,
+    ) => {
       const body = new FormData();
       body.append("Title", payload.title);
       body.append("Description", payload.description);
@@ -53,8 +52,18 @@ export function useSendTournamentGroupNotification() {
       );
 
       recipientCount.value = response.data ?? 0;
-    });
+    },
+  );
+
+  const fetchREQ = async (
+    tournamentId: string,
+    payload: SendTournamentGroupNotificationPayload,
+  ) => {
+    recipientCount.value = null;
+    await mutation.fetchREQ(tournamentId, payload);
   };
+
+  const { pending, status, error } = mutation;
 
   return { pending, status, error, recipientCount, fetchREQ };
 }

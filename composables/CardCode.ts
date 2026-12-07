@@ -1,4 +1,9 @@
 import type { CardGroupI } from "~/models/CardCode";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { useAppMutationRequest } from "~/composables/query/useAppMutation";
+import { safeMutate } from "~/composables/query/safeMutate";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
 
 type CardGroupsPage = {
   currentPage: number;
@@ -16,72 +21,74 @@ export const useCardCode = () => {
   const getCardCodeGroups = async () => {
     const currentPage = ref(1);
 
-    const { data, pending, error, refresh } = await useAppApiData<CardGroupsPage>(
-      appKeys.groupCodes,
-      () =>
+    const { data, pending, error, refresh } = useAppQuery<CardGroupsPage>({
+      queryKey: computed(() => [...appKeys.groupCodes, currentPage.value]),
+      queryFn: () =>
         $api("/card-codes/groups", {
           query: {
             pageNumber: currentPage.value,
             pageSize: 9,
           },
         }),
-      { watch: [currentPage] },
-    );
+    });
 
     return { data, pending, error, refresh, currentPage };
   };
 
   const deleteCardCodeGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (groupId: string) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (groupId: string) => {
         await $api(`/card-codes/groups/${groupId}`, { method: "DELETE" });
-        await refreshAppData(appKeys.groupCodes);
-      });
-    };
+      },
+      { onSuccess: () => invalidateAppQueries(appKeys.groupCodes) },
+    );
 
-    return { pending, status, error, fetchREQ };
+    return { pending, status, error, fetchREQ: safeMutate(fetchREQ) };
   };
 
   const updateCardCode = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      code: string,
-      updateData: { numberOfDays: number; expireAt: string },
-    ) => {
-      await execute(async () => {
-        await $api(`/card-codes/groups/${code}`, {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (vars: {
+        code: string;
+        updateData: { numberOfDays: number; expireAt: string };
+      }) => {
+        await $api(`/card-codes/groups/${vars.code}`, {
           method: "PUT",
-          body: updateData,
+          body: vars.updateData,
         });
-        await refreshAppData(appKeys.groupCodes);
-      });
-    };
+      },
+      { onSuccess: () => invalidateAppQueries(appKeys.groupCodes) },
+    );
+    const run = safeMutate(fetchREQ);
 
-    return { pending, status, error, fetchREQ };
+    return {
+      pending,
+      status,
+      error,
+      fetchREQ: (
+        code: string,
+        updateData: { numberOfDays: number; expireAt: string },
+      ) => run({ code, updateData }),
+    };
   };
 
   const createCardCodeGroup = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (formData: {
-      groupCode: string;
-      numberOfDays: number;
-      expireAt: string;
-      codesCount: number;
-    }) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (formData: {
+        groupCode: string;
+        numberOfDays: number;
+        expireAt: string;
+        codesCount: number;
+      }) => {
         await $api("/card-codes", {
           method: "POST",
           body: formData,
         });
-        await refreshAppData(appKeys.groupCodes);
-      });
-    };
+      },
+      { onSuccess: () => invalidateAppQueries(appKeys.groupCodes) },
+    );
 
-    return { pending, status, error, fetchREQ };
+    return { pending, status, error, fetchREQ: safeMutate(fetchREQ) };
   };
 
   return {

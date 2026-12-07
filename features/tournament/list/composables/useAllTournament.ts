@@ -4,6 +4,9 @@ import {
   type getTournamentResponse,
   TournamentState,
 } from "~/features/tournament/models/tournament";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { appKeys } from "~/composables/queryKeys";
+import { awaitInitialQuery } from "~/features/tournament/shared/composables/useManualAppQuery";
 
 export function useAllTournament() {
   const { $api } = useNuxtApp();
@@ -50,13 +53,12 @@ export function useAllTournament() {
       },
     );
 
-    const { data, pending, error, refresh, status } = await useAppLazyApiData<
-      getTournamentResponse["data"]
-    >(
-      () => buildAppDataKey("getAllTournament", unref(param)),
-      () => $api("/tournaments/dashboard", { query: unref(param) }),
-      { watch: [param], server: false },
-    );
+    const result = useAppQuery<getTournamentResponse["data"]>({
+      queryKey: () => appKeys.tournaments.list({ ...param.value }),
+      queryFn: () => $api("/tournaments/dashboard", { query: unref(param) }),
+    });
+    await awaitInitialQuery(result);
+    const { data, pending, error, refresh, status } = result;
 
     return { data, pending, error, refresh, status };
   };

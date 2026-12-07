@@ -1,4 +1,9 @@
 import type { ISingleUser, User } from "~/models/user";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { useAppMutationRequest } from "~/composables/query/useAppMutation";
+import { useAppOnDemandQuery } from "~/composables/query/useAppOnDemandQuery";
+import { safeMutate } from "~/composables/query/safeMutate";
+import { appKeys } from "~/composables/queryKeys";
 
 const UserRoleLable: Record<string, string> = {
   User: "مستخدم",
@@ -34,10 +39,17 @@ export const useUsers = () => {
     const exactSearch = ref(false);
     const roleFilter = ref();
 
-    const { data, pending, error, refresh, status, execute } =
-      await useAppLazyApiData<UsersPage>(
-        appKeys.getAllUsers,
-        () =>
+    const { data, pending, error, refresh, status, load } =
+      useAppOnDemandQuery<UsersPage>({
+        queryKey: computed(() =>
+          appKeys.getAllUsers({
+            searchToken: searchtoken.value,
+            pageNumber: pageNumber.value,
+            exactSearch: exactSearch.value,
+            role: roleFilter.value,
+          }),
+        ),
+        queryFn: () =>
           $api("/users", {
             params: {
               SearchToken: searchtoken.value,
@@ -46,8 +58,7 @@ export const useUsers = () => {
               Role: roleFilter.value,
             },
           }),
-        { immediate: false },
-      );
+      });
 
     const fetchREQ = async (
       search_token: string,
@@ -61,49 +72,53 @@ export const useUsers = () => {
       }
       exactSearch.value = _exactSearch;
       roleFilter.value = _roleFilter;
-      await execute();
+      await load();
     };
 
     return { data, pending, error, refresh, status, fetchREQ };
   };
 
   const updateUser = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_user_id: string, roles: string[]) => {
-      await execute(async () => {
-        await $api(`/users/${_user_id}/roles`, {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (vars: { userId: string; roles: string[] }) => {
+        await $api(`/users/${vars.userId}/roles`, {
           method: "patch",
-          body: { roles },
+          body: { roles: vars.roles },
         });
-      });
-    };
+      },
+    );
+    const run = safeMutate(fetchREQ);
 
-    return { pending, status, error, fetchREQ };
+    return {
+      pending,
+      status,
+      error,
+      fetchREQ: (_user_id: string, roles: string[]) =>
+        run({ userId: _user_id, roles }),
+    };
   };
 
   const getSingleUser = async () => {
-    const user_id = ref();
-    const { data, pending, error, refresh, status, execute } =
-      await useAppApiData<ISingleUser>(
-        appKeys.getSingleUser,
-        () => $api(`/users/${user_id.value}`),
-        { immediate: false },
-      );
+    const user_id = ref<string>();
+    const { data, pending, error, refresh, status, load } =
+      useAppOnDemandQuery<ISingleUser>({
+        queryKey: computed(() => appKeys.getSingleUser(user_id.value ?? "")),
+        queryFn: () => $api(`/users/${user_id.value}`),
+      });
 
     const fetchREQ = async (id: string) => {
       user_id.value = id;
-      await execute();
+      await load();
     };
 
     return { data, pending, error, refresh, status, fetchREQ };
   };
 
   const getUsersRoles = async () => {
-    const { data, pending, error, refresh, status } = await useAppApiData(
-      appKeys.getUserRoles,
-      () => $api(`/users/roles/`),
-    );
+    const { data, pending, error, refresh, status } = useAppQuery({
+      queryKey: appKeys.getUserRoles,
+      queryFn: () => $api(`/users/roles/`),
+    });
     return { data, pending, error, refresh, status };
   };
 

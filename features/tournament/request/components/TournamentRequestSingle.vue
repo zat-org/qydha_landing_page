@@ -151,7 +151,7 @@ const data = computed(() => (res.value ? res.value : undefined));
 
 const currentState = computed(() => {
   if (!data.value) return undefined;
-  // @ts-ignore
+  // @ts-expect-error status/state alias across API shapes
   return (data.value.status ?? data.value.state) as TournamentRequestState;
 });
 
@@ -162,25 +162,16 @@ const { fetchREQ: cancelRequest, status: cancelStatus } = OrganizerCancelRequest
 const handleApprove = async () => {
   if (!data.value) return;
   await approveRequest(data.value.id);
-  if (status.value === "success") {
-    await refreshAppData(appKeys.adminSingleTourRequest(data.value.id));
-  }
 };
 
 const handleReject = async () => {
   if (!data.value) return;
   await rejectRequest(data.value.id);
-  if (status.value === "success") {
-    await refreshAppData(appKeys.adminSingleTourRequest(data.value.id));
-  }
 };
 
 const handleCancel = async () => {
   if (!data.value) return;
   await cancelRequest(data.value.id);
-  if (status.value === "success") {
-    await refreshAppData(appKeys.adminSingleTourRequest(data.value.id));
-  }
 };
 
 const handleEdit = () => {

@@ -1,16 +1,19 @@
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import { invalidateTournamentDetail } from "~/features/tournament/shared/tournamentQueryInvalidation";
+
 export function useUpdateShowInQydha() {
   const { $api } = useNuxtApp();
-  const { pending, status, error, execute } = useMutationRequest();
 
-  const fetchREQ = async (tournamentId: string, showInQydha: boolean) => {
-    await execute(async () => {
+  return useTournamentMutation(
+    async (tournamentId: string, showInQydha: boolean) => {
       await $api(`/tournaments/${tournamentId}/show-in-qydha`, {
         method: "PUT",
         body: { showInQydha },
       });
-      await refreshAppData(appKeys.tournament(tournamentId));
-    });
-  };
-
-  return { pending, status, error, fetchREQ };
+    },
+    {
+      onSuccess: (_data, [tournamentId]) =>
+        invalidateTournamentDetail(tournamentId),
+    },
+  );
 }

@@ -2,6 +2,12 @@ import type {
   IServiceAccount,
   IServiceAccountCreate,
 } from "~/models/serviceAccount";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { useAppMutationRequest } from "~/composables/query/useAppMutation";
+import { useAppOnDemandQuery } from "~/composables/query/useAppOnDemandQuery";
+import { safeMutate } from "~/composables/query/safeMutate";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
 
 type ServiceAccountsPayload = {
   accounts: {
@@ -18,38 +24,42 @@ type ServiceAccountsPayload = {
 export const useServiceAccount = () => {
   const { $api } = useNuxtApp();
 
-  const addServiceAccount = () => {
-    const { pending, status, error, execute } = useMutationRequest();
+  const onAccountsChanged = () => invalidateAppQueries(appKeys.serviceAccounts);
 
-    const fetchREQ = async (newServiceAccount: IServiceAccountCreate) => {
-      await execute(async () => {
+  const addServiceAccount = () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (newServiceAccount: IServiceAccountCreate) => {
         await $api("/service-account", {
           method: "post",
           body: newServiceAccount,
         });
-        await refreshAppData(appKeys.serviceAccounts);
-      });
-    };
+      },
+      { onSuccess: onAccountsChanged },
+    );
 
-    return { pending, status, error, fetchREQ };
+    return { pending, status, error, fetchREQ: safeMutate(fetchREQ) };
   };
 
   const getServiceAccounts = async () => {
     const pageNumber = ref<number>(1);
     const pageSize = ref<number>(10);
 
-    const { data, pending, error, refresh, status, execute } =
-      await useAppApiData<ServiceAccountsPayload>(
-        appKeys.serviceAccounts,
-        () =>
+    const { data, pending, error, refresh, status, load } =
+      useAppOnDemandQuery<ServiceAccountsPayload>({
+        queryKey: computed(() => [
+          ...appKeys.serviceAccounts,
+          "list",
+          pageNumber.value,
+          pageSize.value,
+        ]),
+        queryFn: () =>
           $api("/service-account", {
             params: {
               PageNumber: pageNumber.value,
               PageSize: pageSize.value,
             },
           }),
-        { immediate: false },
-      );
+      });
 
     const fetchREQ = async (
       newPageNumber: number = 1,
@@ -57,65 +67,72 @@ export const useServiceAccount = () => {
     ) => {
       pageNumber.value = newPageNumber;
       pageSize.value = newPageSize;
-      await execute();
+      await load();
     };
 
     return { data, pending, error, refresh, status, fetchREQ };
   };
 
   const deleteServiceAccount = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_id: string) => {
-      await execute(async () => {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (_id: string) => {
         await $api(`/service-account/${_id}`, { method: "delete" });
-        await refreshAppData(appKeys.serviceAccounts);
-      });
-    };
+      },
+      { onSuccess: onAccountsChanged },
+    );
 
-    return { pending, status, error, fetchREQ };
+    return { pending, status, error, fetchREQ: safeMutate(fetchREQ) };
   };
 
   const updateServiceAccount = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      _id: string,
-      newServiceAccount: IServiceAccountCreate,
-    ) => {
-      await execute(async () => {
-        await $api(`/service-account/${_id}`, {
+    const { pending, status, error, fetchREQ } = useAppMutationRequest(
+      async (vars: {
+        id: string;
+        newServiceAccount: IServiceAccountCreate;
+      }) => {
+        await $api(`/service-account/${vars.id}`, {
           method: "put",
-          body: newServiceAccount,
+          body: vars.newServiceAccount,
         });
-        await refreshAppData(appKeys.serviceAccounts);
-      });
-    };
+      },
+      { onSuccess: onAccountsChanged },
+    );
+    const run = safeMutate(fetchREQ);
 
-    return { pending, status, error, fetchREQ };
+    return {
+      pending,
+      status,
+      error,
+      fetchREQ: (_id: string, newServiceAccount: IServiceAccountCreate) =>
+        run({ id: _id, newServiceAccount }),
+    };
   };
 
   const getAccountToken = async () => {
     const serviceAccountId = ref<string>();
-    const { data, pending, error, refresh, status, execute } =
-      await useAppApiData<{ token: string }>(
-        appKeys.getAccountToken,
-        () => $api(`/service-account/${serviceAccountId.value}/token`),
-        { immediate: false },
-      );
+    const { data, pending, error, refresh, status, load } =
+      useAppOnDemandQuery<{ token: string }>({
+        queryKey: computed(() =>
+          appKeys.getAccountToken(serviceAccountId.value ?? ""),
+        ),
+        queryFn: () => $api(`/service-account/${serviceAccountId.value}/token`),
+      });
 
     const fetchREQ = async (_id: string) => {
       serviceAccountId.value = _id;
-      await execute();
+      await load();
     };
 
     return { data, pending, error, refresh, status, fetchREQ };
   };
 
   const getPermissions = async () => {
-    const { data, pending, error, refresh } = await useAppApiData<{
+    const { data, pending, error, refresh } = useAppQuery<{
       permissions: string[];
-    }>(appKeys.getPermissions, () => $api("/service-account/permissions/"));
+    }>({
+      queryKey: appKeys.getPermissions,
+      queryFn: () => $api("/service-account/permissions/"),
+    });
 
     return { data, pending, error, refresh };
   };

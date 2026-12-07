@@ -268,8 +268,7 @@ function openJoinSettings() {
 }
 
 async function onJoinSettingsSuccess() {
-  const id = tournamentId.value;
-  if (id) await refreshAppData(appKeys.tournament(id));
+  // detail cache is invalidated by useUpdateJoinRequestSettings.onSuccess
   await props.lifecycleSummary.refreshJoinSummary();
 }
 

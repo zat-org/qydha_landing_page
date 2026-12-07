@@ -1,12 +1,14 @@
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+
 export function useDeleteTournament() {
   const { $api } = useNuxtApp();
-  const { pending, status, error, execute } = useMutationRequest();
 
-  const fetchREQ = async (tournamentId: string) => {
-    await execute(async () => {
+  return useTournamentMutation(
+    async (tournamentId: string) => {
       await $api(`/tournaments/${tournamentId}`, { method: "DELETE" });
-    });
-  };
-
-  return { pending, status, error, fetchREQ };
+    },
+    { onSuccess: () => invalidateAppQueries(appKeys.allTournaments) },
+  );
 }

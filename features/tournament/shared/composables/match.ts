@@ -4,20 +4,27 @@ import type {
   IUpdateChoicesForMatch,
 } from "~/features/tournament/models/match";
 import type { IMatchData, IMathStat } from "~/features/tournament/models/MatchStat";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { useAppMutation } from "~/composables/query/useAppMutation";
+import { invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { useManualAppQuery } from "~/features/tournament/shared/composables/useManualAppQuery";
+import { useTournamentMutation } from "~/features/tournament/shared/composables/useTournamentMutation";
+import { roundsGroupDetailsKey } from "~/features/tournament/shared/tournamentQueryInvalidation";
 
 export const useMatch = () => {
   const { $qaydhaapi, $api } = useNuxtApp();
 
   const getMatchData = () => {
     const game_id = ref("");
-    const { data, pending, error, refresh, status, execute } = useAppApiData<{
-      state: IMatchData;
-      statistics: IMathStat;
-    }>(
-      () => appKeys.match("getMatchData", game_id.value || "pending"),
-      () => $qaydhaapi(`baloot-games/${game_id.value}/data`),
-      { immediate: false },
-    );
+    const { data, pending, error, refresh, status, execute } =
+      useManualAppQuery<{
+        state: IMatchData;
+        statistics: IMathStat;
+      }>({
+        queryKey: () => appKeys.match("getMatchData", game_id.value || "pending"),
+        queryFn: () => $qaydhaapi(`baloot-games/${game_id.value}/data`),
+      });
     const fetchREQ = async (_game_id: string) => {
       game_id.value = _game_id;
       await execute();
@@ -28,11 +35,11 @@ export const useMatch = () => {
   const getMatchStatstics = () => {
     const game_id = ref("");
     const { data, pending, error, refresh, status, execute } =
-      useAppApiData<IMathStat>(
-        () => appKeys.match("getMatchStatstics", game_id.value || "pending"),
-        () => $qaydhaapi(`baloot-games/${game_id.value}/statistics`),
-        { immediate: false },
-      );
+      useManualAppQuery<IMathStat>({
+        queryKey: () =>
+          appKeys.match("getMatchStatstics", game_id.value || "pending"),
+        queryFn: () => $qaydhaapi(`baloot-games/${game_id.value}/statistics`),
+      });
     const fetchREQ = async (_game_id: string) => {
       game_id.value = _game_id;
       await execute();
@@ -41,44 +48,37 @@ export const useMatch = () => {
   };
 
   const getUpdateChoicesForMatch = (tour_id: string, match_id: string) => {
-    return useAppApiData<IUpdateChoicesForMatch>(
-      appKeys.match("getUpdateChoicesForMatch", tour_id, match_id),
-      () => $api(`/tournaments/${tour_id}/matches/${match_id}/update-choices`),
-    );
+    return useAppQuery<IUpdateChoicesForMatch>({
+      queryKey: () =>
+        appKeys.match("getUpdateChoicesForMatch", tour_id, match_id),
+      queryFn: () =>
+        $api(`/tournaments/${tour_id}/matches/${match_id}/update-choices`),
+    });
   };
 
-  const updateMatch = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (
-      _tour_id: string,
-      _match_id: string,
-      _data: IMatchUpdate,
-    ) => {
-      await execute(async () => {
-        const res = await $api<{ message: string; data: Match }>(
+  const updateMatch = () =>
+    useTournamentMutation(
+      async (_tour_id: string, _match_id: string, _data: IMatchUpdate) =>
+        await $api<{ message: string; data: Match }>(
           `tournaments/${_tour_id}/matches/${_match_id}`,
           {
             body: _data,
             method: "PUT",
           },
-        );
-        if (res?.data?.groupId) {
-          await refreshAppData(
-            appKeys.match(
-              "getRoundsGroupDetails",
-              _tour_id,
-              res.data.groupId,
-            ),
-          );
-        }
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+        ),
+      {
+        onSuccess: async (res, [_tour_id]) => {
+          if (res?.data?.groupId) {
+            await invalidateAppQueries(
+              roundsGroupDetailsKey(_tour_id, res.data.groupId),
+            );
+          }
+        },
+      },
+    );
 
   const updateMatchState = () => {
-    const { pending, status, error, execute } = useMutationRequest();
+    const { pending, status, error, execute } = useAppMutation();
     const body = reactive<
       {
         id: number;
@@ -120,44 +120,38 @@ export const useMatch = () => {
     return { pending, status, error, fetchRestREQ, fetchWithdrawREQ };
   };
 
-  const MatchWithdraw = () => {
-    const { pending, status, error, execute } = useMutationRequest();
+  const invalidateMatchGame = (gameId: string) =>
+    Promise.all([
+      invalidateAppQueries(appKeys.match("getMatchData", gameId)),
+      invalidateAppQueries(appKeys.match("getMatchStatstics", gameId)),
+    ]);
 
-    const fetchREQ = async (
-      _GameId: string,
-      _withdrawSide: "Us" | "Them" | "All",
-    ) => {
-      await execute(async () => {
+  const MatchWithdraw = () =>
+    useTournamentMutation(
+      async (_GameId: string, _withdrawSide: "Us" | "Them" | "All") => {
         await $api(`/baloot-games/${_GameId}/withdraw`, {
           method: "POST",
           body: { withdrawSide: _withdrawSide },
         });
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [gameId]) => invalidateMatchGame(gameId) },
+    );
 
-  const MatchReset = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_GameId: string) => {
-      await execute(async () => {
+  const MatchReset = () =>
+    useTournamentMutation(
+      async (_GameId: string) => {
         await $api(`/baloot-games/${_GameId}/reset`, { method: "POST" });
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [gameId]) => invalidateMatchGame(gameId) },
+    );
 
-  const MatchBack = () => {
-    const { pending, status, error, execute } = useMutationRequest();
-
-    const fetchREQ = async (_GameId: string) => {
-      await execute(async () => {
+  const MatchBack = () =>
+    useTournamentMutation(
+      async (_GameId: string) => {
         await $api(`/baloot-games/${_GameId}/back`, { method: "POST" });
-      });
-    };
-    return { pending, status, error, fetchREQ };
-  };
+      },
+      { onSuccess: (_data, [gameId]) => invalidateMatchGame(gameId) },
+    );
 
   return {
     getMatchData,
