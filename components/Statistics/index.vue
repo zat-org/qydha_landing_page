@@ -334,7 +334,7 @@ const userMetrics = computed(() =>
         },
         {
           key: "allUsers",
-          label: "كل المستخدمين (GA4)",
+          label: "كل المستخدمين",
           icon: "i-heroicons-globe-alt",
         },
       ])

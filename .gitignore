@@ -24,8 +24,5 @@ logs
 .env.*
 !.env.example
 
-# Bulk promo phone lists + run reports (may contain PII)
-scripts/out/
-scripts/promo-phones.txt
-scripts/promo-phones.csv
-scripts/promo-phones.json
+# Local scripts (kept off git)
+scripts/
