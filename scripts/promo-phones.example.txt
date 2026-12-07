@@ -1,6 +1,0 @@
-# One phone per line. Lines starting with # are ignored.
-# Optional CSV: phone,username,code
-# Examples (normalize handled by script):
-+966501234567
-0501234568
-501234569
