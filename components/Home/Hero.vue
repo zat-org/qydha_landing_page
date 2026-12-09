@@ -77,7 +77,7 @@
             <div
               class="text-xl sm:text-2xl font-bold text-primary-500 dark:text-primary-400"
             >
-              +144K
+              +150K
             </div>
             <div class="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
               تنزيلات
@@ -87,7 +87,7 @@
             <div
               class="text-xl sm:text-2xl font-bold text-primary-500 dark:text-primary-400"
             >
-              27K+
+              50K+
             </div>
             <div class="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
               مستخدمين
