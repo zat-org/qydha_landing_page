@@ -100,7 +100,7 @@
         v-if="isBracketLoading"
         class="flex flex-1 flex-col items-center justify-center"
       >
-        <loading />
+        <AppLoadingState size="lg" />
       </div>
       <div
         v-else-if="canShowBracket"
@@ -127,9 +127,7 @@
 
     <template v-if="!obsMode">
       <UpdateRoundDrawer
-        v-if="
-          userStore.user && (userStore.isAdmin || userStore.isOrganizer)
-        "
+        v-if="can(PERMISSIONS.rounds.update)"
         ref="updateRoundDrawer"
         :round="roundBeingEdited"
         :tour-id="tourid"
@@ -137,9 +135,7 @@
       />
 
       <UpdateLevelGameSettingsDrawer
-        v-if="
-          userStore.user && (userStore.isAdmin || userStore.isOrganizer)
-        "
+        v-if="can(PERMISSIONS.rounds.update)"
         ref="levelGameSettingsDrawer"
         :tour-id="tourid"
         :stage-id="tourStore.selectedGroup?.data.stageId || ''"
@@ -154,11 +150,7 @@
       />
 
       <CreateMatchDrawer
-        v-if="
-          userStore.user &&
-          (userStore.isStaffAdmin || userStore.isSuperAdmin) &&
-          tourStore.selectedGroup
-        "
+        v-if="can(PERMISSIONS.matches.create) && tourStore.selectedGroup"
         :key="tourStore.selectedGroup.data.id"
         ref="createMatchDrawer"
         :group="tourStore.selectedGroup.data"
@@ -167,15 +159,17 @@
         @success="onCreateMatchDrawerSuccess"
       />
 
-      <TournamentStartConfirmModal
+      <AppConfirmModal
         v-model:open="startTournamentConfirmOpen"
-        :pending="isStartFinalGroupPending"
+        v-bind="startTournamentConfirm"
+        :loading="isStartFinalGroupPending"
         @confirm="confirmAndStartTournament"
       />
 
-      <TournamentApprovePlanConfirmModal
+      <AppConfirmModal
         v-model:open="startTournamentConfirmMapOpen"
-        :pending="isStartFinalGroupPending"
+        v-bind="approvePlanConfirm"
+        :loading="isStartFinalGroupPending"
         @confirm="confirmAndStartTournamentMap"
       />
     </template>
@@ -197,11 +191,12 @@ import {
 import UpdateRoundDrawer from "~/features/tournament/group/components/Round/UpdateRoundDrawer.vue";
 import UpdateLevelGameSettingsDrawer from "~/features/tournament/group/components/Round/UpdateLevelGameSettingsDrawer.vue";
 import CreateMatchDrawer from "~/features/tournament/group/components/CreateMatchDrawer.vue";
-import TournamentStartConfirmModal from "~/features/tournament/detail/components/shared/TournamentStartConfirmModal.vue";
 import QydhaLogo from "@/assets/images/qydha-logo.svg";
-import TournamentApprovePlanConfirmModal from "~/features/tournament/detail/components/shared/TournamentApprovePlanConfirmModal.vue";
+import {
+  approvePlanConfirm,
+  startTournamentConfirm,
+} from "~/features/tournament/detail/components/shared/phaseConfirmDialogs";
 import type { DropdownMenuItem } from "@nuxt/ui";
-import { useMyAuthStore } from "~/store/Auth";
 import { useCanSendGroupNotification } from "~/features/tournament/bracket/composables/useCanSendGroupNotification";
 import type { BracketExportFormat } from "~/features/tournament/bracket/composables/useExportBracket";
 import { GroupState } from "~/features/tournament/models/group";
@@ -280,23 +275,19 @@ function goToObsMode(theme: BracketTheme) {
   window.open(resolved.href, "_blank", "noopener,noreferrer");
 }
 
-const userStore = useMyAuthStore();
+const { can } = usePermissions();
 const { canSend: canSendGroupNotification } = useCanSendGroupNotification();
 
 const showOperatorHeader = computed(
-  () =>
-    !!userStore.user &&
-    (userStore.isAdmin ||
-      userStore.isOrganizer ||
-      canSendGroupNotification.value),
+  () => can(PERMISSIONS.rounds.update) || canSendGroupNotification.value,
 );
 
 const canUseObsMode = computed(
-  () => !!userStore.user && (userStore.isStaffAdmin || userStore.isSuperAdmin),
+  () => can(PERMISSIONS.obs.use),
 );
 
 const canExportInObs = computed(
-  () => obsMode.value && !!userStore.isAdmin && canShowBracket.value,
+  () => obsMode.value && can(PERMISSIONS.bracket.export) && canShowBracket.value,
 );
 
 const obsExportMenuItems = computed<DropdownMenuItem[][]>(() => [
@@ -385,8 +376,7 @@ const canShowBracket = computed(() => {
 
   return (
     BRACKET_VISIBLE_GROUP_STATES.has(groupState) ||
-    userStore.isStaffAdmin ||
-    userStore.isSuperAdmin
+    can(PERMISSIONS.groups.viewAll)
   );
 });
 

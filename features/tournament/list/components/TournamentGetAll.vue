@@ -1,13 +1,10 @@
 <template>
-  <UCard>
+  <AppListCard>
     <template #header>
-      <div class="flex flex-col gap-6 w-full">
-        <div class="flex items-center justify-between gap-4">
-          <div>
-            <h1 class="text-3xl font-bold">البطولات</h1>
-          </div>
+      <AppPageHeader title="البطولات">
+        <template #actions>
           <UButton
-            v-if="canViewRequests"
+            v-if="can(PERMISSIONS.tournamentRequests.read)"
             variant="outline"
             color="primary"
             icon="i-heroicons-clipboard-document-list"
@@ -15,148 +12,132 @@
             label="الطلبات"
             class="px-6"
           />
-        </div>
-        <div class="flex flex-col md:flex-row gap-4 items-center w-full">
-          <UFormField label="الحالة " class="flex-1">
-            <USelect
+        </template>
+        <template #filters>
+          <div class="flex flex-col md:flex-row gap-4 items-center w-full">
+            <AppSelectFilter
               v-model="filters.States"
+              label="الحالة"
+              field-class="flex-1 w-full"
               :items="stateOptions"
               class="w-full"
-              value-key="value"
-              label-key="label"
               placeholder="تصفية حسب الحالة"
               multiple
             />
-          </UFormField>
-          <UFormField label="ترتيب بتاريخ  البطولة " class="flex-1">
-            <USelect
+            <AppSelectFilter
               v-model="filters.OrderByStartAtDirection"
+              label="ترتيب بتاريخ البطولة"
+              field-class="flex-1 w-full"
               :items="OrderStartAtOptions"
               class="w-full"
-              value-key="value"
-              label-key="label"
-              placeholder="ترتيب بتاريخ  البطولة "
+              placeholder="ترتيب بتاريخ البطولة"
             />
-          </UFormField>
-        </div>
-      </div>
+          </div>
+        </template>
+      </AppPageHeader>
     </template>
 
     <div class="flex flex-col flex-1">
-      <Loading v-if="getReq.status.value == 'pending'" />
-
-      <div
-        v-else-if="
-          getReq.status.value == 'success' && (!data || data.length === 0)
-        "
-        class="flex flex-col items-center justify-center py-12 px-4 min-h-[400px]"
+      <AppAsyncState
+        :status="getReq.status.value"
+        :error="getReq.error.value"
+        :empty="!data.length"
+        error-title="حدث خطأ في جلب بيانات البطولات"
+        @retry="getReq.refresh()"
       >
-        <UIcon name="i-heroicons-inbox" class="text-6xl text-gray-400 mb-4" />
-        <h3
-          class="text-2xl font-semibold text-gray-700 dark:text-gray-300 mb-2"
-        >
-          لا توجد بطولات متاحة
-        </h3>
-        <p class="text-gray-500 dark:text-gray-400 mb-6">
-          ابدأ بإنشاء بطولة جديدة
-        </p>
-        <UButton
-          to="/tournament/request/add"
-          icon="i-heroicons-plus"
-          size="lg"
-          color="primary"
-          class="px-6"
-        >
-          إضافة طلب بطولة جديدة
-        </UButton>
-      </div>
+        <template #empty>
+          <AppEmptyState
+            message="لا توجد بطولات متاحة"
+            description="ابدأ بإنشاء بطولة جديدة"
+            class="min-h-[400px]"
+          >
+            <UButton
+              to="/tournament/request/add"
+              :icon="APP_ICONS.add"
+              size="lg"
+              color="primary"
+              class="px-6"
+              label="إضافة طلب بطولة جديدة"
+            />
+          </AppEmptyState>
+        </template>
 
-      <UTable
-        v-else-if="getReq.status.value == 'success' && data && data.length > 0"
-        :data="data"
-        class="flex-1"
-        :columns="cols"
-        @select="(e, row) => onSelect(row)"
-      >
-        <template #title-cell="{ row }">
-          <div class="flex gap-2 items-center">
-            <ClientOnly>
-              <UAvatar
-                size="2xl"
-                :src="row.original.logoUrl"
-                :text="row.original.title"
+        <UTable
+          :data="data"
+          class="flex-1"
+          :columns="cols"
+          @select="(e, row) => onSelect(row)"
+        >
+          <template #title-cell="{ row }">
+            <div class="flex gap-2 items-center">
+              <ClientOnly>
+                <UAvatar
+                  size="2xl"
+                  :src="row.original.logoUrl"
+                  :text="row.original.title"
+                />
+              </ClientOnly>
+              <span>{{ row.original.title }} </span>
+            </div>
+          </template>
+          <template #startAt-cell="{ row }">
+            <span>
+              {{ formatDate(row.original.startAt) }}
+            </span>
+            :
+            <span>
+              {{ formatDate(row.original.endAt) }}
+            </span>
+          </template>
+          <template #contactPhone-cell="{ row }">
+            <span dir="ltr">
+              {{ row.original.contactPhone }}
+            </span>
+          </template>
+          <template #state-cell="{ row }">
+            <AppStatusBadge
+              :status="row.original.state"
+              :map="stateMap"
+              variant="outline"
+              size="xl"
+            />
+          </template>
+          <template #showInQydha-cell="{ row }">
+            <AppStatusBadge
+              :status="row.original.showInQydha"
+              :map="visibilityMap"
+              variant="outline"
+              size="xl"
+            />
+          </template>
+          <template #actions-cell="{ row }">
+            <div @click.stop>
+              <AppRowActions
+                v-if="canEdit || canDelete"
+                :show-edit="canEdit"
+                :show-delete="canDelete"
+                :deleting="deletingId === row.original.id"
+                :disabled="!!deletingId"
+                @edit="navigateTo(`/tournament/${row.original.id}/edit`)"
+                @delete="onDeleteTournament(row.original)"
               />
-            </ClientOnly>
-            <span>{{ row.original.title }} </span>
-          </div>
-        </template>
-        <template #startAt-cell="{ row }">
-          <span>
-            {{ formatDate(row.original.startAt) }}
-          </span>
-          :
-          <span>
-            {{ formatDate(row.original.endAt) }}
-          </span>
-        </template>
-        <template #contactPhone-cell="{ row }">
-          <span dir="ltr">
-            {{ row.original.contactPhone }}
-          </span>
-        </template>
-        <template #state-cell="{ row }">
-          <UBadge
-            :label="getState(row.original.state)?.label"
-            :color="getState(row.original.state)?.color"
-            variant="outline"
-            size="xl"
-          />
-        </template>
-        <template #showInQydha-cell="{ row }">
-          <UBadge
-            :label="row.original.showInQydha ? 'ظاهر' : 'غير ظاهر'"
-            :color="row.original.showInQydha ? 'success' : 'neutral'"
-            variant="outline"
-            size="xl"
-          />
-        </template>
-        <template #actions-cell="{ row }">
-          <UFieldGroup>
-            <UButton
-              v-if="isAdmin"
-              icon="i-lucide-edit-2"
-              :to="`/tournament/${row.original.id}/edit`"
-              variant="outline"
-            />
-            <UButton
-              v-if="isAdmin"
-              icon="i-lucide-trash-2"
-              color="error"
-              variant="outline"
-              :loading="deletingId === row.original.id"
-              :disabled="!!deletingId"
-              @click.stop="onDeleteTournament(row.original)"
-            />
-          </UFieldGroup>
-        </template>
-      </UTable>
-      <UPagination
-        v-if="getReq.status.value == 'success' && data && data.length > 0"
-        v-model:page="filters.PageNumber"
-        :page-count="getReq.data.value?.totalPages"
-        :total="getReq.data.value?.totalCount"
-        class="mx-auto"
-      />
+            </div>
+          </template>
+        </UTable>
+        <AppPagination
+          v-model:page="filters.PageNumber"
+          :total="getReq.data.value?.totalCount"
+          :items-per-page="filters.PageSize"
+        />
+      </AppAsyncState>
     </div>
-  </UCard>
+  </AppListCard>
 </template>
 
 <script lang="ts" setup>
-import { useMyAuthStore } from "~/store/Auth";
-import Loading from "~/components/loading.vue";
-import ConfirmModal from "~/components/ConfirmationModal.vue";
 import { formatDate } from "~/utils/formatDate";
 import type { TableRow } from "@nuxt/ui";
+import type { AppStatusMeta } from "~/utils/ui";
 import {
   OrderByStartAtDirection,
   TournamentState,
@@ -173,9 +154,7 @@ const {
 } = useAllTournament();
 const deleteREQ = useDeleteTournament();
 
-const toast = useToast();
-const overlay = useOverlay();
-const confirmModal = overlay.create(ConfirmModal);
+const { confirmDelete } = useConfirmDelete();
 const deletingId = ref<string | null>(null);
 
 const filters = ref<GetTournamentParams>({
@@ -193,90 +172,50 @@ function onSelect(row: TableRow<Tournament>) {
   navigateTo(`/tournament/${row.original.id}`);
 }
 
-async function onDeleteTournament(tournament: Tournament) {
-  const instance = confirmModal.open({
+function onDeleteTournament(tournament: Tournament) {
+  return confirmDelete({
     message: `هل أنت متأكد من حذف البطولة "${tournament.title}"؟`,
+    action: async () => {
+      deletingId.value = tournament.id;
+      try {
+        await deleteREQ.fetchREQ(tournament.id);
+        return deleteREQ.status.value === "success";
+      } finally {
+        deletingId.value = null;
+      }
+    },
+    errorDescription: () =>
+      toErrorMessage(deleteREQ.error.value, "حدث خطأ أثناء حذف البطولة"),
+    onSuccess: () => getReq.refresh(),
   });
-  const confirmed = await instance.result;
-  if (!confirmed) return;
-
-  deletingId.value = tournament.id;
-  try {
-    await deleteREQ.fetchREQ(tournament.id);
-    if (deleteREQ.status.value === "success") {
-      toast.add({
-        title: "تم الحذف بنجاح",
-        description: `تم حذف البطولة "${tournament.title}" بنجاح`,
-        color: "success",
-      });
-        await getReq.refresh();
-    } else if (deleteREQ.status.value === "error") {
-      toast.add({
-        title: "خطأ في الحذف",
-        description:
-          deleteREQ.error.value?.message || "حدث خطأ أثناء حذف البطولة",
-        color: "error",
-      });
-    }
-  } finally {
-    deletingId.value = null;
-  }
 }
 
-const userStore = useMyAuthStore();
-const { isAdmin, isSuperAdmin, isStaffAdmin, isOrganizer } =
-  storeToRefs(userStore);
-const canViewRequests = computed(
-  () =>
-    !!isSuperAdmin.value || !!isStaffAdmin.value || !!isOrganizer.value,
-);
+const { can } = usePermissions();
+const canEdit = computed(() => can(PERMISSIONS.tournaments.update));
+const canDelete = computed(() => can(PERMISSIONS.tournaments.delete));
 
 const getReq = await getAllTournament(filters);
 const stateOptions = getTournamnetStateOptions();
 const OrderStartAtOptions = getTournamnetOrderStartAtOptions();
-const data = computed(() => {
-  if (unref(getReq.status) == "success" && getReq.data.value) {
-    return getReq.data.value.items;
-  }
-  if (unref(getReq.status) == "error") {
-    toast.add({ title: " حدث خطاء في جلب بينات البطولات ", color: "error" });
-    return [];
-  }
-  return [];
-});
-const cols = [
-  {
-    accessorKey: "title",
-    header: "الاسم",
-  },
-  {
-    accessorKey: "startAt",
-    header: "التاريخ",
-  },
-  {
-    accessorKey: "state",
-    header: "الحالة ",
-  },
-  {
-    accessorKey: "showInQydha",
-    header: "الظهور علي قيدها  ",
-  },
-  {
-    id: "actions",
-    header: "#",
-  },
-];
-const getState = (
-  state: TournamentState,
-):
-  | {
-      label: string;
-      color: "warning" | "success" | "neutral";
-      value: TournamentState;
-    }
-  | undefined => {
-  return stateOptions.find((op) => op.value == state);
-};
-</script>
+const data = computed(() =>
+  getReq.status.value == "success" && getReq.data.value
+    ? getReq.data.value.items
+    : [],
+);
 
-<style></style>
+const stateMap: Record<string, AppStatusMeta> = Object.fromEntries(
+  stateOptions.map((op) => [op.value, { label: op.label, color: op.color }]),
+);
+const visibilityMap: Record<string, AppStatusMeta> = {
+  true: { label: "ظاهر", color: "success" },
+  false: { label: "غير ظاهر", color: "neutral" },
+};
+
+const cols = [
+  { accessorKey: "title", header: "الاسم" },
+  { accessorKey: "startAt", header: "التاريخ" },
+  { accessorKey: "state", header: "الحالة" },
+  { accessorKey: "showInQydha", header: "الظهور علي قيدها" },
+  { id: "actions", header: APP_LABELS.actions },
+];
+</script>

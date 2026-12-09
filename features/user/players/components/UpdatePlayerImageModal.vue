@@ -1,8 +1,10 @@
 <template>
-  <UModal
+  <AppFormModal
     title="تغيير صورة اللاعب"
-    prevent-close
     :description="props.player.name"
+    :loading="UpdateREQ.status.value === 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
   >
     <template #body>
       <UForm
@@ -37,25 +39,7 @@
         />
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex gap-2 justify-between items-center">
-        <UButton
-          label="حفظ"
-          color="primary"
-          icon="i-heroicons-check-circle"
-          :loading="UpdateREQ.status.value === 'pending'"
-          @click="formRef?.submit()"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          variant="soft"
-          :disabled="UpdateREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -68,7 +52,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const formRef = ref<{ submit: () => void }>();
 const previewUrl = ref("");
 
@@ -101,20 +85,10 @@ const onSubmit = async () => {
 
   await UpdateREQ.fetchREQ(playerId, state.image);
   if (UpdateREQ.status.value === "success") {
-    toast.add({
-      title: "تم تحديث الصورة",
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
+    appToast.success("تم تحديث الصورة");
     emit("close");
   } else if (UpdateREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في التحديث",
-      description:
-        UpdateREQ.error.value?.message || "حدث خطأ أثناء تحديث الصورة",
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
+    appToast.error("خطأ في التحديث", UpdateREQ.error.value?.message || "حدث خطأ أثناء تحديث الصورة");
   }
 };
 </script>

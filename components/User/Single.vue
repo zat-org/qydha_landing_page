@@ -167,7 +167,7 @@ const getREQ = await userApi.getSingleUser()
 const updateREQ = await userApi.updateUser()
 const toast = useToast()
 const userStore = useMyAuthStore()
-const { hasRole } = usePermissions()
+const { can } = usePermissions()
 const route = useRoute();
 if (route.path == "/me") {
   await getREQ.fetchREQ('me')
@@ -204,7 +204,7 @@ const formattedLastLogin = computed(() => formatDateTime(userData.value?.user.la
 // Show organizer button if user is admin, staff, or if viewing own profile and has organized tournaments
 const showOrganizerButton = computed(() => {
   // Show for admins and staff
-  if (hasRole(['SuperAdmin', 'StaffAdmin'])) {
+  if (can(PERMISSIONS.users.read)) {
     return true
   }
 
@@ -219,7 +219,7 @@ const showOrganizerButton = computed(() => {
 const roles = ref<string[]>(userData.value?.user.roles!)
 
 const rolesUpdating = computed(() => updateREQ.status.value === 'pending')
-const canEditRoles = computed(() => userStore.user?.user.roles.includes('SuperAdmin') || userStore.user?.user.roles.includes('StaffAdmin'))
+const canEditRoles = computed(() => can(PERMISSIONS.users.assignRoles))
 
 const rolesOption = [
   { label: 'ادمن', value: 'SuperAdmin', disabled: true },

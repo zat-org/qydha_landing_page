@@ -5,8 +5,8 @@
 
 <script lang="ts" setup>
 definePageMeta({ 
-  middleware: ['auth', 'role'],
-  requiredRoles: ['SuperAdmin', 'StaffAdmin']
+  middleware: ['auth', 'permission'],
+  permissions: ["users:delete"],
 })
 useHead({
   title:'حذف المستخدم',

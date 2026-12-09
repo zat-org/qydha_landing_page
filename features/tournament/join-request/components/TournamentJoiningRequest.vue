@@ -77,7 +77,7 @@
             @mutated="refreshAll"
           />
           <template #fallback>
-            <Loading class="mt-6 py-4 sm:mt-10 sm:py-6" />
+            <AppLoadingState size="lg" class="mt-6 py-4 sm:mt-10 sm:py-6" />
           </template>
         </Suspense>
       </template>
@@ -92,7 +92,7 @@
             @mutated="refreshAll"
           />
           <template #fallback>
-            <Loading class="mt-6 py-4 sm:mt-10 sm:py-6" />
+            <AppLoadingState size="lg" class="mt-6 py-4 sm:mt-10 sm:py-6" />
           </template>
         </Suspense>
       </template>
@@ -107,7 +107,7 @@
             @mutated="refreshAll"
           />
           <template #fallback>
-            <Loading class="mt-6 py-4 sm:mt-10 sm:py-6" />
+            <AppLoadingState size="lg" class="mt-6 py-4 sm:mt-10 sm:py-6" />
           </template>
         </Suspense>
       </template>
@@ -122,7 +122,7 @@
             @mutated="refreshAll"
           />
           <template #fallback>
-            <Loading class="mt-6 py-4 sm:mt-10 sm:py-6" />
+            <AppLoadingState size="lg" class="mt-6 py-4 sm:mt-10 sm:py-6" />
           </template>
         </Suspense>
       </template>
@@ -137,7 +137,7 @@
             @mutated="refreshAll"
           />
           <template #fallback>
-            <Loading class="mt-6 py-4 sm:mt-10 sm:py-6" />
+            <AppLoadingState size="lg" class="mt-6 py-4 sm:mt-10 sm:py-6" />
           </template>
         </Suspense>
       </template>
@@ -152,7 +152,7 @@
             @mutated="refreshAll"
           />
           <template #fallback>
-            <Loading class="mt-6 py-4 sm:mt-10 sm:py-6" />
+            <AppLoadingState size="lg" class="mt-6 py-4 sm:mt-10 sm:py-6" />
           </template>
         </Suspense>
       </template>
@@ -165,47 +165,22 @@
       @confirm="onRandomConfirm"
     />
 
-    <UModal v-model:open="approveOpen">
-      <template #header>
-        <span class="font-semibold">تأكيد الاعتماد النهائي</span>
-      </template>
-      <template #body>
-        <p class="text-lg leading-relaxed">
-          سيتم اعتماد الطلبات ضمن السعة المتاحة وإنشاء الفرق تلقائياً. قد يُكمل
-          النظام الأماكن الشاغرة من الطلبات المناسبة، وينقل الباقي (إن وافقوا)
-          إلى قائمة الانتظار أو يلغي غير الموافقين.
-          <br />
-          <span class="font-medium text-error">
-            لا يمكن التراجع عن هذه الخطوة
-          </span>
-          بعد التنفيذ.
-        </p>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="() => { approveOpen = false }">
-            إلغاء
-          </UButton>
-          <UButton
-            color="success"
-            :loading="finalApprovePatching"
-            @click="confirmFinalApprove"
-          >
-            تأكيد الاعتماد
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+    <AppConfirmModal
+      v-model:open="approveOpen"
+      v-bind="finalApproveJoinRequestsConfirm"
+      :loading="finalApprovePatching"
+      @confirm="confirmFinalApprove"
+    />
   </UCard>
 </template>
 
 <script lang="ts" setup>
 import { TournamentDetailedState } from "~/features/tournament/models/tournament";
-import Loading from "~/components/loading.vue";
 import TeamJoinRequestsPanel from "~/features/tournament/join-request/components/TeamJoinRequestsPanel.vue";
 import JoinRequestRandomConsiderModal from "~/features/tournament/join-request/components/JoinRequestRandomConsiderModal.vue";
 import { useSingleTournament } from "~/features/tournament/detail/composables/api/useSingleTournament";
 import { useTournamentJoinRequest } from "~/features/tournament/join-request/composables/TournamentJoinRequest";
+import { finalApproveJoinRequestsConfirm } from "~/features/tournament/detail/components/shared/phaseConfirmDialogs";
 import { useTournamentPlacesApi } from "~/features/tournament/places/composables/useTournamentPlacesApi";
 import type { JoinRequestListTab } from "~/features/tournament/join-request/components/TeamJoinRequestsPanel.vue";
 

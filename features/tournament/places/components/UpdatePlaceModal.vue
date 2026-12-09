@@ -1,8 +1,11 @@
 <template>
-  <UModal
+  <AppFormModal
     title="تعديل مكان التصفيات"
-    prevent-close
     :description="props.place.locationDescription"
+    submit-label="حفظ التغييرات"
+    :loading="UpdateREQ.status.value === 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
   >
     <template #body>
       <UForm
@@ -28,25 +31,7 @@
         />
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex gap-2 justify-between items-center">
-        <UButton
-          label="حفظ التغييرات"
-          color="primary"
-          icon="i-heroicons-check-circle"
-          :loading="UpdateREQ.status.value === 'pending'"
-          @click="formRef?.submit()"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          variant="soft"
-          :disabled="UpdateREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -64,7 +49,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const formRef = ref<{ submit: () => void }>();
 
 const minTables = computed(() =>
@@ -121,21 +106,10 @@ const UpdateREQ = useTournamentPlacesApi().updatePlace();
 const onSubmit = async () => {
   await UpdateREQ.fetchREQ(props.tourId, props.place.id, { ...state });
   if (UpdateREQ.status.value === "success") {
-    toast.add({
-      title: "تم التحديث بنجاح",
-      description: `تم تحديث المكان "${state.locationDescription}"`,
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
+    appToast.success("تم التحديث بنجاح", `تم تحديث المكان "${state.locationDescription}"`);
     emit("close");
   } else if (UpdateREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في التحديث",
-      description:
-        UpdateREQ.error.value?.message || "حدث خطأ أثناء تحديث المكان",
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
+    appToast.error("خطأ في التحديث", UpdateREQ.error.value?.message || "حدث خطأ أثناء تحديث المكان");
   }
 };
 </script>

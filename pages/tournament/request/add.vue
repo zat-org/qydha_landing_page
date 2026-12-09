@@ -11,9 +11,10 @@ import { TournamentRequsetFormType } from '~/features/tournament/models/tourname
 
 
   const mode = TournamentRequsetFormType.Add
-  definePageMeta({ middleware: ['auth','role'],
-    requiredRoles: ["Organizer"],
-   });
+  definePageMeta({
+    middleware: ['auth', 'permission'],
+    permissions: ["tournamentRequests:create"],
+  });
    useHead({
     title:'إضافة بطولة',
     meta:[

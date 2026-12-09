@@ -1,7 +1,13 @@
 <template>
-  <UModal title="إنشاء اكواد كروت جديدة" description="إنشاء اكواد كروت جديدة" prevent-close>
+  <AppFormModal
+    title="إنشاء اكواد كروت جديدة"
+    description="إنشاء اكواد كروت جديدة"
+    :loading="createREQ.status.value === 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
+  >
     <template #body>
-    <UForm :state="state" :schema="schema" @submit="handleSubmit" class="space-y-4">
+      <UForm ref="formRef" :state="state" :schema="schema" @submit="handleSubmit" class="space-y-4">
         <UFormField label="كود المجموعة" name="groupCode">
           <UInput v-model="state.groupCode" placeholder="أدخل كود المجموعة" />
         </UFormField>
@@ -17,24 +23,16 @@
         <UFormField label="عدد الأكواد" name="codesCount">
           <UInput v-model="state.codesCount" type="number" placeholder="أدخل عدد الأكواد" />
         </UFormField>
-
-        
       </UForm>
     </template>
-    <template #footer>
-          <div class="flex justify-end gap-2">
-
-            <UButton type="submit" color="primary">حفظ</UButton>
-            <UButton type="button" color="secondary" @click="emit('close')">إلغاء</UButton>
-        </div>
-        </template>
-</UModal>
+  </AppFormModal>
 </template>
 
 <script setup lang="ts">
 import * as yup from 'yup'
 const emit = defineEmits(['close'])
-const toast = useToast();
+const appToast = useAppToast();
+const formRef = ref<{ submit: () => void }>();
 
 const schema = yup.object({
   groupCode: yup.string().required("كود المجموعة مطلوب"),
@@ -68,10 +66,10 @@ const createREQ = await useCardCode().createCardCodeGroup();
 const handleSubmit = async () => {
   await createREQ.fetchREQ(state);
   if (createREQ.status.value === "success") {
-    toast.add({ title: "تم إنشاء اكواد الكروت بنجاح", color: "success" });
+    appToast.success("تم إنشاء اكواد الكروت بنجاح");
     emit('close')
   } else if (createREQ.status.value === "error") {
-    toast.add({ title: "فشل في إنشاء اكواد الكروت", color: "error" });
+    appToast.error("فشل في إنشاء اكواد الكروت");
   }
 };
 </script>

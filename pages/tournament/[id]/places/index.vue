@@ -6,8 +6,8 @@
 import TournamentPlaces from "~/features/tournament/places/components/TournamentPlaces.vue";
 
 definePageMeta({
-  middleware: ["auth", "role"],
-  requiredRoles: ["StaffAdmin", "SuperAdmin", "Organizer"],
+  middleware: ["auth", "permission"],
+  permissions: ["places:read"],
 });
 
 useHead({

@@ -1,31 +1,19 @@
 <template>
-  <UDrawer
+  <AppFormDrawer
     v-model:open="open"
-    direction="left"
-    :handle="false"
-    :ui="{
-      content:
-        'max-w-[min(100vw-1rem,100rem)] w-full border-gray-200/90 dark:border-gray-800 sm:max-w-2xl',
-      body: 'flex flex-col min-h-0 overflow-y-auto p-0',
-      header:
-        'border-b border-gray-200/90 bg-gray-50/50 dark:border-gray-800 dark:bg-gray-950/40',
-      footer:
-        'border-t border-gray-200/90 bg-gray-50/95 dark:border-gray-800 dark:bg-gray-950/50',
-    }"
+    title="تعديل الروند"
+    submit-label="حفظ التعديلات"
+    :loading="isUpdatePending"
+    @submit="handleSubmit"
   >
-    <template #header>
-      <div class="space-y-1 p-2 text-start">
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white">تعديل الروند</h2>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          تحديث وقت البدء
-          <span
-            v-if="round?.name"
-            class="font-semibold text-gray-700 dark:text-gray-200"
-          >
-            — {{ round.name }}
-          </span>
-        </p>
-      </div>
+    <template #description>
+      تحديث وقت البدء
+      <span
+        v-if="round?.name"
+        class="font-semibold text-gray-700 dark:text-gray-200"
+      >
+        — {{ round.name }}
+      </span>
     </template>
 
     <template #body>
@@ -46,29 +34,7 @@
         </UForm>
       </div>
     </template>
-
-    <template #footer>
-      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <UButton
-          color="neutral"
-          variant="soft"
-          label="إلغاء"
-          class="min-h-10"
-          :disabled="isUpdatePending"
-          @click="open = false"
-        />
-        <UButton
-          color="primary"
-          icon="i-mdi-content-save-outline"
-          label="حفظ التعديلات"
-          class="min-h-10"
-          :loading="isUpdatePending"
-          :disabled="isUpdatePending"
-          @click="handleSubmit"
-        />
-      </div>
-    </template>
-  </UDrawer>
+  </AppFormDrawer>
 </template>
 
 <script lang="ts" setup>
@@ -88,7 +54,7 @@ const emit = defineEmits<{
 }>();
 
 const open = ref(false);
-const toast = useToast();
+const appToast = useAppToast();
 
 const formatDateTimeForInput = (isoString: string): string => {
   if (!isoString) return "";
@@ -136,11 +102,7 @@ const handleSubmit = async () => {
     await form.value?.validate();
 
     if (!props.round) {
-      toast.add({
-        title: "خطأ",
-        description: "الروند غير موجود",
-        color: "error",
-      });
+      appToast.error("خطأ", "الروند غير موجود");
       return;
     }
 
@@ -157,29 +119,16 @@ const handleSubmit = async () => {
     );
 
     if (updateRoundREQ.status.value === "success") {
-      toast.add({
-        title: "نجح التحديث",
-        description: "تم تحديث الروند بنجاح",
-        color: "success",
-      });
+      appToast.success("نجح التحديث", "تم تحديث الروند بنجاح");
       open.value = false;
       emit("updated");
     } else if (updateRoundREQ.error.value) {
-      toast.add({
-        title: "خطأ في التحديث",
-        description:
-          updateRoundREQ.error.value.message ||
-          "حدث خطأ أثناء تحديث الروند",
-        color: "error",
-      });
+      appToast.error("خطأ في التحديث", updateRoundREQ.error.value.message ||
+          "حدث خطأ أثناء تحديث الروند");
     }
   } catch (error) {
     console.error("Validation error:", error);
-    toast.add({
-      title: "خطأ في التحقق",
-      description: "يرجى التحقق من البيانات المدخلة",
-      color: "error",
-    });
+    appToast.error("خطأ في التحقق", "يرجى التحقق من البيانات المدخلة");
   }
 };
 

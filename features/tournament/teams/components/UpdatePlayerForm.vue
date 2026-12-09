@@ -12,10 +12,12 @@
       </div>
     </UForm>
     <template #footer>
-      <div class="flex gap-3 justify-between items-center">
-        <UButton label="حفظ التعديلات" color="primary" :loading="updatePlayerREQ.status.value === 'pending'" @click="PlayerForm?.submit()" />
-        <UButton label="إلغاء" color="error" @click="emit('close')" />
-      </div>
+      <AppFormActions
+        submit-label="حفظ التعديلات"
+        :loading="updatePlayerREQ.status.value === 'pending'"
+        @submit="PlayerForm?.submit()"
+        @cancel="emit('close')"
+      />
     </template>
   </UCard>
 </template>
@@ -32,10 +34,10 @@ const route = useRoute();
 const tour_id = route.params.id.toString();
 const state = reactive<IPlayerCreate>({ name: props.player.name, phone: props.player.phone, email: props.player.email, qydhaUsername: props.player.qydhaUserData ? props.player.qydhaUserData.username : "" })
 const schema = object({ name: string().required("برجاء ادخال اسم اللاعب").min(4, "اقل عدد للحروف 4"), phone: string().required("برجاء ادخال رقم الهاتف").min(11, "يجب ان يكون رقم الهاتف صحيح"), email: string().email(" برجاء ادخال البريد الالكتروني بشكل صحيح ").required(" برجاء ادخال البريد الالكتروني   "), qydhaUsername: string() })
-const toast = useToast()
+const appToast = useAppToast()
 const updatePlayerREQ = await useTournamentPlayer().updatePlayer();
 const onSubmit = async () => {
   await updatePlayerREQ.fetchREQ(tour_id, props.player.id, state);
-  if (updatePlayerREQ.status.value == "success") { toast.add({ title: "تم تعديل بيانات اللاعب بنجاح", color: "success" }); emit('close') }
+  if (updatePlayerREQ.status.value == "success") { appToast.success("تم تعديل بيانات اللاعب بنجاح"); emit('close') }
 }
 </script>

@@ -1,58 +1,25 @@
 <template>
-  <UDrawer
+  <AppFormDrawer
     v-model:open="open"
-    direction="left"
-    :handle="false"
-    :ui="{
-      content:
-        'max-w-[min(100vw-1rem,100rem)] w-full border-gray-200/90 dark:border-gray-800 sm:max-w-2xl',
-      body: 'flex flex-col min-h-0 overflow-y-auto p-0',
-      header:
-        'border-b border-gray-200/90 bg-gray-50/50 dark:border-gray-800 dark:bg-gray-950/40',
-      footer:
-        'border-t border-gray-200/90 bg-gray-50/95 dark:border-gray-800 dark:bg-gray-950/50',
-    }"
+    title="إعدادات لعبة المستويات"
+    description="تعديل إعدادات اللعبة حسب مستوى المباريات في المرحلة"
+    submit-label="حفظ الإعدادات"
+    :loading="isSaving"
+    :disabled="isLoading || selectedLevel == null"
+    @submit="handleSubmit"
   >
-    <template #header>
-      <div class="space-y-1 p-2 text-start">
-        <h2 class="text-lg font-bold text-gray-900 dark:text-white">
-          إعدادات لعبة المستويات
-        </h2>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          تعديل إعدادات اللعبة حسب مستوى المباريات في المرحلة
-        </p>
-      </div>
-    </template>
-
     <template #body>
       <div class="flex min-h-0 flex-col px-4 py-4">
-        <div
-          v-if="isLoading"
-          class="flex items-center justify-center gap-2 py-12 text-sm text-gray-500"
+        <AppAsyncState
+          :loading="isLoading"
+          :error="loadError ? getLevelsREQ.error.value || {} : null"
+          :empty="!levels.length"
+          loading-text="جاري تحميل إعدادات المستويات…"
+          error-title="تعذر تحميل إعدادات المستويات"
+          empty-message="لا توجد إعدادات مستويات لهذه المرحلة حالياً."
+          @retry="loadLevels"
         >
-          <UIcon name="i-mdi-loading" class="size-5 animate-spin text-primary" />
-          جاري تحميل إعدادات المستويات…
-        </div>
-
-        <UAlert
-          v-else-if="loadError"
-          color="error"
-          variant="soft"
-          title="تعذر تحميل إعدادات المستويات"
-          class="mb-4"
-        />
-
-        <UAlert
-          v-else-if="!levels.length"
-          color="neutral"
-          variant="soft"
-          title="لا توجد مستويات"
-          description="لا توجد إعدادات مستويات لهذه المرحلة حالياً."
-          class="mb-4"
-        />
-
         <UForm
-          v-else
           ref="form"
           :schema="schema"
           :state="formState"
@@ -185,31 +152,10 @@
             </div>
           </div>
         </UForm>
+        </AppAsyncState>
       </div>
     </template>
-
-    <template #footer>
-      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <UButton
-          color="neutral"
-          variant="soft"
-          label="إلغاء"
-          class="min-h-10"
-          :disabled="isSaving"
-          @click="open = false"
-        />
-        <UButton
-          color="primary"
-          icon="i-mdi-content-save-outline"
-          label="حفظ الإعدادات"
-          class="min-h-10"
-          :loading="isSaving"
-          :disabled="isSaving || isLoading || selectedLevel == null"
-          @click="handleSubmit"
-        />
-      </div>
-    </template>
-  </UDrawer>
+  </AppFormDrawer>
 </template>
 
 <script lang="ts" setup>
@@ -227,7 +173,7 @@ const emit = defineEmits<{
 }>();
 
 const open = ref(false);
-const toast = useToast();
+const appToast = useAppToast();
 
 const defaultGameSettings = (): DefaultGameSettings => ({
   isFlipped: false,
@@ -336,11 +282,7 @@ const handleSubmit = async () => {
     await form.value?.validate();
 
     if (!props.tourId || !props.stageId || selectedLevel.value == null) {
-      toast.add({
-        title: "خطأ",
-        description: "اختر مستوى لتحديث إعداداته",
-        color: "error",
-      });
+      appToast.error("خطأ", "اختر مستوى لتحديث إعداداته");
       return;
     }
 
@@ -352,30 +294,17 @@ const handleSubmit = async () => {
     );
 
     if (updateLevelREQ.status.value === "success") {
-      toast.add({
-        title: "نجح التحديث",
-        description: `تم تحديث إعدادات ${getLevelLabel(selectedLevel.value)}`,
-        color: "success",
-      });
+      appToast.success("نجح التحديث", `تم تحديث إعدادات ${getLevelLabel(selectedLevel.value)}`);
       open.value = false;
       emit("updated");
       return;
     }
 
-    toast.add({
-      title: "خطأ في التحديث",
-      description:
-        updateLevelREQ.error.value?.message ||
-        "حدث خطأ أثناء تحديث إعدادات المستوى",
-      color: "error",
-    });
+    appToast.error("خطأ في التحديث", updateLevelREQ.error.value?.message ||
+        "حدث خطأ أثناء تحديث إعدادات المستوى");
   } catch (error) {
     console.error("Validation error:", error);
-    toast.add({
-      title: "خطأ في التحقق",
-      description: "يرجى التحقق من البيانات المدخلة",
-      color: "error",
-    });
+    appToast.error("خطأ في التحقق", "يرجى التحقق من البيانات المدخلة");
   }
 };
 

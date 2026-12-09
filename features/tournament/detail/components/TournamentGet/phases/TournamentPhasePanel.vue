@@ -18,15 +18,17 @@
       @click="runAction(action)"
     />
 
-    <TournamentApprovePlanConfirmModal
+    <AppConfirmModal
       v-model:open="approveConfirmOpen"
-      :pending="approvePending"
+      v-bind="approvePlanConfirm"
+      :loading="approvePending"
       @confirm="confirmApprovePlan"
     />
 
-    <TournamentStartConfirmModal
+    <AppConfirmModal
       v-model:open="startConfirmOpen"
-      :pending="startPending"
+      v-bind="startTournamentConfirm"
+      :loading="startPending"
       @confirm="confirmStart"
     />
 
@@ -53,8 +55,10 @@
 </template>
 
 <script lang="ts" setup>
-import TournamentApprovePlanConfirmModal from "../../shared/TournamentApprovePlanConfirmModal.vue";
-import TournamentStartConfirmModal from "../../shared/TournamentStartConfirmModal.vue";
+import {
+  approvePlanConfirm,
+  startTournamentConfirm,
+} from "../../shared/phaseConfirmDialogs";
 import GenerateQualificationBracketsDrawer from "~/features/tournament/detail/components/GenerateQualificationBracketsDrawer.vue";
 import CreateMatchDrawer from "~/features/tournament/group/components/CreateMatchDrawer.vue";
 import TournamentPhaseContent from "./TournamentPhaseContent.vue";

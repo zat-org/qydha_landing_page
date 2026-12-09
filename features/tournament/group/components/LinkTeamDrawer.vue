@@ -1,38 +1,27 @@
 <template>
-    <UDrawer
+    <AppFormDrawer
         v-model:open="open"
-        direction="left"
-        :handle="false"
-        :ui="{
-            content:
-                'max-w-[min(100vw-1rem,100rem)] w-full border-gray-200/90 dark:border-gray-800 sm:max-w-2xl',
-            body: 'flex flex-col min-h-0 p-0',
-            header: 'border-b border-gray-200/90 dark:border-gray-800',
-            footer: 'border-t border-gray-200/90 bg-gray-50/95 dark:border-gray-800 dark:bg-gray-950/50',
-        }"
+        title="ربط الفرق بالمجموعة"
+        submit-label="ربط الفرق"
+        submit-icon="i-mdi-link-variant"
+        :cancel-label="APP_LABELS.close"
+        :loading="linkTeamToGroupReq.status.value === 'pending'"
+        :disabled="selectedCount === 0"
+        :ui="{ body: 'flex flex-col min-h-0 p-0' }"
+        @submit="linkTeam"
     >
-        <template #header>
-            <div class="space-y-1 pe-2 text-start">
-                <h2 class="text-lg font-bold text-gray-900 dark:text-white">
-                    ربط الفرق بالمجموعة
-                </h2>
-                <p class="text-sm text-gray-500 dark:text-gray-400">
-                    اختر فرقاً متاحة ثم اضغط «ربط الفرق». المجموعة:
-                    <span class="font-semibold text-gray-700 dark:text-gray-200">{{ group.name }}</span>
-                </p>
-            </div>
+        <template #description>
+            اختر فرقاً متاحة ثم اضغط «ربط الفرق». المجموعة:
+            <span class="font-semibold text-gray-700 dark:text-gray-200">{{ group.name }}</span>
         </template>
 
         <template #body>
             <div class="flex min-h-0 w-full flex-col gap-3 px-4 py-3">
-                <!-- تحميل -->
-                <div
+                <AppLoadingState
                     v-if="getTeamsReq.pending.value"
-                    class="flex flex-1 flex-col items-center justify-center gap-2 py-16"
-                >
-                    <UIcon name="i-mdi-loading" class="size-10 animate-spin text-primary" />
-                    <p class="text-sm text-gray-500 dark:text-gray-400">جاري تحميل الفرق المتاحة…</p>
-                </div>
+                    size="lg"
+                    text="جاري تحميل الفرق المتاحة…"
+                />
 
                 <template v-else-if="teamRows.length > 0">
                     <!-- تصفية + طريقة العرض -->
@@ -251,38 +240,15 @@
                     </div>
                 </template>
 
-                <!-- لا فرق من الخادم -->
-                <div
+                <AppEmptyState
                     v-else
-                    class="flex flex-1 flex-col items-center justify-center gap-3 py-14 text-center text-gray-500"
-                >
-                    <div class="rounded-2xl bg-gray-100 p-4 dark:bg-gray-800/80">
-                        <UIcon name="i-mdi-account-off-outline" class="size-12 text-gray-400" />
-                    </div>
-                    <p class="text-sm font-medium">لا توجد فرق متاحة للربط حالياً</p>
-                    <p class="max-w-xs text-xs text-gray-400">
-                        قد تكون كل الفرق مرتبطة بمجموعات أو لم يُستوفَ عدد اللاعبين المطلوب.
-                    </p>
-                </div>
-            </div>
-        </template>
-
-        <template #footer>
-            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <UButton
-                    color="primary"
-                    variant="solid"
-                    icon="i-mdi-link-variant"
-                    label="ربط الفرق"
-                    class="min-h-10"
-                    :loading="linkTeamToGroupReq.status.value === 'pending'"
-                    :disabled="linkTeamToGroupReq.status.value === 'pending' || selectedCount === 0"
-                    @click="linkTeam"
+                    message="لا توجد فرق متاحة للربط حالياً"
+                    description="قد تكون كل الفرق مرتبطة بمجموعات أو لم يُستوفَ عدد اللاعبين المطلوب."
+                    icon="i-mdi-account-off-outline"
                 />
-                <UButton color="neutral" variant="soft" label="إغلاق" class="min-h-10" @click="open = false" />
             </div>
         </template>
-    </UDrawer>
+    </AppFormDrawer>
 </template>
 
 <script lang="ts" setup>
@@ -320,7 +286,7 @@ const groupId = props.group.id;
 const { getNotInGroupTourTeams, linkTeamToGroup } = useTourrnamentTeam();
 const getTeamsReq = await getNotInGroupTourTeams();
 await getTeamsReq.fetchREQ(tour_id, groupId, 1);
-const toast = useToast();
+const appToast = useAppToast();
 const linkTeamToGroupReq = await linkTeamToGroup();
 
 const teamFilter = ref("");
@@ -412,13 +378,13 @@ async function linkTeam() {
 
     await linkTeamToGroupReq.fetchREQ(tour_id, groupId, selectedTeamsIds.value);
     if (linkTeamToGroupReq.status.value === "success") {
-        toast.add({ title: "تم ربط الفرق بنجاح", color: "success" });
+        appToast.success("تم ربط الفرق بنجاح");
         await getTeamsReq.refresh();
         open.value = false;
         clearSelection();
     } else {
         const err = (linkTeamToGroupReq.error.value?.data as { data?: { message?: string } })?.data?.message;
-        toast.add({ title: err ?? "تعذّر ربط الفرق", color: "error" });
+        appToast.error(err ?? "تعذّر ربط الفرق");
     }
 }
 </script>

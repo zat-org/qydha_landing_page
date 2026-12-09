@@ -10,7 +10,6 @@ const id  =route.params.id.toString()
 definePageMeta({
   layout: 'default',
   middleware: 'auth',
-  requiredRoles: ['SuperAdmin', 'StaffAdmin', 'User'],
 })
 useHead({
   title:'ملف المنظم',

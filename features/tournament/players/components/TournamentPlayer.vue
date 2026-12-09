@@ -1,46 +1,38 @@
 <template>
-  <UCard class="flex flex-col h-full">
-    <template #header> players </template>
+  <AppListCard>
+    <template #header>
+      <AppPageHeader title="اللاعبين" :count="total" :back-to="`/tournament/${tour_id}`">
+        <template #actions>
+          <AppAddButton label="إضافة لاعب" @click="openCreateModal" />
+        </template>
+      </AppPageHeader>
+    </template>
     <UTable
       :data="players"
+      :columns="cols"
       class="[&_td]:p-1 [&_th]:p-1"
     >
-      <template #action-data="{ row }">
-        <UFieldGroup>
-          <UButton color="warning" @click="openUpdateModal(row.original)">
-            <IconSetting class="text-lg" />
-          </UButton>
-          <UButton color="error" @click="onDeletePlayer(row.original)">
-            <IconDelete class="text-lg" />
-          </UButton>
-        </UFieldGroup>
+      <template #empty>
+        <AppEmptyState icon="i-heroicons-user-group" message="لا يوجد لاعبون" />
       </template>
-      <template #qydha-data="{ row }">
+      <template #actions-cell="{ row }">
+        <AppRowActions
+          variant="solid"
+          :edit-icon="APP_ICONS.settings"
+          @edit="openUpdateModal(row.original)"
+          @delete="onDeletePlayer(row.original)"
+        />
+      </template>
+      <template #qydha-cell="{ row }">
         <p v-if="row.original.qydhaUserData">{{ row.original.qydhaUserData.username }}</p>
       </template>
-      <template #team-data="{ row }">
-        <p v-if="row.original.teamName">{{ row.original.teamName }}</p>
-        <p v-else>no team</p>
+      <template #team-cell="{ row }">
+        <p>{{ row.original.teamName || "بدون فريق" }}</p>
       </template>
     </UTable>
 
-    <UPagination
-      v-model="page"
-      :total="total"
-      :page-count="10"
-      class="mx-auto"
-    />
-    <template #footer>
-      <div class="flex justify-between items-center">
-        <UButton label="add" @click="openCreateModal" />
-        <UButton
-          label="back "
-          color="error"
-          @click="navigateTo('/tournament/' + tour_id)"
-        />
-      </div>
-    </template>
-  </UCard>
+    <AppPagination v-model:page="page" :total="total" />
+  </AppListCard>
 </template>
 
 <script lang="ts" setup>
@@ -51,52 +43,46 @@ import { useTournamentPlayer } from "~/features/tournament/players/composables/t
 
 const route = useRoute();
 const overlay = useOverlay();
-const toast = useToast();
 const tour_id = route.params.id.toString();
 const getplayerREQ = await useTournamentPlayer().getPlayer();
 
-const page = ref();
-const total = ref();
+const page = ref(1);
+const total = ref(0);
 await getplayerREQ.fetchREQ(tour_id, null);
 if (getplayerREQ.status.value == "success") {
-  page.value = getplayerREQ.data.value?.currentPage;
-  total.value = getplayerREQ.data.value?.totalCount;
+  page.value = getplayerREQ.data.value?.currentPage ?? 1;
+  total.value = getplayerREQ.data.value?.totalCount ?? 0;
 }
-watch(page, async (newValue, oldValue) => {
+watch(page, async () => {
   await getplayerREQ.fetchREQ(tour_id, null, page.value);
-  total.value = getplayerREQ.data.value?.totalCount!;
+  total.value = getplayerREQ.data.value?.totalCount ?? 0;
 });
 
 const cols = [
-  { key: "name", label: "الاسم" },
-  { key: "phone", label: "الهاتف" },
-  { key: "email", label: "الميل" },
-  { key: "qydha", label: "قيدها" },
-  { key: "team", label: "الفريق" },
-
-  { key: "action", label: "#" },
+  { accessorKey: "name", header: "الاسم" },
+  { accessorKey: "phone", header: "الهاتف" },
+  { accessorKey: "email", header: "البريد الإلكتروني" },
+  { id: "qydha", header: "قيدها" },
+  { id: "team", header: "الفريق" },
+  { id: "actions", header: APP_LABELS.actions },
 ];
 
-const players = computed(() => {
-  console.log("hello ");
-  return getplayerREQ.data.value?.items;
-});
+const players = computed(() => getplayerREQ.data.value?.items ?? []);
 const openCreateModal = () => {
   overlay.create(CreatePlayerModal).open();
 };
 const deleteREQ = await useTournamentPlayer().deletePlayer();
-const onDeletePlayer = async (row: IPlayer) => {
-  const selectedPlayer = players.value?.find((p) => p.id == row.id);
-  if (selectedPlayer) {
-    await deleteREQ.fetchREQ(selectedPlayer.tournamentId, selectedPlayer.id);
-    if (deleteREQ.status.value == "success") {
-      toast.add({ title: "delete done successfuly" });
-    }
-  }
-};
+const { confirmDelete } = useConfirmDelete();
+const onDeletePlayer = (row: IPlayer) =>
+  confirmDelete({
+    message: `هل أنت متأكد من حذف اللاعب "${row.name}"؟`,
+    action: async () => {
+      await deleteREQ.fetchREQ(row.tournamentId, row.id);
+      return deleteREQ.status.value == "success";
+    },
+    errorDescription: () => toErrorMessage(deleteREQ.error.value),
+  });
 const openUpdateModal = (row: IPlayer) => {
   overlay.create(UpdatePlayerModal, { props: { player: row } }).open();
 };
 </script>
-
-<style></style>

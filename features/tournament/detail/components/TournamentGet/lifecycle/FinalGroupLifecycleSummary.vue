@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-3">
     <div v-if="pending" class="py-4">
-      <Loading />
+      <AppLoadingState size="lg" />
     </div>
 
     <template v-else>
@@ -66,7 +66,6 @@
 </template>
 
 <script lang="ts" setup>
-import Loading from "~/components/loading.vue";
 import { GroupState } from "~/features/tournament/models/group";
 import type { TournamentLifecycleSummary } from "~/features/tournament/detail/composables/logic/useTournamentLifecycleSummary";
 

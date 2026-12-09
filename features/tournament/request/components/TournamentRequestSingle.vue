@@ -1,7 +1,7 @@
 <template>
   <div class="mx-auto flex w-full flex-1 flex-col p-4">
     <div v-if="pending" class="flex h-64 items-center justify-center">
-      <Loading />
+      <AppLoadingState size="lg" />
     </div>
 
     <UAlert
@@ -81,7 +81,7 @@
           </div>
 
           <UFieldGroup
-            v-if="(userStore.isStaffAdmin || userStore.isSuperAdmin) && currentState === TournamentRequestState.Pending"
+            v-if="can(PERMISSIONS.tournamentRequests.review) && currentState === TournamentRequestState.Pending"
           >
             <UButton
               color="success"
@@ -103,7 +103,7 @@
               تعديل
             </UButton>
           </UFieldGroup>
-          <UFieldGroup v-if="userStore.isOrganizer && currentState === TournamentRequestState.Pending">
+          <UFieldGroup v-if="can(PERMISSIONS.tournamentRequests.cancel) && currentState === TournamentRequestState.Pending">
             <UButton
               color="error"
               icon="i-heroicons-x-mark"
@@ -123,7 +123,6 @@
 </template>
 
 <script setup lang="ts">
-import { useMyAuthStore } from "~/store/Auth";
 import { TournamentRequestState } from "~/features/tournament/models/tournamentRequest";
 import { formatDateTime } from "~/utils/formatDate";
 import { useTournamentRequest } from "~/features/tournament/request/composables/TournamentRequest";
@@ -144,7 +143,7 @@ const {
   getStateColor,
 } = useTournamentRequest();
 
-const userStore = useMyAuthStore();
+const { can } = usePermissions();
 const apiFetch = computed(() => AdminGetSingleTournamentRequest);
 const { data: res, status, pending } = apiFetch.value(props.id);
 const data = computed(() => (res.value ? res.value : undefined));

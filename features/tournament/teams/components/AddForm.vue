@@ -85,22 +85,13 @@
     </UForm>
 
     <template #footer>
-      <div class="flex justify-between">
-        <UButton
-          label="إضافة الفريق"
-          color="primary"
-          :loading="pending"
-          :disabled="pending"
-          @click="teamForm?.submit()"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          variant="ghost"
-          :disabled="pending"
-          @click="emit('close')"
-        />
-      </div>
+      <AppFormActions
+        submit-label="إضافة الفريق"
+        :submit-icon="APP_ICONS.add"
+        :loading="pending"
+        @submit="teamForm?.submit()"
+        @cancel="emit('close')"
+      />
     </template>
   </UCard>
 </template>
@@ -117,7 +108,7 @@ const teamForm = useTemplateRef("teamForm");
 const route = useRoute();
 const tour_id = route.params.id.toString();
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 
 const tourReq = await useSingleTournament().getSingelTournament(tour_id);
 const placesReq = useTournamentPlacesApi().getPlaces(tour_id);
@@ -232,14 +223,9 @@ const onSubmit = async () => {
         { name: "", phone: null, email: null, qydhaUsername: null, additionalData: {} },
       ],
     });
-    toast.add({ title: "تم اضافة الفريق بنجاح", color: "success" });
+    appToast.success("تم اضافة الفريق بنجاح");
   } else {
-    const err = addTeamREQ.error.value as { message?: string } | null;
-    toast.add({
-      title: "تعذّر إضافة الفريق",
-      description: err?.message,
-      color: "error",
-    });
+    appToast.fromError(addTeamREQ.error.value, "تعذّر إضافة الفريق");
   }
 };
 </script>

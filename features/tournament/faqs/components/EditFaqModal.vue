@@ -1,8 +1,10 @@
 <template>
-  <UModal
+  <AppFormModal
     title="تعديل سؤال شائع"
-    prevent-close
     description="عدّل السؤال أو الإجابة أو ترتيب الظهور"
+    :loading="updateREQ.status.value === 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
   >
     <template #body>
       <UForm
@@ -22,25 +24,7 @@
         />
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex items-center justify-between gap-2">
-        <UButton
-          label="حفظ"
-          color="primary"
-          icon="i-heroicons-check"
-          :loading="updateREQ.status.value === 'pending'"
-          @click="formRef?.submit()"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          variant="soft"
-          :disabled="updateREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -56,7 +40,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const formRef = ref<{ submit: () => void }>();
 const state = reactive({
   question: props.faq.question,
@@ -69,19 +53,10 @@ const updateREQ = useTournamentFaqsApi().updateFaq();
 const onSubmit = async () => {
   await updateREQ.fetchREQ(props.tourId, props.faq.id, { ...state });
   if (updateREQ.status.value === "success") {
-    toast.add({
-      title: "تم التحديث بنجاح",
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
+    appToast.success("تم التحديث بنجاح");
     emit("close");
   } else if (updateREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في التحديث",
-      description: mutationErrorDescription(updateREQ.error.value),
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
+    appToast.error("خطأ في التحديث", mutationErrorDescription(updateREQ.error.value));
   }
 };
 </script>

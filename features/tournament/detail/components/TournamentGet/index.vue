@@ -11,13 +11,12 @@
     <template v-if="tour" #header>
       <TournamentGetHeader
         :id="id"
-        :is-admin="isAdmin"
         :tournament="tour.tournament"
         @refreshed="wrappedRefresh"
       />
     </template>
 
-    <Loading v-if="pending && !tour" class="py-20" />
+    <AppLoadingState size="lg" v-if="pending && !tour" class="py-20" />
     <div v-else-if="tour" class="flex flex-col">
       <TournamentGetHero :tour="tour" />
 
@@ -53,7 +52,6 @@ import TournamentGetManagementBoard from "./TournamentGetManagementBoard.vue";
 import TournamentOutletView from "./TournamentOutletView.vue";
 import { useMyAuthStore } from "~/store/Auth";
 import { useTournamentPhaseStore } from "~/store/tournamentPhase";
-import Loading from "~/components/loading.vue";
 import { useTournamentDetailPage } from "~/features/tournament/detail/composables/logic/useTournamentDetailPage";
 import { getActiveOutletView } from "~/features/tournament/detail/utils/tournamentNavigation.utils";
 
@@ -61,7 +59,7 @@ const props = defineProps<{ id: string }>();
 
 const route = useRoute();
 const userStore = useMyAuthStore();
-const { isAdmin } = storeToRefs(userStore);
+const { globalPermissions } = storeToRefs(userStore);
 const phaseStore = useTournamentPhaseStore();
 const { pending, tour, refresh, winnersSorted, showWinnersSection } =
   await useTournamentDetailPage(props.id);
@@ -71,9 +69,9 @@ const activeOutlet = computed(() =>
 );
 
 watch(
-  [tour, isAdmin],
-  ([nextTour, admin]) => {
-    if (nextTour) phaseStore.syncFromTour(nextTour, admin);
+  [tour, globalPermissions],
+  ([nextTour, permissions]) => {
+    if (nextTour) phaseStore.syncFromTour(nextTour, permissions);
   },
   { immediate: true, deep: true },
 );
@@ -84,6 +82,6 @@ onUnmounted(() => {
 
 const wrappedRefresh = async () => {
   await refresh();
-  if (tour.value) phaseStore.syncFromTour(tour.value, isAdmin.value);
+  if (tour.value) phaseStore.syncFromTour(tour.value, globalPermissions.value);
 };
 </script>

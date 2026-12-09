@@ -1,8 +1,10 @@
 <template>
-  <UModal
+  <AppFormModal
     title="تعديل صلاحيات مدير"
-    prevent-close
     :description="moderator.user.username"
+    :loading="updateModeratorREQ.status.value === 'pending'"
+    @submit="moderatorForm?.submit()"
+    @close="emit('close')"
   >
     <template #body>
       <UForm
@@ -23,24 +25,7 @@
         </UFormField>
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex justify-between items-center gap-2">
-        <UButton
-          label="حفظ"
-          color="primary"
-          :loading="updateModeratorREQ.status.value === 'pending'"
-          @click="moderatorForm?.submit()"
-        />
-        <UButton
-          label="اغلاق"
-          color="error"
-          variant="soft"
-          :disabled="updateModeratorREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -55,7 +40,7 @@ const props = defineProps<{ moderator: IModerator }>();
 
 const emit = defineEmits(["close"]);
 const route = useRoute();
-const toast = useToast();
+const appToast = useAppToast();
 const tour_id = route.params.id.toString();
 
 const permissionGetREQ = await useTournamentModerator().getModeratorpermissions();
@@ -84,11 +69,7 @@ async function onSubmit() {
     state,
   );
   if (updateModeratorREQ.status.value == "success") {
-    toast.add({
-      title: "تم تحديث صلاحيات المدير",
-      color: "success",
-      icon: "material-symbols:check",
-    });
+    appToast.success("تم تحديث صلاحيات المدير");
     emit("close");
   }
 }

@@ -1,18 +1,7 @@
 <template>
-  <UCard v-if="tour" dir="rtl" class="w-full min-w-0">
+  <AppListCard v-if="tour" class="w-full min-w-0">
     <template #header>
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
-          <UButton
-            icon="i-heroicons-arrow-right"
-            label="عوده"
-            variant="ghost"
-            color="neutral"
-            @click="goBack"
-          />
-          <h1 class="text-2xl font-bold">الأسئلة</h1>
-        </div>
-      </div>
+      <AppPageHeader title="الأسئلة" :back-to="`/tournament/${tour_id}`" />
     </template>
 
     <UTabs
@@ -29,7 +18,7 @@
         <TournamentUserQuestions embedded />
       </template>
     </UTabs>
-  </UCard>
+  </AppListCard>
 </template>
 
 <script lang="ts" setup>
@@ -40,10 +29,6 @@ import { useSingleTournament } from "~/features/tournament/detail/composables/ap
 const route = useRoute();
 const router = useRouter();
 const tour_id = String(route.params.id ?? "");
-
-function goBack() {
-  void navigateTo(`/tournament/${tour_id}`);
-}
 
 const tourREQ = await useSingleTournament().getSingelTournament(tour_id);
 if (tourREQ.status.value === "error") {

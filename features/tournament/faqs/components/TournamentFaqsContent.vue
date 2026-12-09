@@ -1,55 +1,17 @@
 <template>
-  <div
-    v-if="pending"
-    class="flex items-center justify-center py-12"
+  <AppAsyncState
+    :loading="pending"
+    :error="error"
+    :empty="!faqs.length"
+    loading-text="جاري تحميل الأسئلة..."
+    error-title="خطأ في تحميل الأسئلة"
+    empty-icon="i-heroicons-question-mark-circle"
+    empty-message="لا توجد أسئلة شائعة"
+    :empty-action-label="canMutate ? 'إضافة سؤال' : undefined"
+    @retry="emit('refresh')"
+    @empty-action="emit('add')"
   >
-    <div class="flex flex-col items-center gap-4">
-      <UIcon
-        name="i-heroicons-arrow-path"
-        class="h-8 w-8 animate-spin text-primary"
-      />
-      <p class="text-gray-500 dark:text-gray-400">جاري تحميل الأسئلة...</p>
-    </div>
-  </div>
-
-  <UAlert
-    v-else-if="error"
-    color="error"
-    variant="soft"
-    icon="i-heroicons-exclamation-triangle"
-    title="خطأ في تحميل الأسئلة"
-    :description="error?.message || 'حدث خطأ أثناء تحميل البيانات'"
-    class="mb-4"
-  >
-    <template #actions>
-      <UButton
-        color="error"
-        variant="soft"
-        label="إعادة المحاولة"
-        @click="emit('refresh')"
-      />
-    </template>
-  </UAlert>
-
-  <div
-    v-else-if="!faqs.length"
-    class="flex flex-col items-center justify-center px-4 py-12"
-  >
-    <UIcon
-      name="i-heroicons-question-mark-circle"
-      class="mb-3 text-5xl text-gray-400"
-    />
-    <p class="mb-4 text-gray-500 dark:text-gray-400">لا توجد أسئلة شائعة</p>
-    <UButton
-      v-if="canMutate"
-      label="إضافة سؤال"
-      color="primary"
-      icon="i-heroicons-plus-circle"
-      @click="emit('add')"
-    />
-  </div>
-
-  <div v-else class="space-y-3">
+  <div class="space-y-3">
     <article
       v-for="faq in faqs"
       :key="faq.id"
@@ -71,28 +33,19 @@
             {{ faq.answer }}
           </p>
         </div>
-        <UFieldGroup v-if="canMutate">
-          <UButton
-            color="warning"
-            variant="soft"
-            icon="i-heroicons-pencil-square"
-            @click="emit('edit', faq)"
-          >
-            تعديل
-          </UButton>
-          <UButton
-            color="error"
-            variant="soft"
-            icon="i-heroicons-trash"
-            :loading="deletePending && deletingId === faq.id"
-            @click="emit('delete', faq)"
-          >
-            حذف
-          </UButton>
-        </UFieldGroup>
+        <AppRowActions
+          v-if="canMutate"
+          variant="soft"
+          :edit-label="APP_LABELS.edit"
+          :delete-label="APP_LABELS.delete"
+          :deleting="deletePending && deletingId === faq.id"
+          @edit="emit('edit', faq)"
+          @delete="emit('delete', faq)"
+        />
       </div>
     </article>
   </div>
+  </AppAsyncState>
 </template>
 
 <script lang="ts" setup>

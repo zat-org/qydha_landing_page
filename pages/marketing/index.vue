@@ -4,8 +4,8 @@
 
 <script lang="ts" setup>
 definePageMeta({
-    middleware: ['auth','role'],
-    requiredRoles: ['StaffAdmin', 'SuperAdmin'],
+    middleware: ['auth', 'permission'],
+    permissions: ["marketing:manage"],
 })
 useHead({
   title:'التسويق',

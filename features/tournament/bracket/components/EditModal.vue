@@ -1,9 +1,14 @@
 <template>
-  <UModal title="تعديل المباراة" description="تعديل المباراة" :ui="{ content: 'h-auto max-h-[90vh]', body: 'overflow-visible' }">
+  <AppFormModal
+    title="تعديل المباراة"
+    description="تعديل المباراة"
+    :ui="{ content: 'h-auto max-h-[90vh]', body: 'overflow-visible' }"
+    :hide-footer="!matchChoices"
+  >
     <template #body>
       <div class="p-4">
         <div v-if="choicesREQ && (choicesREQ.pending as any).value" class="flex justify-center items-center py-12">
-          <loading />
+          <AppLoadingState size="lg" />
         </div>
 
         <div v-else-if="choicesREQ && (choicesREQ.error as any)?.value" class="p-4">
@@ -34,7 +39,7 @@
     </template>
 
     <template #footer>
-      <div class="flex justify-between items-center w-full" v-if="matchChoices">
+      <div class="flex justify-between items-center w-full">
         <UButton label="حفظ" color="primary" variant="soft" @click="form?.submit()"
           :loading="updateREQ.status.value === 'pending'" :disabled="updateREQ.status.value === 'pending'" />
 
@@ -46,14 +51,13 @@
         <UButton v-else color="error" label="اعادة الضبط" @click="onReset" />
       </div>
     </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
 import { object, string, boolean } from "yup";
 import type { Match } from "~/features/tournament/models/group";
 import { useMatchEditChoices } from "~/features/tournament/bracket/composables/useMatchEditChoices";
-import loading from "~/components/loading.vue";
 import { useMatch } from "~/features/tournament/shared/composables/match";
 import { matchManagementErrorDescription } from "~/features/tournament/match/utils/matchManagementError";
 
@@ -63,7 +67,7 @@ const props = defineProps<{ match: Match }>();
 const { updateMatch, MatchWithdraw, MatchReset, MatchBack } = useMatch();
 const route = useRoute();
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const tour_id = route.params.id?.toString() || '';
 
 const schema = object({
@@ -77,16 +81,16 @@ const { choicesREQ, state, matchChoices, refereeItems, selectedRefereeDisplay } 
 const updateREQ = updateMatch();
 const onSubmit = async () => {
   if (!props.match.id) {
-    toast.add({ title: "خطأ", description: "معرف المباراة غير موجود", color: "error" });
+    appToast.error("خطأ", "معرف المباراة غير موجود");
     return;
   }
   
   await updateREQ.fetchREQ(tour_id, props.match.id, state);
   if (updateREQ.status.value === "success") {
-    toast.add({ title: "تم التحديث بنجاح", color: "success" });
+    appToast.success("تم التحديث بنجاح");
     emit("close");
   } else if (updateREQ.error.value) {
-    toast.add({ title: "خطأ في التحديث", description: matchManagementErrorDescription(updateREQ.error.value, "حدث خطأ أثناء التحديث"), color: "error" });
+    appToast.error("خطأ في التحديث", matchManagementErrorDescription(updateREQ.error.value, "حدث خطأ أثناء التحديث"));
   }
 };
 
@@ -94,17 +98,13 @@ const MatchResetREQ = MatchReset();
 const onReset = async () => {
   await MatchResetREQ.fetchREQ(props.match.qydhaGameId);
   if (MatchResetREQ.status.value === "success") {
-    toast.add({ title: "تم الضبط بنجاح", color: "success" });
+    appToast.success("تم الضبط بنجاح");
     emit("close");
   } else {
-    toast.add({
-      title: "خطأ في الضبط",
-      description: matchManagementErrorDescription(
+    appToast.error("خطأ في الضبط", matchManagementErrorDescription(
         MatchResetREQ.error.value,
         "حدث خطأ أثناء إعادة الضبط",
-      ),
-      color: "error",
-    });
+      ));
   }
 };
 
@@ -115,9 +115,9 @@ const withdrawItems = [[
     label: ` انسحاب  ${props.match.usTeamName}`, onSelect:async () => {
       await MatchWithdrawREQ.fetchREQ(props.match.qydhaGameId, "Us")
       if (MatchWithdrawREQ.status.value === "success") {
-        toast.add({ title: "تم الانسحاب بنجاح", color: "success" });
+        appToast.success("تم الانسحاب بنجاح");
       } else {
-        toast.add({ title: "تعذّر الانسحاب", description: matchManagementErrorDescription(MatchWithdrawREQ.error.value, "حدث خطأ أثناء الانسحاب"), color: "error" });
+        appToast.error("تعذّر الانسحاب", matchManagementErrorDescription(MatchWithdrawREQ.error.value, "حدث خطأ أثناء الانسحاب"));
       }
       emit("close");
     }
@@ -126,9 +126,9 @@ const withdrawItems = [[
     label: ` انسحاب  ${props.match.themTeamName}`, onSelect:async () => {
       await MatchWithdrawREQ.fetchREQ(props.match.qydhaGameId, "Them")
       if (MatchWithdrawREQ.status.value === "success") {
-        toast.add({ title: "تم الانسحاب بنجاح", color: "success" });
+        appToast.success("تم الانسحاب بنجاح");
       } else {
-        toast.add({ title: "تعذّر الانسحاب", description: matchManagementErrorDescription(MatchWithdrawREQ.error.value, "حدث خطأ أثناء الانسحاب"), color: "error" });
+        appToast.error("تعذّر الانسحاب", matchManagementErrorDescription(MatchWithdrawREQ.error.value, "حدث خطأ أثناء الانسحاب"));
       }
       emit("close");
     }
@@ -137,9 +137,9 @@ const withdrawItems = [[
     label: "انسحاب كلا الفريقين", onSelect:async () => {
       await MatchWithdrawREQ.fetchREQ(props.match.qydhaGameId, "All")
       if (MatchWithdrawREQ.status.value === "success") {
-        toast.add({ title: "تم الانسحاب بنجاح", color: "success" });
+        appToast.success("تم الانسحاب بنجاح");
       } else {
-        toast.add({ title: "تعذّر الانسحاب", description: matchManagementErrorDescription(MatchWithdrawREQ.error.value, "حدث خطأ أثناء الانسحاب"), color: "error" });
+        appToast.error("تعذّر الانسحاب", matchManagementErrorDescription(MatchWithdrawREQ.error.value, "حدث خطأ أثناء الانسحاب"));
       }
       emit("close");
     }

@@ -6,8 +6,8 @@
 import { TournamentQaManagement } from "~/features/tournament/qa";
 
 definePageMeta({
-  middleware: ["auth", "role"],
-  requiredRoles: ["StaffAdmin", "SuperAdmin", "Organizer"],
+  middleware: ["auth", "permission"],
+  permissions: ["faqs:manage"],
 });
 
 useHead({

@@ -20,7 +20,7 @@ import TournamentRequestCalculator from '~/features/tournament/request/component
 const router = useRouter();
 
 definePageMeta({
-  middleware: ['auth', 'role'],
-  requiredRoles: ['StaffAdmin', 'SuperAdmin', 'Organizer'],
+  middleware: ['auth', 'permission'],
+  permissions: ["tournamentRequests:read"],
 });
 </script>

@@ -5,20 +5,15 @@ import { useMyAuthStore } from "~/store/Auth";
 import { toMatchViewModel } from "../mappers/toMatchViewModel";
 import { normalizeMatchState } from "../utils/matchState.utils";
 
-function hasStaffOrAdminPrivileges(privilege?: string): boolean {
-  const p = privilege?.toLowerCase();
-  return p === "admin" || p === "owner" || p === "staff";
-}
-
 export function useMatchViewModel(match: Ref<Match>) {
   const tourStore = useTournamentBracketStore();
   const { selectedRound } = storeToRefs(tourStore);
   const authStore = useMyAuthStore();
-  const { privilege } = storeToRefs(authStore);
+  const tournamentId = useRoute().params.id?.toString() ?? "";
 
   const canUsePlaceModeratorControls = computed(
     () =>
-      hasStaffOrAdminPrivileges(privilege.value) ||
+      authStore.can(PERMISSIONS.matches.moderate, { tournamentId }) ||
       (tourStore.selectedGroup?.data.isRequesterPlaceModerator ?? false),
   );
 

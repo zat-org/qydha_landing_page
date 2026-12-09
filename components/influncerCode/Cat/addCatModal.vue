@@ -1,5 +1,13 @@
 <template>
-  <UModal title="اضافة فئة" description="اضافة فئة" prevent-close>
+  <AppFormModal
+    title="اضافة فئة"
+    description="اضافة فئة"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="addCatreq.status.value == 'pending'"
+    @submit="CatForm?.submit()"
+    @close="emit('close')"
+  >
     <template #body>      
       <UForm :state="state" :schema="schema"  ref="CatForm" @submit="onsubmit">
         <UFormField label="اسم الفئة" name="categoryName">
@@ -10,15 +18,7 @@
         </UFormField>
       </UForm>
     </template>
-      
-      <template #footer>
-        <div class="flex justify-between">
-          <UButton label="اضافة" color="primary" @click="CatForm.submit()"></UButton>
-          <UButton label=" عودة" color="error" @click="emit('close')" type="button"></UButton>
-        </div>
-      </template>
-
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>

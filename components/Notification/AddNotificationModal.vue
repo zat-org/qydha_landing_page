@@ -1,8 +1,12 @@
 <template>
-  <UModal
+  <AppFormModal
     title="إضافة إشعار"
     description="أرسل إشعاراً أو إشعاراً منبثقاً للمستخدمين"
-    :prevent-close="isSubmitting"
+    submit-label="إرسال"
+    :loading="isSubmitting"
+    :dismissible="!isSubmitting"
+    @submit="onAdd"
+    @close="emit('close')"
   >
     <template #body>
       <div class="flex flex-col gap-4">
@@ -28,24 +32,7 @@
         />
       </div>
     </template>
-    <template #footer>
-      <div class="flex w-full items-center justify-between">
-        <UButton
-          label="إغلاق"
-          color="neutral"
-          variant="outline"
-          :disabled="isSubmitting"
-          @click="emit('close')"
-        />
-        <UButton
-          label="إرسال"
-          color="primary"
-          :loading="isSubmitting"
-          @click="onAdd"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>

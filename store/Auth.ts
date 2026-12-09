@@ -1,5 +1,16 @@
 import { defineStore } from "pinia";
-import type { IUserData, Privilege } from "~/models/user";
+import type { IUserData } from "~/models/user";
+
+type RequesterPrivilege = {
+  privilege?: string | null;
+  permissions?: string[] | null;
+};
+
+type TournamentAccess = {
+  tournamentId: string;
+  privilege: string | null;
+  permissions: PermissionSet;
+};
 
 export const useMyAuthStore = defineStore(
   "myAuthStore",
@@ -17,45 +28,63 @@ export const useMyAuthStore = defineStore(
     const HandBoardSettings = computed(() => {
       return user.value?.boardSettings?.hand;
     });
-    const permissions = ref<string[]>([]);
-    const privilege = ref<Privilege>();
 
-    const isSuperAdmin = computed(() => {
-      return roles.value?.includes("SuperAdmin");
-    });
-
-    const isStaffAdmin = computed(() => {
-      return roles.value?.includes("StaffAdmin");
-    });
-
-    const isAdmin = computed(
-      () => !!isSuperAdmin.value || !!isStaffAdmin.value,
+    const globalPermissions = computed(() =>
+      resolveRolePermissions(user.value ? roles.value : []),
     );
 
-    const isStreamer = computed(() => {
-      return roles.value?.includes("Streamer");
-    });
-    const isOrganizer = computed(() => {
-      return roles.value?.includes("Organizer");
-    });
+    const tournamentAccess = ref<TournamentAccess | null>(null);
+
+    function setTournamentAccess(
+      tournamentId: string,
+      requesterPrivilege: RequesterPrivilege | null | undefined,
+    ) {
+      if (!tournamentId) return;
+      tournamentAccess.value = {
+        tournamentId,
+        privilege: requesterPrivilege?.privilege ?? null,
+        permissions: resolveTournamentPermissions(
+          requesterPrivilege?.privilege,
+          requesterPrivilege?.permissions,
+        ),
+      };
+    }
+
+    function clearTournamentAccess() {
+      tournamentAccess.value = null;
+    }
+
+    function permissionSetsFor(tournamentId?: string): PermissionSet[] {
+      const sets: PermissionSet[] = [globalPermissions.value];
+      const access = tournamentAccess.value;
+      if (tournamentId && access && access.tournamentId === tournamentId) {
+        sets.push(access.permissions);
+      }
+      return sets;
+    }
+
+    function can(
+      required: Permission | readonly Permission[],
+      options?: { tournamentId?: string },
+    ): boolean {
+      return hasPermission(permissionSetsFor(options?.tournamentId), required);
+    }
 
     const defaultHomePath = computed(() => {
-      if (isStreamer.value) return "/stream";
-      if (isAdmin.value || isOrganizer.value) return "/tournament";
+      if (can(PERMISSIONS.tournaments.read)) return "/tournament";
+      if (can(PERMISSIONS.stream.read)) return "/stream";
       return "/me";
     });
 
     return {
       logedin,
       user,
-      permissions,
-      privilege,
       roles,
-      isSuperAdmin,
-      isStaffAdmin,
-      isAdmin,
-      isStreamer,
-      isOrganizer,
+      globalPermissions,
+      tournamentAccess,
+      setTournamentAccess,
+      clearTournamentAccess,
+      can,
       defaultHomePath,
       BalootBoardSettings,
       HandBoardSettings,

@@ -1,5 +1,14 @@
 <template>
-  <UModal title="اضافة كود جديد" description="اضافة كود جديد" prevent-close class="max-w-2xl h-[80vh]">
+  <AppFormModal
+    title="اضافة كود جديد"
+    description="اضافة كود جديد"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="addREQ.status.value == 'pending'"
+    class="max-w-2xl h-[80vh]"
+    @submit="Form?.submit()"
+    @close="emit('close')"
+  >
     <template #body>
       <UForm :state="state as any" :schema="schema" ref="Form" class="flex gap-2 h-full w-full justify-between "
         @submit="onsubmit">
@@ -22,16 +31,7 @@
         </UFormField>
       </UForm>
     </template>
-
-    <template #footer>
-      <div class="flex justify-between">
-
-        <UButton label="اضافة" @click="Form?.submit" />
-        <UButton label=" خروج" @click="emit('close')" color="error" />
-      </div>
-
-    </template>
-  </UModal>
+  </AppFormModal>
 
 </template>
 
@@ -42,7 +42,7 @@ import { object, string, number, date } from 'yup'
 import type { IPromoCodeCreate } from '~/models/PromoCode';
 const Form = ref<HTMLFormElement>()
 const emit = defineEmits(['close'])
-const toast = useToast()
+const appToast = useAppToast()
 const search_term = ref('')
 const getUsersREQ = await useUsers().getAllUsers()
 await getUsersREQ.fetchREQ('')
@@ -81,8 +81,10 @@ const onsubmit = async () => {
   console.log(state)
   await addREQ.fetchREQ(state)
   if (addREQ.status.value == "success") {
-    toast.add({ title: 'تم اضافة كود بنجاح' })
+    appToast.success('تم اضافة كود بنجاح')
     emit('close')
+  } else if (addREQ.status.value == "error") {
+    appToast.fromError(addREQ.error.value)
   }
 }
 

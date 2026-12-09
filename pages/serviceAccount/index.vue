@@ -5,7 +5,8 @@
 <script lang="ts" setup>
 import { useMyAuthStore } from "~/store/Auth";
 definePageMeta({
-    middleware: 'auth'
+    middleware: ['auth', 'permission'],
+    permissions: ["serviceAccounts:manage"],
 })
 useHead({
   title:'الحسابات الخدمية',

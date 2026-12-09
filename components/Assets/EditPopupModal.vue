@@ -1,5 +1,11 @@
 <template>
-  <UModal title="تعديل الاشعار" description="تعديل الاشعار">
+  <AppFormModal
+    title="تعديل الاشعار"
+    description="تعديل الاشعار"
+    :loading="updatePopUpREQ.status.value == 'pending' || updateImageREQ.status.value == 'pending'"
+    @submit="onSubmitFoms"
+    @close="emit('close')"
+  >
     <template #body>
       <UFieldGroup>
         <UButton v-for="item in tabItems" :key="item.id" :label="item.label" :value="item.id" :color="tabindex == item.id ? 'primary' : 'neutral'" @click="onChangeindex(item.id)" />
@@ -45,14 +51,7 @@ v-if="
           </UForm>
         </template>
     </template>
-
-    <template #footer>
-      <div class="flex justify-between">
-        <UButton label="اغلاق" color="error" @click="emit('close')" />
-        <UButton label=" حفظ" color="primary" @click="onSubmitFoms" />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -70,7 +69,7 @@ const tabItems = [
   { id: 1, label: "الصورة", slot: "image" },
 ];
 const poupForm = ref<HTMLFormElement>();
-const toast = useToast();
+const appToast = useAppToast();
 const emit = defineEmits(['close'])
 
 const updatePopUpREQ = await useAssets().updatePopupData();
@@ -119,7 +118,9 @@ const updateImageREQ = await useAssets().updatePopUpImage();
 const onSubmitImage = async () => {
   await updateImageREQ.fetchREQ(file.value!);
   if (updateImageREQ.status.value == "success") {
-    toast.add({ title: "image updated successfuly" });
+    appToast.success("تم تحديث الصورة");
+  } else if (updateImageREQ.status.value == "error") {
+    appToast.fromError(updateImageREQ.error.value);
   }
 };
 
@@ -191,10 +192,10 @@ watch(
 const onSubmit = async () => {
   await updatePopUpREQ.fetchREQ(state);
   if (updatePopUpREQ.status.value == "success") {
-    toast.add({ title: "update done" });
+    appToast.success();
     emit('close')
   } else if (updatePopUpREQ.status.value == "error") {
-    toast.add({ title: "update failed" });
+    appToast.fromError(updatePopUpREQ.error.value);
   }
 };
 

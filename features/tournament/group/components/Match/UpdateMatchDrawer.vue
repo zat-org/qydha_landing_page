@@ -1,22 +1,22 @@
 <template>
-    <UDrawer  direction="left" :handle="false" title="تعديل المباراة" description="تعديل المباراة">
+    <AppFormDrawer
+        title="تعديل المباراة"
+        description="تعديل المباراة"
+        :hide-footer="!matchChoices"
+        :loading="updateREQ.status.value === 'pending'"
+        @submit="form?.submit()"
+        @close="emit('close')"
+    >
         <template #body>
-            <div class="w-[500px] p-4">
-                <!-- Loading State -->
-                <div v-if="choicesREQ && (choicesREQ.pending as any).value" class="flex justify-center items-center py-12">
-                    <loading />
-                </div>
+            <div class="p-4">
+                <AppLoadingState v-if="choicesREQ && (choicesREQ.pending as any).value" size="lg" />
 
-                <!-- Error State -->
-                <div v-else-if="choicesREQ && (choicesREQ.error as any)?.value" class="p-4">
-                    <UAlert 
-                        color="error" 
-                        variant="soft" 
-                        icon="i-heroicons-exclamation-triangle"
-                        title="خطأ في تحميل البيانات" 
-                        :description="((choicesREQ.error as any)?.value as any)?.message || 'حدث خطأ أثناء تحميل البيانات'" 
-                    />
-                </div>
+                <AppErrorState
+                    v-else-if="choicesREQ && (choicesREQ.error as any)?.value"
+                    title="خطأ في تحميل البيانات"
+                    :error="(choicesREQ.error as any).value"
+                    :retryable="false"
+                />
 
                 <!-- Form -->
                 <UForm 
@@ -97,46 +97,19 @@
                     </UFormField>
                 </UForm>
 
-                <!-- Empty State -->
-                <div v-else class="text-center py-12 text-gray-400">
-                    <UIcon name="i-heroicons-information-circle" class="text-4xl mb-2" />
-                    <p>لا توجد بيانات متاحة</p>
-                </div>
+                <AppEmptyState v-else message="لا توجد بيانات متاحة" />
             </div>
         </template>
-        
-        <template #footer>
-            <div class="flex justify-end gap-3" v-if="matchChoices">
-                <div class="flex justify-between items-center w-full">
-                    
-                    <UButton 
-                        label="حفظ" 
-                        color="primary" 
-                        variant="soft" 
-                        @click="form?.submit()" 
-                        :loading="updateREQ.status.value === 'pending'" 
-                        :disabled="updateREQ.status.value === 'pending'"
-                    />
-                    <UButton 
-                        label="إلغاء" 
-                        color="neutral" 
-                        variant="soft" 
-                        @click="emit('close')" 
-                    />
-                </div>
-            </div>
-        </template>
-    </UDrawer>
+    </AppFormDrawer>
 </template>
 <script lang="ts" setup>   
 import { object, string, boolean } from "yup";
 import type { IMatchUpdate, IUpdateChoicesForMatch } from "~/features/tournament/models/match";
-import loading from "~/components/loading.vue";
 import { useMatch } from "~/features/tournament/shared/composables/match";
 
 const route = useRoute();
 const tour_id = route.params.id?.toString() ?? '';
-const toast = useToast();
+const appToast = useAppToast();
 const emit = defineEmits(['close']);
 // Use useState to get shared state
 const {matchId} = defineProps<{matchId: string}>();
@@ -266,25 +239,21 @@ const updateREQ = updateMatch();
 
 const onSubmit = async () => {
     if (!matchId) {
-        toast.add({ title: "خطأ", description: "معرف المباراة غير موجود", color: "error" });
+        appToast.error("خطأ", "معرف المباراة غير موجود");
         return;
     }
 
     await updateREQ.fetchREQ(tour_id, matchId, formState);
     
     if (updateREQ.status.value === "success") {
-        toast.add({ title: "تم التحديث بنجاح", color: "success" });
+        appToast.success("تم التحديث بنجاح");
         emit('close')
         // // Refresh choices to get updated data
         // if (matchId) {
         //     choicesREQ.value = getUpdateChoicesForMatch(tour_id, matchId);
         // }
     } else if (updateREQ.error.value) {
-        toast.add({ 
-            title: "خطأ في التحديث", 
-            description: updateREQ.error.value.message || "حدث خطأ أثناء التحديث",
-            color: "error" 
-        });
+        appToast.error("خطأ في التحديث", updateREQ.error.value.message || "حدث خطأ أثناء التحديث");
     }
 };
 

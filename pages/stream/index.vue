@@ -5,8 +5,8 @@
 <script lang="ts" setup>
 // Only Streamers and Admins can access streaming
 definePageMeta({
-    middleware: ['auth', 'role'],
-    requiredRoles: ['Streamer', 'SuperAdmin', 'StaffAdmin']
+    middleware: ['auth', 'permission'],
+    permissions: ["stream:read"],
 })
 useHead({
   title:'البث',

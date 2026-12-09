@@ -1,5 +1,13 @@
 <template>
-  <UModal prevent-close title="اضافة مرسلة" description=""cription="اضافة مرسلة جديدة">
+  <AppFormModal
+    title="اضافة مرسلة"
+    description="اضافة مرسلة جديدة"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="AddREQ.status.value == 'pending'"
+    @submit="AddForm?.submit()"
+    @close="emit('close')"
+  >
     <template #body>
       <UForm :state="state" :schema="schema" ref="AddForm" @submit="onSubmit" class=" flex flex-col gap-5 ">
         <UFormField label="النموذج" name="templateName">
@@ -32,14 +40,7 @@
         </UFormField>
       </UForm>
     </template>
-    
-      <template #footer>
-        <div class="flex justify-between items-center">
-          <UButton label="اضافة" @click="AddForm?.submit()" />
-          <UButton label="اغلاق" color="error" @click="emit('close')" />
-        </div>
-      </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -51,7 +52,7 @@ import { VueTelInput } from "vue-tel-input";
 const AddForm = ref<any>();
 const phoneOptions = senderPhone;
 const emit = defineEmits(['close'])
-const toast = useToast()
+const appToast = useAppToast()
 const phoneinput = ref();
 const lastCode = ref();
 const getTemplateREQ = await useMarketing().getTemplates();
@@ -98,12 +99,11 @@ const AddREQ = useMarketing().addWhatsAppMessage()
 const onSubmit = async () => {
   await AddREQ.fetchREQ(state)
   if (AddREQ.status.value == "success") {
-    toast.add({ title: "message send successfuly " })
+    appToast.success("تم إرسال الرسالة بنجاح")
     emit('close')
   }
   if (AddREQ.status.value == "error") {
-    toast.add({ title: "message send successfuly " })
-    console.log(AddREQ.error.value)
+    appToast.fromError(AddREQ.error.value, "تعذر إرسال الرسالة")
   }
 }
 </script>

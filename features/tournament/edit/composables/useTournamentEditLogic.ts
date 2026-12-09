@@ -1,17 +1,10 @@
-import { TournamentDetailedState } from "~/features/tournament/models/tournament";
-import { useMyAuthStore } from "~/store/Auth";
+import type { TournamentDetailedState } from "~/features/tournament/models/tournament";
 
 export function useTournamentEditLogic() {
-  const authStore = useMyAuthStore();
-  const { user } = storeToRefs(authStore);
-
-  const hasAdminOrStaffRole = computed(() => {
-    const roles = user.value?.user?.roles ?? [];
-    return roles.includes("SuperAdmin") || roles.includes("StaffAdmin");
-  });
+  const { can } = usePermissions();
 
   const canUpdateTournament = (_detailedState: TournamentDetailedState) =>
-    hasAdminOrStaffRole.value;
+    can(PERMISSIONS.tournaments.update);
 
   return {
     canUpdateTournament,

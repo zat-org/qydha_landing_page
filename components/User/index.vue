@@ -2,17 +2,16 @@
   <UCard>
     <template #header>
       <div class="flex justify-between items-center gap-4">
-        <UInput v-model="query" placeholder="البحث بالاسم او الرقم او الهاتف " class="flex-1" />
+        <AppSearchInput v-model="query" :debounce="400" placeholder="البحث بالاسم او الرقم او الهاتف" class="flex-1" />
         <div>
           <p>البحث الدقيق</p>
           <USwitch v-model="exactSearch" />
         </div>
-        <USelect :items="roleOptions" v-model="roleFilter" class="w-40" />
+        <AppSelectFilter :items="roleOptions" v-model="roleFilter" class="w-40" />
         <p>{{ items?.toLocaleString() }} مستخدم</p>
       </div>
     </template>
-      <Loading v-if="usersREQ.status.value == 'pending' " />
-      
+      <AppLoadingState v-if="usersREQ.status.value == 'pending'" size="lg" />
 
       <UTable v-else  v-model:sorting="sorting" :data="rows" :columns="cols" >
         <template #phone-cell="{ row }">
@@ -38,7 +37,7 @@
           </UFieldGroup>
         </template>
       </UTable>
-      <UPagination v-model:page="page" :page-count="10" :total="items" class="mx-auto" />
+      <AppPagination v-model:page="page" :total="items" />
   </UCard>
 </template>
 
@@ -59,7 +58,7 @@ const route = useRoute();
 const router = useRouter();
 const query = ref(route.query.search?.toString() || "");
 
-const toast = useToast();
+const appToast = useAppToast();
 const exactSearch = ref<boolean>(route.query.exact === "true" || true);
 const roleFilter = ref<string>((route.query.role as string) || "User");
 const page = ref(
@@ -78,11 +77,7 @@ const items = ref(usersREQ.data.value?.totalCount!);
 
 const copyToClipboard = (text: string) => {
   navigator.clipboard.writeText(text);
-  toast.add({
-    title: 'تم النسخ',
-    description: 'تم النسخ بنجاح',
-    color: 'success',
-  });
+  appToast.success('تم النسخ', 'تم النسخ بنجاح');
 };
 
 const rows = computed(() => {

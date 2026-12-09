@@ -1,11 +1,10 @@
 <template>
-      <UInput
-        class="grow"
-        v-model="groupNameFilter"
-        placeholder="البحث باسم المجموعة"
-        icon="i-heroicons-magnifying-glass-20-solid"
-        size="sm"
-      />
+    <AppSearchInput
+      class="grow"
+      v-model="groupNameFilter"
+      placeholder="البحث باسم المجموعة"
+      size="sm"
+    />
 
     <UTable
       :key="tableKey"
@@ -14,51 +13,32 @@
       :columns="cols"
     >
       <template #action-cell="{ row }">
-        <UFieldGroup size="sm">
-          <UButton
-            color="primary"
-            icon="i-heroicons-plus"
-            variant="soft"
-            @click="handleAdd(row.original)"
-            :ui="{
-              base: 'hover:bg-[var(--color-primary-light)]/10 dark:hover:bg-[var(--color-primary)]/20'
-            }"
-          />
-          <UButton
-            v-if="row.original.canUpdate"
-            color="primary"
-            icon="i-heroicons-pencil"
-            variant="soft"
-            @click="handleUpdate(row.original)"
-            :ui="{
-              base: 'hover:bg-[var(--color-warning-light)]/10 dark:hover:bg-[var(--color-warning)]/20'
-            }"
-          />
-          <UButton
-            v-if="row.original.canDelete"
-            color="error"
-            icon="i-heroicons-trash"
-            variant="soft"
-            @click="handleDelete(row.original)"
-            :ui="{
-              base: 'hover:bg-[var(--color-danger-light)]/10 dark:hover:bg-[var(--color-danger)]/20'
-            }"
-          />
-        </UFieldGroup>
+        <AppRowActions
+          size="sm"
+          variant="soft"
+          :show-edit="row.original.canUpdate"
+          :show-delete="row.original.canDelete"
+          @edit="handleUpdate(row.original)"
+          @delete="handleDelete(row.original)"
+        >
+          <template #before>
+            <UButton
+              color="primary"
+              :icon="APP_ICONS.add"
+              variant="soft"
+              @click="handleAdd(row.original)"
+            />
+          </template>
+        </AppRowActions>
       </template>
     </UTable>
 
-    <div class="mt-4 flex justify-center" v-if="data?.totalPages! > 1">
-      <UPagination
-      class="rtl"
-        v-model="currentPage"
-        :total="data?.totalCount!"
-        :page-size="data?.pageSize"
-        :total-pages="data?.totalPages"
-        :show-prev="data?.hasPrevious"
-        :show-next="data?.hasNext"
-      />
-    </div>
+    <AppPagination
+      v-model:page="currentPage"
+      :total="data?.totalCount"
+      :items-per-page="data?.pageSize"
+      hide-on-single-page
+    />
 </template>
 
 <script lang="ts" setup>
@@ -85,7 +65,7 @@ const cols = [
   { accessorKey: "usedCount", header: "المستخدم" },
   { accessorKey: "notUsedCount", header: "المتبقي" },
   { accessorKey: "numberOfDays", header: "الايام" },
-  { accessorKey: "action", header: "#" },
+  { accessorKey: "action", header: APP_LABELS.actions },
 ];
 
 const tableKey = ref(`table-${Date.now()}`)
@@ -120,17 +100,18 @@ const handleUpdate = (row: CardGroupI) => {
 };
 
 const deleteREQ = await deleteCardCodeGroup();
-const handleDelete = async (row: CardGroupI) => {
-  await deleteREQ.fetchREQ(row.groupCode);
-};
+const { confirmDelete } = useConfirmDelete();
+const handleDelete = (row: CardGroupI) =>
+  confirmDelete({
+    message: `هل أنت متأكد من حذف المجموعة "${row.groupCode}"؟`,
+    action: async () => {
+      await deleteREQ.fetchREQ(row.groupCode);
+      return deleteREQ.status.value === "success";
+    },
+    errorDescription: () => toErrorMessage(deleteREQ.error.value),
+  });
 
 watch(() => data.value?.items, () => {
   tableKey.value = `table-${Date.now()}`
 }, { deep: true })
 </script>
-
-<style scoped>
-.rtl {
-  direction: rtl;
-}
-</style>

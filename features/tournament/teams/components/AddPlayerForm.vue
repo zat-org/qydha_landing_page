@@ -6,10 +6,13 @@
       </UFormField>
     </UForm>
     <template #footer>
-      <div class="flex justify-between">
-        <UButton label="إضافة" color="primary" :loading="pending" :disabled="pending" @click="addPlayerForm?.submit()" />
-        <UButton label="إلغاء" color="error" variant="ghost" :disabled="pending" @click="emit('close')" />
-      </div>
+      <AppFormActions
+        :submit-label="APP_LABELS.add"
+        :submit-icon="APP_ICONS.add"
+        :loading="pending"
+        @submit="addPlayerForm?.submit()"
+        @cancel="emit('close')"
+      />
     </template>
   </UCard>
 </template>

@@ -10,16 +10,22 @@ import { getPhaseConfig } from "../tournamentPhase.config";
 
 export function buildPhaseContextFromTour(
   tour: DetailTournament,
-  isAdmin: boolean,
+  globalPermissions: PermissionSet,
 ): TournamentPhaseContext {
   const finalGroup = tour.tournament.groups?.find(
     (g) => g.type === GroupType.Final || g.stageType === "Final",
   );
+  const tournamentPermissions = resolveTournamentPermissions(
+    tour.requesterPrivilege?.privilege,
+    tour.requesterPrivilege?.permissions,
+  );
 
   return {
     tournamentId: tour.tournament.id,
-    isAdmin,
-    permissions: tour.requesterPrivilege?.permissions ?? null,
+    canModify: hasPermission(
+      [globalPermissions, tournamentPermissions],
+      PERMISSIONS.tournaments.update,
+    ),
     detailedState: tour.tournament.detailedState,
     tournamentState: tour.tournament.state,
     finalGroupState: finalGroup?.state,
@@ -30,7 +36,7 @@ export function buildPhaseContextFromTour(
 
 const emptyContext: TournamentPhaseContext = {
   tournamentId: "",
-  isAdmin: false,
+  canModify: false,
 };
 
 export const useTournamentPhaseStore = defineStore("tournamentPhase", () => {
@@ -48,8 +54,8 @@ export const useTournamentPhaseStore = defineStore("tournamentPhase", () => {
 
   const phaseLabel = computed(() => phaseConfig.value.label);
 
-  function syncFromTour(tour: DetailTournament, isAdmin: boolean) {
-    context.value = buildPhaseContextFromTour(tour, isAdmin);
+  function syncFromTour(tour: DetailTournament, globalPermissions: PermissionSet) {
+    context.value = buildPhaseContextFromTour(tour, globalPermissions);
   }
 
   function syncContext(next: TournamentPhaseContext) {

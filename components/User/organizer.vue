@@ -204,7 +204,7 @@ const props = defineProps<{
 
 // Store
 const authStore = useMyAuthStore()
-const { hasRole } = usePermissions()
+const { can } = usePermissions()
 
 // Router
 const route = useRoute()
@@ -371,7 +371,7 @@ const stats = computed(() => {
 
 // Permissions
 const canEdit = computed(() => {
-  return hasRole(['SuperAdmin', 'StaffAdmin']) || authStore.user?.user.id === props.id
+  return can(PERMISSIONS.users.read) || authStore.user?.user.id === props.id
 })
 
 // Methods

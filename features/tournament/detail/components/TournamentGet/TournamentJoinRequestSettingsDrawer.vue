@@ -1,38 +1,18 @@
 <template>
-  <UDrawer
+  <AppFormDrawer
     v-model:open="open"
-    direction="left"
-    :handle="false"
+    title="إعدادات طلبات الانضمام"
+    description="تعديل فترة الانضمام والحد الأقصى للطلبات ونوع المشاركة."
+    submit-label="حفظ الإعدادات"
+    :cancel-label="APP_LABELS.close"
+    :loading="isPending"
     :dismissible="false"
     :ui="{
       content:
         'max-w-[min(100vw-1rem,42rem)] w-full border-gray-200/90 dark:border-gray-800 sm:max-w-lg',
-      body: 'flex flex-col min-h-0 overflow-y-auto p-0',
-      header: 'border-b border-gray-200/90 bg-gray-50/50 dark:border-gray-800 dark:bg-gray-950/40',
-      footer: 'border-t border-gray-200/90 bg-gray-50/95 dark:border-gray-800 dark:bg-gray-950/50',
     }"
+    @submit="handleSubmit"
   >
-    <template #header>
-      <div class="flex items-start justify-between gap-3 p-2">
-        <div class="space-y-1 text-start">
-          <h2 class="text-lg font-bold text-gray-900 dark:text-white">
-            إعدادات طلبات الانضمام
-          </h2>
-          <p class="text-sm text-gray-500 dark:text-gray-400">
-            تعديل فترة الانضمام والحد الأقصى للطلبات ونوع المشاركة.
-          </p>
-        </div>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-heroicons-x-mark"
-          aria-label="إغلاق"
-          :disabled="isPending"
-          @click="closeDrawer"
-        />
-      </div>
-    </template>
 
     <template #body>
       <div class="px-4 py-4">
@@ -81,29 +61,7 @@
         </UForm>
       </div>
     </template>
-
-    <template #footer>
-      <div class="flex flex-wrap items-center justify-end gap-2 px-4 py-3">
-        <UButton
-          label="إغلاق"
-          color="neutral"
-          variant="soft"
-          class="min-h-10"
-          :disabled="isPending"
-          @click="closeDrawer"
-        />
-        <UButton
-          label="حفظ الإعدادات"
-          icon="i-mdi-content-save-outline"
-          color="primary"
-          class="min-h-10"
-          :loading="isPending"
-          :disabled="isPending"
-          @click="handleSubmit"
-        />
-      </div>
-    </template>
-  </UDrawer>
+  </AppFormDrawer>
 </template>
 
 <script lang="ts" setup>
@@ -120,7 +78,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ success: [] }>();
 
-const toast = useToast();
+const appToast = useAppToast();
 const open = ref(false);
 const formRef = useTemplateRef("formRef");
 const updateReq = useUpdateJoinRequestSettings();
@@ -206,11 +164,6 @@ watch(open, (isOpen) => {
   }
 });
 
-function closeDrawer() {
-  if (isPending.value) return;
-  open.value = false;
-}
-
 async function handleSubmit() {
   try {
     await formRef.value?.validate();
@@ -221,17 +174,11 @@ async function handleSubmit() {
   await updateReq.fetchREQ(props.tournamentId, { ...formState.value });
 
   if (updateReq.status.value === "success") {
-    toast.add({
-      title: "تم حفظ إعدادات طلبات الانضمام",
-      color: "success",
-    });
-    closeDrawer();
+    appToast.success("تم حفظ إعدادات طلبات الانضمام");
+    open.value = false;
     emit("success");
   } else {
-    toast.add({
-      title: "تعذّر حفظ الإعدادات",
-      color: "error",
-    });
+    appToast.fromError(updateReq.error.value, "تعذّر حفظ الإعدادات");
   }
 }
 

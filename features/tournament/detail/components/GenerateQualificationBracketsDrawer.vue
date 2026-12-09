@@ -1,39 +1,14 @@
 <template>
-  <UDrawer
+  <AppFormDrawer
     v-model:open="open"
-    direction="left"
-    :handle="false"
-    :ui="{
-      content:
-        'max-w-[min(100vw-1rem,100rem)] w-full border-gray-200/90 dark:border-gray-800 sm:max-w-2xl',
-      body: 'flex flex-col min-h-0 overflow-y-auto p-0',
-      header:
-        'border-b border-gray-200/90 bg-gray-50/50 dark:border-gray-800 dark:bg-gray-950/40',
-      footer:
-        'border-t border-gray-200/90 bg-gray-50/95 dark:border-gray-800 dark:bg-gray-950/50',
-    }"
+    :title="isRegenerate ? 'إعادة إنشاء مباريات التصفيات' : 'توليد مباريات مرحلة التصفيات'"
+    description="اختر فترة اللعبة وإعدادات اللعب لمجموعات التصفيات. يتم استخدام جميع طاولات الأماكن تلقائياً."
+    :submit-label="isRegenerate ? 'إعادة التوليد' : 'توليد المباريات'"
+    :cancel-label="APP_LABELS.close"
+    :loading="pending"
+    :dismissible="!pending"
+    @submit="handleSubmit"
   >
-    <template #header>
-      <div class="flex items-start justify-between gap-3 p-2">
-        <div class="space-y-1 text-start">
-          <h2 class="text-lg font-bold text-gray-900 dark:text-white">
-            {{ isRegenerate ? "إعادة إنشاء مباريات التصفيات" : "توليد مباريات مرحلة التصفيات" }}
-          </h2>
-          <p class="text-sm text-gray-500 dark:text-gray-400">
-            اختر فترة اللعبة وإعدادات اللعب لمجموعات التصفيات. يتم استخدام جميع طاولات الأماكن تلقائياً.
-          </p>
-        </div>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          icon="i-heroicons-x-mark"
-          aria-label="إغلاق"
-          :disabled="pending"
-          @click="closeDrawer"
-        />
-      </div>
-    </template>
 
     <template #body>
       <div class="flex min-h-0 flex-col px-4 py-4">
@@ -220,29 +195,7 @@
         </UForm>
       </div>
     </template>
-
-    <template #footer>
-      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <UButton
-          color="neutral"
-          variant="soft"
-          label="إغلاق"
-          class="min-h-10"
-          :disabled="pending"
-          @click="closeDrawer"
-        />
-        <UButton
-          color="primary"
-          icon="i-mdi-content-save-outline"
-          :label="isRegenerate ? 'إعادة التوليد' : 'توليد المباريات'"
-          class="min-h-10"
-          :loading="pending"
-          :disabled="pending"
-          @click="handleSubmit"
-        />
-      </div>
-    </template>
-  </UDrawer>
+  </AppFormDrawer>
 </template>
 
 <script lang="ts" setup>
@@ -261,7 +214,7 @@ const emit = defineEmits<{
 
 const open = defineModel<boolean>("open", { default: false });
 const form = useTemplateRef<HTMLFormElement>("form");
-const toast = useToast();
+const appToast = useAppToast();
 
 const durationHours = ref(0);
 const durationMinutes = ref(30);
@@ -342,31 +295,20 @@ const qualStageApi = useQualificationStage();
 const generateReq = qualStageApi.generateBrackets();
 const pending = computed(() => generateReq.status.value === "pending");
 
-function closeDrawer() {
-  if (pending.value) return;
-  open.value = false;
-}
-
 const handleSubmit = async () => {
   try {
     await form.value?.validate();
     await generateReq.fetchREQ(props.tournamentId, formState.value);
     if (generateReq.status.value === "success") {
-      toast.add({
-        title: props.isRegenerate
+      appToast.success(
+        props.isRegenerate
           ? "تم إعادة إنشاء مباريات التصفيات بنجاح"
           : "تم توليد مباريات التصفيات بنجاح",
-        color: "success",
-      });
+      );
       open.value = false;
       emit("success");
     } else {
-      const err = generateReq.error.value as { message?: string } | null;
-      toast.add({
-        title: "خطأ في توليد مباريات التصفيات",
-        description: err?.message,
-        color: "error",
-      });
+      appToast.fromError(generateReq.error.value, "خطأ في توليد مباريات التصفيات");
     }
   } catch {
     /* validation failed */

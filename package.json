@@ -11,6 +11,7 @@
     "postinstall": "nuxt prepare",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "test:unit": "node --test \"tests/**/*.test.mjs\"",
     "knip": "knip",
     "simulate:join": "node --env-file=.env scripts/simulate-mobile-team-join.mjs",
     "promo:bulk": "node scripts/bulk-promo-by-phone.mjs"

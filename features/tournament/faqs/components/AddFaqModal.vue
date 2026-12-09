@@ -1,8 +1,12 @@
 <template>
-  <UModal
+  <AppFormModal
     title="إضافة سؤال شائع"
-    prevent-close
     description="أضف سؤالاً وإجابته ليظهر في صفحة البطولة"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="createREQ.status.value === 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
   >
     <template #body>
       <UForm
@@ -22,25 +26,7 @@
         />
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex items-center justify-between gap-2">
-        <UButton
-          label="إضافة"
-          color="primary"
-          icon="i-heroicons-plus-circle"
-          :loading="createREQ.status.value === 'pending'"
-          @click="formRef?.submit()"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          variant="soft"
-          :disabled="createREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -58,7 +44,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const formRef = ref<{ submit: () => void }>();
 const state = reactive(
   createEmptyTournamentFaqInput(props.defaultAppearOrder ?? 0, {
@@ -72,19 +58,10 @@ const createREQ = useTournamentFaqsApi().createFaq();
 const onSubmit = async () => {
   await createREQ.fetchREQ(props.tourId, { ...state });
   if (createREQ.status.value === "success") {
-    toast.add({
-      title: "تمت الإضافة بنجاح",
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
+    appToast.success("تمت الإضافة بنجاح");
     emit("close");
   } else if (createREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في الإضافة",
-      description: mutationErrorDescription(createREQ.error.value),
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
+    appToast.error("خطأ في الإضافة", mutationErrorDescription(createREQ.error.value));
   }
 };
 </script>

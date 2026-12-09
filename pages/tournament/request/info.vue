@@ -446,8 +446,8 @@
 <script setup lang="ts">
 // Set page meta
 definePageMeta({
-  middleware: ['auth', 'role'],
-  requiredRoles: ['StaffAdmin', 'SuperAdmin','Organizer'],
+  middleware: ['auth', 'permission'],
+  permissions: ["tournamentRequests:read"],
 });
 useHead({
   title:'دليل إنشاء البطولة',

@@ -1,8 +1,5 @@
 <template>
-    <UModal title="تعديل إعدادات الطاولة" description="تعديل إعدادات الطاولة">
-        <!-- <template #header>
-            <h3 class="text-xl font-bold">تعديل إعدادات الطاولة</h3>
-          </template> -->
+    <AppFormModal title="تعديل إعدادات الطاولة" description="تعديل إعدادات الطاولة">
         <template #body>
 
             <UForm :schema="schema" :state="state" @submit="onSubmit" ref="updateForm">
@@ -53,14 +50,15 @@
         </template>
 
         <template #footer>
-            <div class="flex justify-between items-center">
-                <UButton @click="emit('close')" color="error"> غلق </UButton>
-                <UButton @click="resetBoard()">اعادة الضبط </UButton>
-                <UButton @click="updateBoard()">حفظ </UButton>
+            <div class="flex w-full items-center justify-between gap-2">
+                <div class="flex gap-2">
+                    <UButton :label="APP_LABELS.save" color="primary" @click="updateBoard()" />
+                    <UButton label="اعادة الضبط" color="warning" variant="soft" @click="resetBoard()" />
+                </div>
+                <UButton :label="APP_LABELS.close" color="neutral" variant="soft" @click="emit('close')" />
             </div>
         </template>
-
-    </UModal>
+    </AppFormModal>
 </template>
 
 <script lang="ts" setup>

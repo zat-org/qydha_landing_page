@@ -20,8 +20,7 @@ export interface PhaseUiConfig {
 
 export interface TournamentPhaseContext {
   tournamentId: string;
-  isAdmin: boolean;
-  permissions?: string[] | null;
+  canModify: boolean;
   detailedState?: TournamentDetailedState;
   tournamentState?: TournamentState;
   finalGroupState?: GroupState;

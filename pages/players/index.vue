@@ -6,8 +6,8 @@
 import UserPlayers from "~/features/user/players/components/UserPlayers.vue";
 
 definePageMeta({
-  middleware: ["auth", "role"],
-  requiredRoles: ["Streamer", "SuperAdmin", "StaffAdmin"],
+  middleware: ["auth", "permission"],
+  permissions: ["players:manage"],
 });
 
 useHead({

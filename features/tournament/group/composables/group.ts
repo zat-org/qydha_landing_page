@@ -6,6 +6,7 @@ import type {
   RoundGroupDetails,
 } from "~/features/tournament/models/group";
 import { useMyAuthStore } from "~/store/Auth";
+import type { MaybeRefOrGetter } from "vue";
 import type { Privilege } from "~/models/user";
 import type { TournamentRoundUpdate } from "~/features/tournament/models/tournamentRound";
 import { useAppQuery } from "~/composables/query/useAppQuery";
@@ -38,26 +39,28 @@ export const useGroup = () => {
   const userStore = useMyAuthStore();
   const { $api } = useNuxtApp();
 
-  const getGroups = (tourid: string, filters?: GetGroupsFilters) => {
+  const getGroups = (
+    tourid: MaybeRefOrGetter<string>,
+    filters?: GetGroupsFilters,
+  ) => {
     const { data, pending, error, refresh, status, execute } =
       useAppQuery<GroupsPayload>({
-        queryKey: () => appKeys.tournaments.groups(tourid, filters),
+        queryKey: () => appKeys.tournaments.groups(toValue(tourid), filters),
         queryFn: () =>
-          $api(`/tournaments/${tourid}/groups`, {
+          $api(`/tournaments/${toValue(tourid)}/groups`, {
             query: {
               ...(filters?.stageId ? { stageId: filters.stageId } : {}),
               ...(filters?.placeId ? { placeId: filters.placeId } : {}),
             },
           }),
+        enabled: () => !!toValue(tourid),
       });
 
     watch(
       [status, data],
       () => {
         if (status.value == "success" && data.value) {
-          userStore.permissions =
-            data.value.requesterPrivilege.permissions ?? [];
-          userStore.privilege = data.value.requesterPrivilege.privilege;
+          userStore.setTournamentAccess(toValue(tourid), data.value.requesterPrivilege);
         }
       },
       { immediate: true },

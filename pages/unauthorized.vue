@@ -30,10 +30,12 @@
 </template>
 
 <script setup>
-const { getRedirectPath } = usePermissions()
+import { useMyAuthStore } from '~/store/Auth'
+
+const authStore = useMyAuthStore()
 
 const goToAppropriateRoute = () => {
-  navigateTo(getRedirectPath())
+  navigateTo(authStore.defaultHomePath)
 }
 
 useHead({

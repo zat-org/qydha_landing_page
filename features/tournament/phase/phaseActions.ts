@@ -13,9 +13,7 @@ async function refreshTournament(tournamentId: string) {
 }
 
 export function canModifyTournament(ctx: TournamentPhaseContext): boolean {
-  return (
-    ctx.isAdmin || (ctx.permissions?.includes("ModifyTournamentData") ?? false)
-  );
+  return ctx.canModify;
 }
 
 export const organizeAction: PhaseAction = {

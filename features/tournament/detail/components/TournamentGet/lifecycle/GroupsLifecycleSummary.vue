@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-3">
     <div v-if="pending" class="py-4">
-      <Loading />
+      <AppLoadingState size="lg" />
     </div>
 
     <template v-else>
@@ -168,8 +168,6 @@
 </template>
 
 <script lang="ts" setup>
-import Loading from "~/components/loading.vue";
-import ConfirmModal from "~/components/ConfirmationModal.vue";
 import GenerateQualificationBracketsDrawer from "~/features/tournament/detail/components/GenerateQualificationBracketsDrawer.vue";
 import { GroupState } from "~/features/tournament/models/group";
 import { TournamentDetailedState } from "~/features/tournament/models/tournament";
@@ -184,8 +182,7 @@ const props = defineProps<{
 
 const phaseStore = useTournamentPhaseStore();
 const toast = useToast();
-const overlay = useOverlay();
-const confirmModal = overlay.create(ConfirmModal);
+const { confirm } = useAppConfirm();
 const qualGenerateOpen = ref(false);
 const startingGroupId = ref<string | null>(null);
 const finishingGroupId = ref<string | null>(null);
@@ -402,10 +399,9 @@ async function finishGroup(row: GroupTableRow) {
   const id = tournamentId.value;
   if (!id || !canFinishGroup(row)) return;
 
-  const instance = confirmModal.open({
-    message: `هل أنت متأكد من إنهاء المجموعة «${row.groupName}» واحتساب الفرق المتأهلة؟`,
-  });
-  const confirmed = await instance.result;
+  const confirmed = await confirm(
+    `هل أنت متأكد من إنهاء المجموعة «${row.groupName}» واحتساب الفرق المتأهلة؟`,
+  );
   if (!confirmed) return;
 
   finishingGroupId.value = row.groupId;

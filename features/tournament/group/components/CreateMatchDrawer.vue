@@ -1,24 +1,14 @@
 <template>
-    <UDrawer
+    <AppFormDrawer
         v-model:open="open"
-        direction="left"
-        :handle="false"
-        :ui="{
-            content:
-                'max-w-[min(100vw-1rem,100rem)] w-full border-gray-200/90 dark:border-gray-800 sm:max-w-2xl',
-            body: 'flex flex-col min-h-0 overflow-y-auto p-0',
-            header: 'border-b border-gray-200/90 bg-gray-50/50 dark:border-gray-800 dark:bg-gray-950/40',
-            footer: 'border-t border-gray-200/90 bg-gray-50/95 dark:border-gray-800 dark:bg-gray-950/50',
-        }"
+        :title="drawerTitle"
+        submit-label="حفظ وإنشاء المباراة"
+        :loading="isCreateMatchPending"
+        @submit="handleSubmit"
     >
-        <template #header>
-            <div class="space-y-1 p-2 text-start">
-                <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ drawerTitle }}</h2>
-                <p class="text-sm text-gray-500 dark:text-gray-400">
-                    {{ drawerSubtitle }}
-                    <span class="font-semibold text-gray-700 dark:text-gray-200">{{ group.name }}</span>
-                </p>
-            </div>
+        <template #description>
+            {{ drawerSubtitle }}
+            <span class="font-semibold text-gray-700 dark:text-gray-200">{{ group.name }}</span>
         </template>
 
         <template #body>
@@ -29,22 +19,23 @@
                         <div
                             class="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/90 shadow-sm dark:border-gray-800 dark:bg-gray-900/45"
                         >
-                            <div v-if="getTableREQ.pending.value" class="flex flex-col items-center gap-2 py-12">
-                                <UIcon name="i-mdi-loading" class="size-10 animate-spin text-primary" />
-                                <span class="text-sm text-gray-500 dark:text-gray-400">جاري تحميل الطاولات…</span>
-                            </div>
-                            <UAlert
-                                v-else-if="getTableREQ.error.value"
-                                color="error"
-                                variant="soft"
-                                icon="i-mdi-alert-circle-outline"
-                                title="تعذّر تحميل الطاولات"
-                                class="m-3"
+                            <AppLoadingState
+                                v-if="getTableREQ.pending.value"
+                                text="جاري تحميل الطاولات…"
                             />
-                            <div v-else-if="!tables.length" class="px-4 py-10 text-center text-sm text-gray-500">
-                                <UIcon name="i-mdi-table-furniture" class="mx-auto mb-2 size-12 text-gray-400" />
-                                لا توجد طاولات مسجّلة لهذه البطولة.
-                            </div>
+                            <AppErrorState
+                                v-else-if="getTableREQ.error.value"
+                                title="تعذّر تحميل الطاولات"
+                                :error="getTableREQ.error.value"
+                                class="m-3"
+                                @retry="getTableREQ.refresh()"
+                            />
+                            <AppEmptyState
+                                v-else-if="!tables.length"
+                                message="لا توجد طاولات مسجّلة لهذه البطولة."
+                                icon="i-mdi-table-furniture"
+                                compact
+                            />
 
                             <template v-else>
                                 <!-- عرض: جدول / شبكة -->
@@ -327,22 +318,7 @@
                 </UForm>
             </div>
         </template>
-
-        <template #footer>
-            <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                <UButton color="neutral" variant="soft" label="إلغاء" class="min-h-10" @click="open = false" />
-                <UButton
-                    color="primary"
-                    icon="i-mdi-content-save-outline"
-                    label="حفظ وإنشاء المباراة"
-                    class="min-h-10"
-                    :loading="isCreateMatchPending"
-                    :disabled="isCreateMatchPending"
-                    @click="handleSubmit"
-                />
-            </div>
-        </template>
-    </UDrawer>
+    </AppFormDrawer>
 </template>
 
 <script lang="ts" setup>
@@ -523,18 +499,18 @@ watch(open, async (isOpen) => {
 
 const createMatchREQ = useGroup().ceateMatchesForFinalGroup();
 const isCreateMatchPending = computed(() => createMatchREQ.status.value === "pending");
-const toast = useToast();
+const appToast = useAppToast();
 
 const handleSubmit = async () => {
     try {
         await form.value?.validate();
         await createMatchREQ.fetchREQ(tour_id, formState.value, props.group.id);
         if (createMatchREQ.status.value === "success") {
-            toast.add({ title: "تم إنشاء المباراة بنجاح", color: "success" });
+            appToast.success("تم إنشاء المباراة بنجاح");
             emit("success");
             open.value = false;
         } else {
-            toast.add({ title: "خطأ في إنشاء المباراة", color: "error" });
+            appToast.fromError(createMatchREQ.error.value, "خطأ في إنشاء المباراة");
         }
     } catch {
         /* validation failed */

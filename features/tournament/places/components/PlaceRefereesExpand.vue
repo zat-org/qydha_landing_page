@@ -4,44 +4,29 @@
       <UBadge color="neutral" variant="soft" size="xs">
         {{ referees.length }}
       </UBadge>
-      <UButton
+      <AppAddButton
         v-if="canMutate"
         label="اضافة حكم"
         size="sm"
-        icon="material-symbols:add"
         @click="isDrawerOpen = true"
       />
     </div>
 
-    <div
-      v-if="getRefereesREQ.pending.value"
-      class="flex items-center justify-center gap-2 py-8"
+    <AppAsyncState
+      :loading="getRefereesREQ.pending.value"
+      :error="getRefereesREQ.error.value"
+      error-title="تعذّر تحميل الحكام"
+      @retry="getRefereesREQ.refresh()"
     >
-      <UIcon
-        name="i-heroicons-arrow-path"
-        class="size-6 animate-spin text-primary"
-      />
-      <p class="text-sm text-gray-500">جاري تحميل الحكام...</p>
-    </div>
-
-    <UAlert
-      v-else-if="getRefereesREQ.error.value"
-      color="error"
-      variant="soft"
-      icon="i-heroicons-exclamation-triangle"
-      title="تعذّر تحميل الحكام"
-      :description="
-        getRefereesREQ.error.value?.message || 'حدث خطأ أثناء التحميل'
-      "
-    />
-
+      <template #loading>
+        <AppLoadingState size="sm" text="جاري تحميل الحكام..." />
+      </template>
     <div
-      v-else
       class="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
     >
       <UTable :data="referees" :columns="cols" class="min-w-[320px]">
         <template #empty>
-          <p class="py-6 text-center text-sm text-gray-500">لا يوجد حكام</p>
+          <AppEmptyState message="لا يوجد حكام" compact />
         </template>
         <template #connectedGamesCount-cell="{ row }">
           {{ row.original.connectedGamesCount ?? 0 }}
@@ -62,15 +47,16 @@
         </template>
       </UTable>
     </div>
+    </AppAsyncState>
 
-    <UDrawer
+    <AppFormDrawer
       v-model:open="isDrawerOpen"
       title="اضافة حكم"
       description="اضافة حكم جديد لهذا المكان"
-      direction="left"
+      hide-footer
     >
-      <template #content>
-        <div class="min-w-[600px]">
+      <template #body>
+        <div class="p-4">
           <RefereeAddForm
             :tour-id="tourId"
             :place-id="placeId"
@@ -78,7 +64,7 @@
           />
         </div>
       </template>
-    </UDrawer>
+    </AppFormDrawer>
   </div>
 </template>
 
@@ -93,7 +79,7 @@ const props = defineProps<{
   canMutate?: boolean;
 }>();
 
-const toast = useToast();
+const appToast = useAppToast();
 const isDrawerOpen = ref(false);
 const deletingId = ref<string | null>(null);
 
@@ -117,21 +103,14 @@ const deleteReferee = async (row: IRefre) => {
   deletingId.value = null;
 
   if (deleteREQ.status.value === "success") {
-    toast.add({
-      title: "تم حذف الحكم بنجاح",
-      color: "success",
-      icon: "material-symbols:check",
-    });
+    appToast.success("تم حذف الحكم بنجاح");
     return;
   }
 
-  toast.add({
-    title: "تعذّر حذف الحكم",
-    description:
-      deleteREQ.error.value?.message ||
+  appToast.error(
+    "تعذّر حذف الحكم",
+    deleteREQ.error.value?.message ||
       "لا يمكن حذف الحكم وهو مرتبط بمباراة في هذا المكان",
-    color: "error",
-    icon: "i-heroicons-exclamation-triangle",
-  });
+  );
 };
 </script>

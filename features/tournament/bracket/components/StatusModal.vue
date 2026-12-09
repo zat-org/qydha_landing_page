@@ -6,28 +6,13 @@
     :ui="{ body: 'p-0 px-0 py-0 sm:p-0' }"
   >
     <template #body>
-      <div
-        v-if="isGameLoading"
-        class="flex min-h-[40vh] flex-col items-center justify-center gap-2 p-6"
-      >
-        <UIcon
-          name="i-heroicons-arrow-path"
-          class="h-10 w-10 animate-spin text-slate-400"
-        />
-        <p class="text-sm text-slate-500 dark:text-slate-400">جاري التحميل</p>
-      </div>
-      <div
+      <AppLoadingState v-if="isGameLoading" size="lg" class="min-h-[40vh]" />
+      <AppEmptyState
         v-else-if="!game"
-        class="flex min-h-[40vh] flex-col items-center justify-center gap-2 p-6 text-center"
-      >
-        <UIcon
-          name="i-heroicons-exclamation-triangle"
-          class="h-10 w-10 text-warning-500"
-        />
-        <p class="text-sm text-slate-500 dark:text-slate-400">
-          تعذّر تحميل بيانات المباراة
-        </p>
-      </div>
+        message="تعذّر تحميل بيانات المباراة"
+        :icon="APP_ICONS.error"
+        class="min-h-[40vh]"
+      />
       <UTabs
         v-else
         :items="items"

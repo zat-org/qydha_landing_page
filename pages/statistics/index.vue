@@ -6,8 +6,8 @@
 
 <script lang="ts" setup>
 definePageMeta({
-    middleware: ['auth','role'],
-    requiredRoles: ['StaffAdmin', 'SuperAdmin'],
+    middleware: ['auth', 'permission'],
+    permissions: ["statistics:read"],
 })
 useHead({
   title:'الإحصائيات',

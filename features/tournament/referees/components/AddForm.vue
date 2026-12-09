@@ -13,10 +13,14 @@
       </UFormField>
     </UForm>
     <template #footer>
-      <div class="flex justify-between">
-        <UButton label="اضافة" @click="refreeForm?.submit()" />
-        <UButton label="اغلاق" color="error" @click="emit('close')" />
-      </div>
+      <AppFormActions
+        :submit-label="APP_LABELS.add"
+        :submit-icon="APP_ICONS.add"
+        :cancel-label="APP_LABELS.close"
+        :loading="refreeAddREQ.status.value === 'pending'"
+        @submit="refreeForm?.submit()"
+        @cancel="emit('close')"
+      />
     </template>
   </UCard>
 </template>
@@ -32,15 +36,13 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const refreeAddREQ = useTournamentRefree().addTourRefree();
 const refreeForm = ref();
 const authStore = useMyAuthStore();
 
-const canPickUserFromList = computed(
-  () =>
-    !!authStore.user?.user.roles?.includes("SuperAdmin") ||
-    !!authStore.user?.user.roles?.includes("StaffAdmin"),
+const canPickUserFromList = computed(() =>
+  authStore.can(PERMISSIONS.users.read),
 );
 
 const schema = object({
@@ -54,11 +56,7 @@ const onSubmit = async () => {
 
   if (refreeAddREQ.status.value == "success") {
     emit("close");
-    toast.add({
-      title: "تم اضافة الحكم بنجاح",
-      color: "success",
-      icon: "material-symbols:check",
-    });
+    appToast.success("تم اضافة الحكم بنجاح");
   } else if (refreeAddREQ.status.value == "error") {
     if (refreeAddREQ.error.value?.statusCode == 404) {
       refreeForm.value!.setErrors([

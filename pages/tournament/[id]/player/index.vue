@@ -4,9 +4,10 @@
 
 <script lang="ts" setup>
 import TournamentPlayer from '~/features/tournament/players/components/TournamentPlayer.vue';
-definePageMeta({ middleware: ['auth','role'],
-  requiredRoles: ['StaffAdmin', 'SuperAdmin','Organizer'],
- });
+definePageMeta({
+  middleware: ['auth', 'permission'],
+  permissions: ["tournamentPlayers:manage"],
+});
  useHead({
   title:' اللاعبين في البطولة',
   meta:[

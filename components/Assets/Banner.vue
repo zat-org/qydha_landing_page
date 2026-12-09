@@ -50,17 +50,16 @@
         </div>
       </template>
 
-      <div v-if="getBannersREQ.error.value" class="text-red-600 dark:text-red-400 text-sm">
-        تعذر تحميل البنرات. تأكد من أن واجهة الـ API متاحة.
-      </div>
+      <AppErrorState
+        v-if="getBannersREQ.error.value"
+        title="تعذر تحميل البنرات"
+        description="تأكد من أن واجهة الـ API متاحة."
+        :retryable="false"
+      />
 
-      <div v-else-if="getBannersREQ.pending.value && !banners.length" class="flex justify-center py-12">
-        <UIcon name="i-heroicons-arrow-path" class="w-10 h-10 animate-spin text-primary-500" />
-      </div>
+      <AppLoadingState v-else-if="getBannersREQ.pending.value && !banners.length" text="" />
 
-      <div v-else-if="!banners.length" class="text-center text-gray-500 dark:text-gray-400 py-10">
-        لا توجد بنرات بعد. اضغط «إضافة بنر» للبدء.
-      </div>
+      <AppEmptyState v-else-if="!banners.length" message="لا توجد بنرات بعد. اضغط «إضافة بنر» للبدء." />
 
       <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <UCard

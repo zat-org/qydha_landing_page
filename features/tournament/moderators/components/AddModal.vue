@@ -1,8 +1,11 @@
 <template>
-  <UModal
-    title="اضافة مدير جديد"
-    prevent-close
+  <AppFormModal
+    title="إضافة مدير جديد"
     description="تعيين مستخدم كمدير لهذه البطولة مع صلاحياته"
+    :submit-label="APP_LABELS.add"
+    :loading="addModeratorREQ.status.value === 'pending'"
+    @submit="moderatorForm?.submit()"
+    @close="emit('close')"
   >
     <template #body>
       <UForm
@@ -31,24 +34,7 @@
         </UFormField>
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex justify-between items-center gap-2">
-        <UButton
-          label="اضافة"
-          color="primary"
-          :loading="addModeratorREQ.status.value === 'pending'"
-          @click="moderatorForm?.submit()"
-        />
-        <UButton
-          label="اغلاق"
-          color="error"
-          variant="soft"
-          :disabled="addModeratorREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -60,12 +46,12 @@ import { useTournamentModerator } from "~/features/tournament/moderators/composa
 
 const emit = defineEmits(["close"]);
 const route = useRoute();
-const toast = useToast();
+const appToast = useAppToast();
 const tour_id = route.params.id.toString();
 const authStore = useMyAuthStore();
 
-const canPickUserFromList = computed(
-  () => !!authStore.isAdmin,
+const canPickUserFromList = computed(() =>
+  authStore.can(PERMISSIONS.users.read),
 );
 
 const permissionGetREQ = await useTournamentModerator().getModeratorpermissions();
@@ -92,11 +78,7 @@ const addModeratorREQ = await useTournamentModerator().addModerator();
 async function onSubmit() {
   await addModeratorREQ.fetchREQ(tour_id, state);
   if (addModeratorREQ.status.value == "success") {
-    toast.add({
-      title: "تم اضافة المدير بنجاح",
-      color: "success",
-      icon: "material-symbols:check",
-    });
+    appToast.success("تم إضافة المدير بنجاح");
     emit("close");
     return;
   }

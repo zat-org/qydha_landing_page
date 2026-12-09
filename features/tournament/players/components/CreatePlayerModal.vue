@@ -1,7 +1,13 @@
 <template>
-  <UModal preventClose>
-    <UCard>
-      <template #header> </template>
+  <AppFormModal
+    title="إضافة لاعب"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="addPlayerREQ.status.value === 'pending'"
+    @submit="PlayerForm?.submit()"
+    @close="emit('close')"
+  >
+    <template #body>
       <UForm
         :state="state"
         :schema="schema"
@@ -35,14 +41,8 @@
           <UInput v-model="state.qydhaUsername"></UInput>
         </UFormField>
       </UForm>
-      <template #footer>
-        <div class="flex justify-between items-center">
-          <UButton label="Add" @click="PlayerForm?.submit()" />
-          <UButton label="close" @click="emit('close')" color="error" />
-        </div>
-      </template>
-    </UCard>
-  </UModal>
+    </template>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>

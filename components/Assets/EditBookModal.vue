@@ -1,29 +1,25 @@
 <template>
-  <UModal prevent-close title="تعديل الكتاب" description="تعديل الكتاب">
-
- <template #body>
+  <AppFormModal
+    title="تعديل الكتاب"
+    description="تعديل الكتاب"
+    :loading="updateREQ.status.value == 'pending'"
+    @submit="BookForm?.submit()"
+    @close="emit('close')"
+  >
+    <template #body>
       <UForm :state="state" :scheam="schema" ref="BookForm" @submit="onSubmit">
         <UFormField label="book" name="file">
           <UInput type="file" v-model="state.file" ref="fileInput" @change="fileChanged" accept="application/pdf" />
         </UFormField>
-
       </UForm>
     </template>
-      <template #footer>
-        <div class="flex justify-between items-center ">
-
-          <UButton label="حفظ" color="primary" @click="BookForm?.submit()" :loading="updateREQ.status.value=='pending'"/>
-          <UButton label="اغلاق" color="error" @click="emit('close')" />
-        </div>
-
-      </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
 import { object, string } from 'yup'
 const emit = defineEmits(['close'])
-const toast = useToast()
+const appToast = useAppToast()
 const updateREQ = await useAssets().updateBook()
 const BookForm = ref<HTMLFormElement>()
 const fileInput = ref()
@@ -49,20 +45,15 @@ const onSubmit = async () => {
   if (new_file.value) {
     await updateREQ.fetchREQ(new_file.value)
     if (updateREQ.status.value == 'success') {
-      toast.add({ title: 'update  done' })
+      appToast.success()
       emit('close')
     } else if (updateREQ.status.value == 'error') {
-      toast.add({ title: 'error happend ' })
-
+      appToast.fromError(updateREQ.error.value)
     }
   }
   else {
     emit('close')
   }
-
-
 }
 
 </script>
-
-<style></style>

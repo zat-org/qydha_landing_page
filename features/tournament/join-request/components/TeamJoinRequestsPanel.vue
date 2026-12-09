@@ -4,10 +4,11 @@
       <UBadge color="primary" size="lg" variant="soft" class="w-fit">
         العدد: {{ participantsCount }} مشتركين · {{ totalCount }} فرق
       </UBadge>
-      <UPagination
+      <AppPagination
         v-model:page="params.pageNumber"
         :total="totalCount"
-        :page-size="params.pageSize"
+        :items-per-page="params.pageSize"
+        wrapper-class=""
       />
     </div>
 
@@ -114,19 +115,14 @@
       </UFormField>
     </div>
 
-    <div
-      v-if="pending"
-      class="flex justify-center py-8"
-    >
-      <UIcon name="i-heroicons-arrow-path" class="size-6 animate-spin text-primary" />
-    </div>
+    <AppLoadingState v-if="pending" size="sm" text="" />
 
-    <div
+    <AppEmptyState
       v-else-if="!items.length"
-      class="rounded-xl border border-dashed border-gray-300 py-10 text-center text-sm text-gray-500 dark:border-gray-700"
-    >
-      لا توجد طلبات في هذا القسم
-    </div>
+      message="لا توجد طلبات في هذا القسم"
+      compact
+      class="rounded-xl border border-dashed border-gray-300 dark:border-gray-700"
+    />
 
     <div
       v-else

@@ -66,7 +66,7 @@
 
         <div v-if="groupDetailREQ.pending.value"
             class="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-16">
-            <loading />
+            <AppLoadingState size="lg" />
             <p class="text-sm text-gray-500 dark:text-gray-400">جاري تحميل فرق المجموعة…</p>
         </div>
 
@@ -91,7 +91,6 @@
 <script lang="ts" setup>
 import { computed, watch } from "vue";
 import { GroupState, type Group, type DetailGroup } from "~/features/tournament/models/group";
-import loading from "~/components/loading.vue";
 import CreateMatchDrawer from "./CreateMatchDrawer.vue";
 import GroupDetailsDispatcher from "~/features/tournament/group/group-details/components/GroupDetailsDispatcher.vue";
 import {
@@ -147,13 +146,13 @@ const isQualGroup = computed(
     () => props.group.stageType === "Qualification" || props.group.type === "Qualification",
 );
 
-const canModify = computed(() => {
-    return authStore.isAdmin || authStore.permissions.includes("ModifyTournamentData");
-});
+const canModify = computed(() =>
+    authStore.can(PERMISSIONS.tournaments.update, { tournamentId: tour_id }),
+);
 
-const canManageGroups = computed(() => {
-    return authStore.isAdmin || authStore.permissions.includes("GroupsCRUDs");
-});
+const canManageGroups = computed(() =>
+    authStore.can(PERMISSIONS.groups.manage, { tournamentId: tour_id }),
+);
 
 const canCreateFinalMatches = computed(() => {
     return (

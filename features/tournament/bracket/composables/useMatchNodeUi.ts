@@ -8,7 +8,6 @@ import { useMatchViewModel } from "~/features/tournament/match/composables/useMa
 export function useMatchNodeUi(
   match: Ref<Match>,
   selectedRoundName: Ref<string | undefined>,
-  _privilege: Ref<string | undefined>,
 ) {
   const { vm, hasStaffOrAdminPrivileges } = useMatchViewModel(match);
 

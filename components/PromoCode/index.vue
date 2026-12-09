@@ -10,9 +10,7 @@
     </template>
   </UTable> 
   
-  <UPagination class="mx-auto rtl" v-model:page="page" :page-count="10" :total="getREQ.data.value?.totalCount!"  />
-
-  
+  <AppPagination v-model:page="page" :total="getREQ.data.value?.totalCount" />
 </template>
 
 <script lang="ts" setup>
@@ -38,16 +36,10 @@ const openModal = ()=>{
   overlay.create(AddModal).open()
 }
 
-const page = ref(getREQ.data.value?.currentPage!)
+const page = ref(getREQ.data.value?.currentPage ?? 1)
 
-watch(page,async(newValue,oldValue)=>{
+watch(page,async(newValue)=>{
  await  getREQ.fetchREQ(newValue.toString())
 })
 
 </script>
-
-<style>
-.rtl{
-  direction: rtl;
-}
-</style>

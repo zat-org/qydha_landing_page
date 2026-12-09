@@ -30,7 +30,7 @@
     </div>
 
     <div v-if="pending" class="py-4">
-      <Loading />
+      <AppLoadingState size="lg" />
     </div>
     <template v-else>
       <div
@@ -103,7 +103,6 @@
 </template>
 
 <script lang="ts" setup>
-import Loading from "~/components/loading.vue";
 import type { TeamsByPlaceRow } from "~/features/tournament/detail/composables/logic/tournamentLifecycleSummary.utils";
 import type { TournamentLifecycleSummary } from "~/features/tournament/detail/composables/logic/useTournamentLifecycleSummary";
 

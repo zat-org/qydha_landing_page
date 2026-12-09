@@ -1,61 +1,63 @@
 <template>
-  <UCard>
-
-    <UTable :data="serviceAccounts" :columns="cols">
-      <template #actions-cell="{ row }">
-        <UFieldGroup>
-          <UButton icon="material-symbols:info" color="success" @click="openInfo(row.original)" />
-          <UButton icon="material-symbols:edit" color="warning" @click="updateAccout(row.original)" />
-          <UButton icon="material-symbols:delete" color="error" @click="delteAccount(row.original)" />
-
-        </UFieldGroup>
-      </template>
-    </UTable>
-    <UPagination v-model="page" :page-count="10" :total="items" class="mx-auto mt-auto" />
-    <!-- add pagination  -->
-    <template #footer>
-      <div class="flex items-center">
-        <UButton label="add" color="success" @click="onAdd" />
-      </div>
+  <AppListCard>
+    <template #header>
+      <AppPageHeader title="الحسابات البرمجية" :count="items">
+        <template #actions>
+          <AppAddButton label="إضافة حساب" @click="onAdd" />
+        </template>
+      </AppPageHeader>
     </template>
 
-
-  </UCard>
+    <UTable :data="serviceAccounts" :columns="cols">
+      <template #empty>
+        <AppEmptyState message="لا توجد حسابات برمجية" />
+      </template>
+      <template #actions-cell="{ row }">
+        <AppRowActions
+          variant="solid"
+          @edit="updateAccout(row.original)"
+          @delete="delteAccount(row.original)"
+        >
+          <template #before>
+            <UButton
+              :icon="APP_ICONS.info"
+              color="success"
+              @click="openInfo(row.original)"
+            />
+          </template>
+        </AppRowActions>
+      </template>
+    </UTable>
+    <AppPagination v-model:page="page" :total="items" wrapper-class="mt-auto pt-4" />
+  </AppListCard>
 </template>
 
 <script lang="ts" setup>
 import type { IServiceAccount } from '~/models/serviceAccount';
-import InfoModal from './InfoModal .vue';
-import ConfirmationModal from '../ConfirmationModal.vue';
+import InfoModal from './InfoModal.vue';
 import AddModal from './AddModal.vue';
 import UpdateModal from './updateModal.vue';
 
 const overlay = useOverlay()
 
-const page = ref(0)
+const page = ref(1)
 const items = ref(0)
 
 const serviceAccountGetREQ = await useServiceAccount().getServiceAccounts()
 await serviceAccountGetREQ.fetchREQ()
-const serviceAccounts = computed(() => {
-  if (serviceAccountGetREQ.data.value)
-    return serviceAccountGetREQ.data.value.accounts.items
-})
+const serviceAccounts = computed(() => serviceAccountGetREQ.data.value?.accounts.items ?? [])
 
 if (serviceAccountGetREQ.data.value) {
   page.value = serviceAccountGetREQ.data.value.accounts.currentPage
   items.value = serviceAccountGetREQ.data.value.accounts.totalCount
-
 }
-watch(page, async (newValue, oldValue) => {
+watch(page, async (newValue) => {
   await serviceAccountGetREQ.fetchREQ(newValue)
 })
 const cols = [
   { header: 'الاسم', accessorKey: 'name' },
   { header: 'الوصف', accessorKey: 'description' },
-  { header: '#', accessorKey: 'actions' },
-
-  // {label:'الاذونات',key:'permissions'},
+  { header: APP_LABELS.actions, accessorKey: 'actions' },
 ]
 
 const openInfo = (row: IServiceAccount) => {
@@ -66,16 +68,16 @@ const openInfo = (row: IServiceAccount) => {
   }).open()
 }
 const deletREQ = await useServiceAccount().deleteServiceAccount()
-const delteAccount = (row: IServiceAccount) => {
-  overlay.create(ConfirmationModal, {
-    props: {
-      message: 'you want to delete that Access Acount ? ',
-      onSuccess: async () => {
-        await deletREQ.fetchREQ(row.id)
-      }
+const { confirmDelete } = useConfirmDelete()
+const delteAccount = (row: IServiceAccount) =>
+  confirmDelete({
+    message: `هل أنت متأكد من حذف الحساب "${row.name}"؟`,
+    action: async () => {
+      await deletREQ.fetchREQ(row.id)
+      return deletREQ.status.value === 'success'
     },
-  }).open()
-}
+    errorDescription: () => toErrorMessage(deletREQ.error.value),
+  })
 const onAdd = () => {
   overlay.create(AddModal).open()
 }
@@ -88,5 +90,3 @@ const updateAccout = (row: IServiceAccount) => {
   }).open()
 }
 </script>
-
-<style></style>

@@ -1,6 +1,6 @@
 <template>
   <div v-if="getReq.status.value === 'pending'" class="flex justify-center py-16">
-    <Loading />
+    <AppLoadingState size="lg" />
   </div>
   <UCard
     v-else-if="getReq.status.value === 'success'"

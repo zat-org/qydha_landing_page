@@ -1,148 +1,87 @@
 <template>
-  <UCard>
+  <AppListCard>
     <template #header>
-      <div class="flex justify-between items-center gap-4">
-        <div class="flex items-center gap-4">
-          <UButton
-            icon="i-heroicons-arrow-right"
-            label="عوده"
-            variant="ghost"
-            color="neutral"
-            @click="
-              () => {
-                navigateTo('/stream');
-              }
-            "
-          />
-          <h1 class="text-2xl font-bold">اللاعبين ({{ players.length }})</h1>
-        </div>
-        <UButton
-          label="إضافة لاعب"
-          color="primary"
-          icon="i-heroicons-plus-circle"
-          @click="openAddModal"
-        />
-      </div>
+      <AppPageHeader title="اللاعبين" :count="players.length" back-to="/stream">
+        <template #actions>
+          <AppAddButton label="إضافة لاعب" @click="openAddModal" />
+        </template>
+      </AppPageHeader>
     </template>
 
-    <div
-      v-if="getREQ.pending.value || getREQ.status.value === 'idle'"
-      class="flex justify-center items-center py-12"
+    <AppAsyncState
+      :status="getREQ.status.value"
+      :error="getREQ.error.value"
+      loading-text="جاري تحميل اللاعبين..."
+      error-title="خطأ في تحميل اللاعبين"
+      @retry="getREQ.refresh()"
     >
-      <div class="flex flex-col items-center gap-4">
-        <UIcon
-          name="i-heroicons-arrow-path"
-          class="w-8 h-8 animate-spin text-primary"
+      <div class="flex flex-col gap-4">
+        <AppSearchInput
+          v-model="query"
+          placeholder="بحث باسم اللاعب"
+          class="max-w-md"
         />
-        <p class="text-gray-500 dark:text-gray-400">جاري تحميل اللاعبين...</p>
-      </div>
-    </div>
-
-    <UAlert
-      v-else-if="getREQ.error.value"
-      color="error"
-      variant="soft"
-      icon="i-heroicons-exclamation-triangle"
-      title="خطأ في تحميل اللاعبين"
-      :description="
-        getREQ.error.value?.message || 'حدث خطأ أثناء تحميل البيانات'
-      "
-      class="mb-4"
-    >
-      <template #actions>
-        <UButton
-          color="error"
-          variant="soft"
-          label="إعادة المحاولة"
-          @click="getREQ.refresh()"
-        />
-      </template>
-    </UAlert>
-
-    <div v-else class="flex flex-col gap-4">
-      <UInput
-        v-model="query"
-        icon="i-heroicons-magnifying-glass"
-        placeholder="بحث باسم اللاعب"
-        class="max-w-md"
-      />
-      <UTable :data="filteredPlayers" :columns="cols" hover class="flex-1">
-        <template #empty>
-          <div class="flex flex-col items-center justify-center py-12 px-4">
-            <UIcon
-              name="i-heroicons-user-group"
-              class="mb-3 text-5xl text-gray-400"
+        <UTable :data="filteredPlayers" :columns="cols" hover class="flex-1">
+          <template #empty>
+            <AppEmptyState
+              icon="i-heroicons-user-group"
+              message="لا يوجد لاعبون"
+              action-label="إضافة لاعب"
+              @action="openAddModal"
             />
-            <p class="mb-4 text-gray-500 dark:text-gray-400">لا يوجد لاعبون</p>
-            <UButton
-              label="إضافة لاعب"
-              color="primary"
-              icon="i-heroicons-plus-circle"
-              @click="openAddModal"
-            />
-          </div>
-        </template>
-        <template #name-cell="{ row }">
-          <div class="flex items-center gap-3">
-            <UAvatar
-              :src="row.original.url || undefined"
-              :alt="row.original.name"
-              size="lg"
-              icon="i-heroicons-user"
-            />
-            <p class="font-medium text-gray-900 dark:text-gray-100">
-              {{ row.original.name }}
-            </p>
-          </div>
-        </template>
-        <template #actions-cell="{ row }">
-          <UFieldGroup>
-            <UButton
-              color="warning"
-              icon="i-heroicons-pencil-square"
+          </template>
+          <template #name-cell="{ row }">
+            <div class="flex items-center gap-3">
+              <UAvatar
+                :src="row.original.url || undefined"
+                :alt="row.original.name"
+                size="lg"
+                icon="i-heroicons-user"
+              />
+              <p class="font-medium text-gray-900 dark:text-gray-100">
+                {{ row.original.name }}
+              </p>
+            </div>
+          </template>
+          <template #actions-cell="{ row }">
+            <AppRowActions
+              variant="solid"
+              edit-label="تعديل الاسم"
+              :delete-label="APP_LABELS.delete"
               :disabled="!row.original.playerId"
-              @click="openUpdateNameModal(row.original)"
-            >
-              تعديل الاسم
-            </UButton>
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-heroicons-photo"
-              :disabled="!row.original.playerId"
-              @click="openUpdateImageModal(row.original)"
-            >
-              الصورة
-            </UButton>
-            <UButton
-              color="error"
-              icon="i-heroicons-trash"
-              :disabled="!row.original.playerId"
-              :loading="
+              :deleting="
                 deleteREQ.status.value === 'pending' &&
                 deletingId === row.original.playerId
               "
-              @click="confirmDelete(row.original)"
+              @edit="openUpdateNameModal(row.original)"
+              @delete="onDeletePlayer(row.original)"
             >
-              حذف
-            </UButton>
-          </UFieldGroup>
-        </template>
-      </UTable>
-    </div>
-  </UCard>
+              <template #middle>
+                <UButton
+                  color="neutral"
+                  variant="soft"
+                  icon="i-heroicons-photo"
+                  label="الصورة"
+                  :disabled="!row.original.playerId"
+                  @click="openUpdateImageModal(row.original)"
+                />
+              </template>
+            </AppRowActions>
+          </template>
+        </UTable>
+      </div>
+    </AppAsyncState>
+  </AppListCard>
 </template>
 
 <script lang="ts" setup>
 import type { UserPlayer } from "~/models/user";
-import ConfirmModal from "~/components/ConfirmationModal.vue";
 import AddPlayerModal from "./AddPlayerModal.vue";
 import UpdatePlayerNameModal from "./UpdatePlayerNameModal.vue";
 import UpdatePlayerImageModal from "./UpdatePlayerImageModal.vue";
 import { useUserPlayersApi } from "../composables/useUserPlayersApi";
 
 const overlay = useOverlay();
-const toast = useToast();
 const getREQ = useUserPlayersApi().getMe();
 const deleteREQ = useUserPlayersApi().deletePlayer();
 const query = ref("");
@@ -160,7 +99,7 @@ const existingNames = computed(() => players.value.map((p) => p.name));
 
 const cols = [
   { accessorKey: "name", header: "اللاعب" },
-  { accessorKey: "actions", header: "إجراءات" },
+  { accessorKey: "actions", header: APP_LABELS.actions },
 ];
 
 function openAddModal() {
@@ -179,34 +118,20 @@ function openUpdateImageModal(player: UserPlayer) {
   overlay.create(UpdatePlayerImageModal, { props: { player } }).open();
 }
 
-const confirmModal = overlay.create(ConfirmModal);
-const confirmDelete = async (player: UserPlayer) => {
-  if (!player.playerId) return;
+const { confirmDelete } = useConfirmDelete();
+function onDeletePlayer(player: UserPlayer) {
+  const playerId = player.playerId;
+  if (!playerId) return;
 
-  const instance = confirmModal.open({
+  return confirmDelete({
     message: `هل أنت متأكد من حذف اللاعب "${player.name}"؟`,
+    action: async () => {
+      deletingId.value = playerId;
+      await deleteREQ.fetchREQ(playerId);
+      deletingId.value = null;
+      return deleteREQ.status.value === "success";
+    },
+    errorDescription: () => toErrorMessage(deleteREQ.error.value, "حدث خطأ أثناء حذف اللاعب"),
   });
-  const confirmed = await instance.result;
-  if (!confirmed) return;
-
-  deletingId.value = player.playerId;
-  await deleteREQ.fetchREQ(player.playerId);
-  deletingId.value = null;
-
-  if (deleteREQ.status.value === "success") {
-    toast.add({
-      title: "تم الحذف بنجاح",
-      description: `تم حذف اللاعب "${player.name}"`,
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
-  } else if (deleteREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في الحذف",
-      description: deleteREQ.error.value?.message || "حدث خطأ أثناء حذف اللاعب",
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
-  }
-};
+}
 </script>

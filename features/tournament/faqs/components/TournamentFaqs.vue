@@ -1,73 +1,32 @@
 <template>
-  <UCard v-if="!embedded">
+  <AppListCard v-if="!embedded">
     <template #header>
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
-          <UButton
-            icon="i-heroicons-arrow-right"
-            label="عوده"
-            variant="ghost"
-            color="neutral"
-            @click="goBack"
-          />
-          <h1 class="text-2xl font-bold">
-            الأسئلة الشائعة ({{ faqs.length }})
-          </h1>
-        </div>
-        <UButton
-          v-if="canMutate"
-          label="إضافة سؤال"
-          color="primary"
-          icon="i-heroicons-plus-circle"
-          @click="openAddModal"
-        />
-      </div>
+      <AppPageHeader
+        title="الأسئلة الشائعة"
+        :count="faqs.length"
+        :back-to="`/tournament/${tour_id}`"
+      >
+        <template #actions>
+          <AppAddButton v-if="canMutate" label="إضافة سؤال" @click="openAddModal" />
+        </template>
+      </AppPageHeader>
     </template>
-    <TournamentFaqsContent
-      :faqs="faqs"
-      :can-mutate="canMutate"
-      :pending="getFaqsREQ.pending.value"
-      :error="getFaqsREQ.error.value"
-      @refresh="getFaqsREQ.refresh()"
-      @add="openAddModal"
-      @edit="openEditModal"
-      @delete="confirmDelete"
-      :deleting-id="deletingId"
-      :delete-pending="deleteREQ.status.value === 'pending'"
-    />
-  </UCard>
+    <TournamentFaqsContent v-bind="contentProps" v-on="contentEvents" />
+  </AppListCard>
 
   <div v-else>
     <div v-if="canMutate" class="mb-4 flex justify-end">
-      <UButton
-        label="إضافة سؤال"
-        color="primary"
-        icon="i-heroicons-plus-circle"
-        @click="openAddModal"
-      />
+      <AppAddButton label="إضافة سؤال" @click="openAddModal" />
     </div>
-    <TournamentFaqsContent
-      :faqs="faqs"
-      :can-mutate="canMutate"
-      :pending="getFaqsREQ.pending.value"
-      :error="getFaqsREQ.error.value"
-      @refresh="getFaqsREQ.refresh()"
-      @add="openAddModal"
-      @edit="openEditModal"
-      @delete="confirmDelete"
-      :deleting-id="deletingId"
-      :delete-pending="deleteREQ.status.value === 'pending'"
-    />
+    <TournamentFaqsContent v-bind="contentProps" v-on="contentEvents" />
   </div>
 </template>
 
 <script lang="ts" setup>
 import type { TournamentFaq } from "~/features/tournament/models/faq";
-import ConfirmModal from "~/components/ConfirmationModal.vue";
 import AddFaqModal from "./AddFaqModal.vue";
 import EditFaqModal from "./EditFaqModal.vue";
 import TournamentFaqsContent from "./TournamentFaqsContent.vue";
-import { useMyAuthStore } from "~/store/Auth";
 import { TournamentDetailedState } from "~/features/tournament/models/tournament";
 import { useSingleTournament } from "~/features/tournament/detail/composables/api/useSingleTournament";
 import { useTournamentFaqsApi } from "~/features/tournament/faqs/composables/useTournamentFaqsApi";
@@ -82,13 +41,8 @@ withDefaults(
 
 const overlay = useOverlay();
 const route = useRoute();
-const toast = useToast();
-const userStore = useMyAuthStore();
+const { can } = usePermissions();
 const tour_id = String(route.params.id ?? "");
-
-function goBack() {
-  void navigateTo(`/tournament/${tour_id}`);
-}
 
 const tourREQ = await useSingleTournament().getSingelTournament(tour_id);
 if (tourREQ.status.value === "error") {
@@ -103,7 +57,7 @@ const deletingId = ref<string | null>(null);
 
 const canMutate = computed(
   () =>
-    (!!userStore.isAdmin || !!userStore.isOrganizer) &&
+    can(PERMISSIONS.faqs.manage) &&
     tourREQ.data.value?.tournament?.detailedState !=
       TournamentDetailedState.Finished,
 );
@@ -122,32 +76,34 @@ function openEditModal(faq: TournamentFaq) {
     .open();
 }
 
-const confirmModal = overlay.create(ConfirmModal);
+const { confirmDelete } = useConfirmDelete();
 
-async function confirmDelete(faq: TournamentFaq) {
-  const instance = confirmModal.open({
+function onDeleteFaq(faq: TournamentFaq) {
+  return confirmDelete({
     message: `هل أنت متأكد من حذف السؤال "${faq.question}"؟`,
+    action: async () => {
+      deletingId.value = faq.id;
+      await deleteREQ.fetchREQ(tour_id, faq.id);
+      deletingId.value = null;
+      return deleteREQ.status.value === "success";
+    },
+    errorDescription: () => mutationErrorDescription(deleteREQ.error.value),
   });
-  const confirmed = await instance.result;
-  if (!confirmed) return;
-
-  deletingId.value = faq.id;
-  await deleteREQ.fetchREQ(tour_id, faq.id);
-  deletingId.value = null;
-
-  if (deleteREQ.status.value === "success") {
-    toast.add({
-      title: "تم الحذف بنجاح",
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
-  } else if (deleteREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في الحذف",
-      description: mutationErrorDescription(deleteREQ.error.value),
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
-  }
 }
+
+const contentProps = computed(() => ({
+  faqs: faqs.value,
+  canMutate: canMutate.value,
+  pending: getFaqsREQ.pending.value,
+  error: getFaqsREQ.error.value,
+  deletingId: deletingId.value,
+  deletePending: deleteREQ.status.value === "pending",
+}));
+
+const contentEvents = {
+  refresh: () => getFaqsREQ.refresh(),
+  add: openAddModal,
+  edit: openEditModal,
+  delete: onDeleteFaq,
+};
 </script>

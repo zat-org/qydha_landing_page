@@ -1,14 +1,7 @@
 <template>
   <div class="flex flex-col gap-3 px-4 py-3.5 sm:px-8 sm:py-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <UButton
-        label="عودة"
-        color="neutral"
-        variant="soft"
-        size="sm"
-        icon="i-mdi-arrow-right"
-        to="/tournament"
-      />
+      <AppBackButton to="/tournament" variant="soft" size="sm" />
       <div class="flex flex-wrap items-center justify-end gap-2">
         <UDropdownMenu
           :items="settingsMenuItems"
@@ -49,15 +42,16 @@ import { useUpdateShowInQydha } from '~/features/tournament/detail/composables/a
 
 const props = defineProps<{
   id: string;
-  isAdmin: boolean;
   tournament: DetailTournament['tournament'];
 }>();
+
+const { can } = usePermissions();
 
 const emit = defineEmits<{
   refreshed: [];
 }>();
 
-const toast = useToast();
+const appToast = useAppToast();
 const showInQydhaReq = useUpdateShowInQydha();
 
 const showInQydha = ref(false);
@@ -102,7 +96,7 @@ const settingsMenuItems = computed(() => {
     });
   }
 
-  if (props.isAdmin) {
+  if (can(PERMISSIONS.tournaments.update)) {
     items.push({
       label: 'تعديل',
       icon: 'i-mdi-pencil',
@@ -136,18 +130,12 @@ async function onShowInQydhaChange(value: boolean) {
   await showInQydhaReq.fetchREQ(props.id, value);
 
   if (showInQydhaReq.status.value === 'success') {
-    toast.add({
-      title: value ? 'تم تفعيل الظهور في قيدها' : 'تم إخفاء البطولة من قيدها',
-      color: 'success',
-    });
+    appToast.success(value ? 'تم تفعيل الظهور في قيدها' : 'تم إخفاء البطولة من قيدها');
     emit('refreshed');
     return;
   }
 
   showInQydha.value = previous;
-  toast.add({
-    title: 'تعذّر تحديث إعداد الظهور',
-    color: 'error',
-  });
+  appToast.error('تعذّر تحديث إعداد الظهور');
 }
 </script>

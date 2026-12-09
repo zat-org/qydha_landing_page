@@ -1,5 +1,13 @@
 <template>
-  <UModal title="إضافة لاعب" prevent-close description="أضف لاعباً إلى قائمتك">
+  <AppFormModal
+    title="إضافة لاعب"
+    description="أضف لاعباً إلى قائمتك"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="AddREQ.status.value === 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
+  >
     <template #body>
       <UForm
         :state="state"
@@ -34,25 +42,7 @@
         />
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex gap-2 justify-between items-center">
-        <UButton
-          label="إضافة"
-          color="primary"
-          icon="i-heroicons-plus-circle"
-          :loading="AddREQ.status.value === 'pending'"
-          @click="formRef?.submit()"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          variant="soft"
-          :disabled="AddREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -64,7 +54,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const formRef = ref<{ submit: () => void }>();
 const previewUrl = ref("");
 const imageFile = ref<File | null>(null);
@@ -109,21 +99,10 @@ function onImageChange(event: Event) {
 const onSubmit = async () => {
   await AddREQ.fetchREQ(state.name.trim(), imageFile.value);
   if (AddREQ.status.value === "success") {
-    toast.add({
-      title: "تمت الإضافة بنجاح",
-      description: `تمت إضافة اللاعب "${state.name.trim()}"`,
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
+    appToast.success("تمت الإضافة بنجاح", `تمت إضافة اللاعب "${state.name.trim()}"`);
     emit("close");
   } else if (AddREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في الإضافة",
-      description:
-        AddREQ.error.value?.message || "حدث خطأ أثناء إضافة اللاعب",
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
+    appToast.error("خطأ في الإضافة", AddREQ.error.value?.message || "حدث خطأ أثناء إضافة اللاعب");
   }
 };
 </script>

@@ -1,23 +1,11 @@
 <template>
   <UCard>
-    <div
-      v-if="pending"
-      class="flex items-center justify-center p-8"
-    >
-      <div class="text-center">
-        <UIcon
-          name="i-heroicons-arrow-path"
-          class="mx-auto mb-4 h-8 w-8 animate-spin text-gray-400"
-        />
-        <p class="text-gray-500">جاري تحميل بيانات المستخدم...</p>
-      </div>
-    </div>
+    <AppLoadingState v-if="pending" text="جاري تحميل بيانات المستخدم..." />
 
-    <UAlert
+    <AppErrorState
       v-else-if="loadError"
-      color="error"
-      variant="soft"
       title="تعذر تحميل رابط لوحة البلوت"
+      :retryable="false"
     />
 
     <UAlert

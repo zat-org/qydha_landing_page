@@ -1,8 +1,13 @@
 <template>
-  <UModal title="تعديل بيانات المجموعة" description="تعديل بيانات المجموعة " prevent-close>
+  <AppFormModal
+    title="تعديل بيانات المجموعة"
+    description="تعديل بيانات المجموعة"
+    :loading="updateREQ.status.value == 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
+  >
     <template #body>
-
-      <UForm :state="state" :schema="schema" @submit="handleSubmit" class="space-y-4">
+      <UForm ref="formRef" :state="state" :schema="schema" @submit="handleSubmit" class="space-y-4">
         <UFormField label="عدد الأيام" name="numberOfDays">
           <UInput v-model="state.numberOfDays" type="number" placeholder="أدخل عدد الأيام" />
         </UFormField>
@@ -10,18 +15,9 @@
         <UFormField label="تاريخ الانتهاء" name="expireAt">
           <UInput v-model="state.expireAt" type="datetime-local" placeholder="حدد تاريخ الانتهاء" />
         </UFormField>
-
       </UForm>
-
     </template>
-    <template #footer>
-
-      <div class="flex justify-end gap-2">
-        <UButton type="submit" color="primary" :loading="updateREQ.status.value == 'pending'">حفظ</UButton>
-        <UButton type="button" color="secondary" @click="emit('close')">إلغاء</UButton>
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script setup lang="ts">
@@ -30,8 +26,9 @@ import * as yup from "yup";
 const props = defineProps<{
   cardGroup: CardGroupI;
 }>();
-const toast = useToast();
+const appToast = useAppToast();
 const emit = defineEmits(["update", 'close']);
+const formRef = ref<{ submit: () => void }>();
 
 const schema = yup.object({
   numberOfDays: yup
@@ -61,11 +58,10 @@ const updateREQ = await useCardCode().updateCardCode();
 const handleSubmit = async () => {
   await updateREQ.fetchREQ(props.cardGroup.groupCode, state);
   if (updateREQ.status.value == "success") {
-    toast.add({ title: "تم تحديث الكود بنجاح", color: "success" });
+    appToast.success("تم تحديث الكود بنجاح");
     emit('close')
   } else if (updateREQ.status.value == "error") {
-    toast.add({ title: "فشل في تحديث الكود", color: "error" });
+    appToast.error("فشل في تحديث الكود");
   }
-
 };
 </script>

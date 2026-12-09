@@ -4,14 +4,14 @@
 
     <!-- Admin actions and rounds toolbar -->
     <div
-      v-if="tourStore.selectedGroup && (canAccessRounds || canSendGroupNotification || canSeeWithdrawPanel || isAdmin)"
+      v-if="tourStore.selectedGroup && (canAccessRounds || canSendGroupNotification || canSeeWithdrawPanel || canExport)"
       class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200/60 dark:border-gray-800/60 px-3 py-1.5 bg-gray-50/70 dark:bg-gray-900/40"
     >
       <!-- Action buttons -->
       <div class="flex flex-wrap items-center gap-1.5">
         <GroupWithdrawSummary v-if="canSeeWithdrawPanel" :counts="withdrawCounts" />
         <UDropdownMenu
-          v-if="isAdmin"
+          v-if="canExport"
           :items="exportMenuItems"
           :popper="{ placement: 'bottom-start' }"
         >
@@ -189,7 +189,9 @@ const props = defineProps<{
 const exporting = computed(() => !!props.exporting);
 
 const userStore = useMyAuthStore();
-const { isAdmin, isOrganizer } = storeToRefs(userStore);
+const { globalPermissions } = storeToRefs(userStore);
+const { can } = usePermissions();
+const canExport = computed(() => can(PERMISSIONS.bracket.export));
 const phaseStore = useTournamentPhaseStore();
 
 const tourStore = useTournamentBracketStore();
@@ -199,9 +201,9 @@ const getTourRequest = await useSingleTournament().getSingelTournament(tourid);
 const tour = computed(() => getTourRequest.data.value);
 
 watch(
-  [tour, isAdmin],
-  ([nextTour, admin]) => {
-    if (nextTour) phaseStore.syncFromTour(nextTour, admin);
+  [tour, globalPermissions],
+  ([nextTour, permissions]) => {
+    if (nextTour) phaseStore.syncFromTour(nextTour, permissions);
   },
   { immediate: true },
 );
@@ -209,9 +211,7 @@ watch(
 const { canSend: canSendGroupNotification } = useCanSendGroupNotification();
 const { canSeeWithdrawPanel, counts: withdrawCounts } = useGroupWithdrawSummary();
 
-const canAccessRounds = computed(
-  () => !!isAdmin.value || !!isOrganizer.value,
-);
+const canAccessRounds = computed(() => can(PERMISSIONS.rounds.update));
 
 const isFinalGroupSelected = computed(
   () => tourStore.selectedGroup?.data.type === GroupType.Final,

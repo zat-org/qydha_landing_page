@@ -41,7 +41,7 @@
     />
 
     <div v-if="pending" class="py-4">
-      <Loading />
+      <AppLoadingState size="lg" />
     </div>
 
     <template v-else-if="summary">
@@ -199,46 +199,21 @@
 
     <p v-else class="text-sm text-gray-500">لا تتوفر بيانات الطلبات.</p>
 
-    <UModal v-model:open="approveOpen">
-      <template #header>
-        <span class="font-semibold">تأكيد الاعتماد النهائي</span>
-      </template>
-      <template #body>
-        <p class="text-lg leading-relaxed">
-          سيتم اعتماد الطلبات ضمن السعة المتاحة وإنشاء الفرق تلقائياً. قد يُكمل
-          النظام الأماكن الشاغرة من الطلبات المناسبة، وينقل الباقي (إن وافقوا)
-          إلى قائمة الانتظار أو يلغي غير الموافقين.
-          <br />
-          <span class="font-medium text-error">
-            لا يمكن التراجع عن هذه الخطوة
-          </span>
-          بعد التنفيذ.
-        </p>
-      </template>
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="() => { approveOpen = false }">
-            إلغاء
-          </UButton>
-          <UButton
-            color="success"
-            :loading="finalApprovePatching"
-            @click="confirmFinalApprove"
-          >
-            تأكيد الاعتماد
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+    <AppConfirmModal
+      v-model:open="approveOpen"
+      v-bind="finalApproveJoinRequestsConfirm"
+      :loading="finalApprovePatching"
+      @confirm="confirmFinalApprove"
+    />
   </div>
 </template>
 
 <script lang="ts" setup>
-import Loading from "~/components/loading.vue";
 import LifecycleStatChip from "./LifecycleStatChip.vue";
 import JoinRequestBulkActions from "~/features/tournament/join-request/components/JoinRequestBulkActions.vue";
 import TournamentJoinRequestSettingsDrawer from "~/features/tournament/detail/components/TournamentGet/TournamentJoinRequestSettingsDrawer.vue";
 import { useTournamentJoinRequest } from "~/features/tournament/join-request/composables/TournamentJoinRequest";
+import { finalApproveJoinRequestsConfirm } from "~/features/tournament/detail/components/shared/phaseConfirmDialogs";
 import type { JoinRequestPlaceSummaryRow } from "~/features/tournament/detail/composables/logic/tournamentLifecycleSummary.utils";
 import type { TournamentLifecycleSummary } from "~/features/tournament/detail/composables/logic/useTournamentLifecycleSummary";
 

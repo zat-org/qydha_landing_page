@@ -1,6 +1,6 @@
 <template>
   <div v-if="getReq.status.value === 'pending'" class="flex justify-center py-16">
-    <Loading />
+    <AppLoadingState size="lg" />
   </div>
   <UCard
     v-else-if="getReq.status.value === 'success'"
@@ -112,7 +112,6 @@ import { toTypedSchema } from '@vee-validate/yup';
 import { TournamentPrizeCurrency, TournamentPrizeType } from '~/features/tournament/models/tournamentPrize';
 import { TournamentType } from '~/features/tournament/models/tournamenetType';
 import { TournamentDetailedState, type TournamentUpdate } from '~/features/tournament/models/tournament';
-import Loading from '~/components/loading.vue';
 import TournamentEditPanels from '~/features/tournament/edit/components/TournamentEditForm/Panels.vue';
 import { useSingleTournament } from '~/features/tournament/detail/composables/api/useSingleTournament';
 import { useTournamentEdit } from '~/features/tournament/edit/composables/useTournamentEdit';

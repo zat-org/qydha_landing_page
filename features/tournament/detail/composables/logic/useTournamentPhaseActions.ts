@@ -1,4 +1,3 @@
-import { ConfirmationModal } from "#components";
 import SetupTournamentModal from "~/features/tournament/detail/components/SetupTournamentModal.vue";
 import type {
   PhaseAction,
@@ -28,7 +27,22 @@ export function useTournamentPhaseActions(
   const setupModal = overlay.create(SetupTournamentModal, {
     props: { tournamentId },
   });
-  const confirmationModal = overlay.create(ConfirmationModal);
+  const { confirm } = useAppConfirm();
+
+  const confirmMessages: Partial<Record<PhaseActionId, string>> = {
+    revertQualificationTeamLinking:
+      "هل أنت متأكد من التراجع عن تنظيم التصفيات وحذف مجموعات التصفيات المولدة؟",
+    revertQualificationGeneratedBrackets:
+      "هل أنت متأكد من التراجع عن إنشاء مباريات التصفيات والعودة لربط الفرق؟",
+    confirmQualificationBrackets:
+      "هل أنت متأكد من اعتماد جدول مباريات التصفيات؟ سيتم إرسال إشعارات المواعيد للاعبين المشاركين.",
+    confirmQualificationResults:
+      "هل أنت متأكد من اعتماد نتائج التصفيات وتأهيل الفرق الفائزة للمرحلة النهائية؟",
+    confirmFinalStageTeams:
+      "هل أنت متأكد من اعتماد فرق المرحلة النهائية وربطها بالمجموعة النهائية؟",
+    revertFinalGroupTeamsLinks:
+      "هل أنت متأكد من التراجع عن ربط الفرق بالمجموعة النهائية والعودة لإدارة الفرق؟",
+  };
 
   const pendingByAction = computed<Record<PhaseActionId, boolean>>(() => ({
     organize: pending.value && runningId.value === "organize",
@@ -143,62 +157,9 @@ export function useTournamentPhaseActions(
       startConfirmOpen.value = true;
       return;
     }
-    if (action.id === "revertQualificationTeamLinking") {
-      const instance = confirmationModal.open({
-        message:
-          "هل أنت متأكد من التراجع عن تنظيم التصفيات وحذف مجموعات التصفيات المولدة؟",
-      });
-      if (await instance.result) {
-        await mutateAction(action);
-      }
-      return;
-    }
-    if (action.id === "revertQualificationGeneratedBrackets") {
-      const instance = confirmationModal.open({
-        message:
-          "هل أنت متأكد من التراجع عن إنشاء مباريات التصفيات والعودة لربط الفرق؟",
-      });
-      if (await instance.result) {
-        await mutateAction(action);
-      }
-      return;
-    }
-    if (action.id === "confirmQualificationBrackets") {
-      const instance = confirmationModal.open({
-        message:
-          "هل أنت متأكد من اعتماد جدول مباريات التصفيات؟ سيتم إرسال إشعارات المواعيد للاعبين المشاركين.",
-      });
-      if (await instance.result) {
-        await mutateAction(action);
-      }
-      return;
-    }
-    if (action.id === "confirmQualificationResults") {
-      const instance = confirmationModal.open({
-        message:
-          "هل أنت متأكد من اعتماد نتائج التصفيات وتأهيل الفرق الفائزة للمرحلة النهائية؟",
-      });
-      if (await instance.result) {
-        await mutateAction(action);
-      }
-      return;
-    }
-    if (action.id === "confirmFinalStageTeams") {
-      const instance = confirmationModal.open({
-        message:
-          "هل أنت متأكد من اعتماد فرق المرحلة النهائية وربطها بالمجموعة النهائية؟",
-      });
-      if (await instance.result) {
-        await mutateAction(action);
-      }
-      return;
-    }
-    if (action.id === "revertFinalGroupTeamsLinks") {
-      const instance = confirmationModal.open({
-        message:
-          "هل أنت متأكد من التراجع عن ربط الفرق بالمجموعة النهائية والعودة لإدارة الفرق؟",
-      });
-      if (await instance.result) {
+    const message = confirmMessages[action.id];
+    if (message) {
+      if (await confirm(message)) {
         await mutateAction(action);
       }
       return;

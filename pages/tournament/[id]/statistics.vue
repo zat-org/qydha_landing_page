@@ -55,18 +55,7 @@
         </div>
       </template>
 
-      <div
-        v-if="pending"
-        class="flex flex-col items-center justify-center py-12"
-      >
-        <UIcon
-          name="i-heroicons-arrow-path"
-          class="mb-4 h-12 w-12 animate-spin text-primary"
-        />
-        <p class="text-lg text-gray-600 dark:text-gray-400">
-          جاري تحميل الإحصائيات
-        </p>
-      </div>
+      <AppLoadingState v-if="pending" size="lg" text="جاري تحميل الإحصائيات" />
 
       <div v-else-if="error" class="flex flex-col items-center justify-center py-12">
         <UIcon name="i-mdi-alert-circle" class="mb-4 h-16 w-16 text-red-500" />
@@ -112,18 +101,7 @@
     </UCard>
 
     <div v-else class="statistics-page__obs-content">
-      <div
-        v-if="pending"
-        class="flex flex-col items-center justify-center py-12"
-      >
-        <UIcon
-          name="i-heroicons-arrow-path"
-          class="mb-4 h-12 w-12 animate-spin text-primary"
-        />
-        <p class="text-lg text-gray-600 dark:text-gray-400">
-          جاري تحميل الإحصائيات
-        </p>
-      </div>
+      <AppLoadingState v-if="pending" size="lg" text="جاري تحميل الإحصائيات" />
 
       <div v-else-if="error" class="flex flex-col items-center justify-center py-12">
         <UIcon name="i-mdi-alert-circle" class="mb-4 h-16 w-16 text-red-500" />
@@ -193,7 +171,6 @@
 import type { DropdownMenuItem } from "@nuxt/ui";
 import qydhaLogo from "~/assets/images/qydha-logo.svg";
 import type { TournamentStatistics } from "~/features/tournament/models/tournament";
-import { useMyAuthStore } from "~/store/Auth";
 import { useTournamentStatistics } from "~/features/tournament/detail/composables/api/useTournamentStatistics";
 
 type StatKey = keyof TournamentStatistics["statistics"];
@@ -259,10 +236,8 @@ function goToObsMode(theme: PageTheme) {
   window.open(resolved.href, "_blank", "noopener,noreferrer");
 }
 
-const userStore = useMyAuthStore();
-const canUseObsMode = computed(
-  () => !!userStore.user && (userStore.isStaffAdmin || userStore.isSuperAdmin),
-);
+const { can } = usePermissions();
+const canUseObsMode = computed(() => can(PERMISSIONS.obs.use));
 
 const themeMenuItems = computed<DropdownMenuItem[][]>(() => {
   const items: DropdownMenuItem[][] = [

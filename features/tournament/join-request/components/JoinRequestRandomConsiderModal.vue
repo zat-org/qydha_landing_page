@@ -1,8 +1,12 @@
 <template>
-  <UModal v-model:open="open">
-    <template #header>
-      <span class="font-semibold">الاختيار العشوائي</span>
-    </template>
+  <AppFormModal
+    v-model:open="open"
+    title="الاختيار العشوائي"
+    submit-label="تنفيذ الموافقة"
+    :loading="loading"
+    :disabled="!canConfirm"
+    @submit="onConfirm"
+  >
     <template #body>
       <div class="space-y-4">
         <p class="text-sm text-gray-600 dark:text-gray-300">
@@ -30,22 +34,7 @@
         </UFormField>
       </div>
     </template>
-    <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="open = false">
-          إلغاء
-        </UButton>
-        <UButton
-          color="primary"
-          :loading="loading"
-          :disabled="!canConfirm"
-          @click="onConfirm"
-        >
-          تنفيذ الموافقة
-        </UButton>
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>

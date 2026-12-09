@@ -1,5 +1,14 @@
 <template>
-  <UModal title="اضافة كود" description="اضافة كود" prevent-close class="max-w-2xl h-[80vh]" >
+  <AppFormModal
+    title="اضافة كود"
+    description="اضافة كود"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="addREQ.status.value == 'pending'"
+    class="max-w-2xl h-[80vh]"
+    @submit="CodeForm?.submit()"
+    @close="emit('close')"
+  >
       <template #body>
         <UForm :state="state as any" :schema="schema" ref="CodeForm" @submit="onSubmit" class="grid grid-cols-2  h-full  gap-4" >
           
@@ -25,15 +34,7 @@
   
         </UForm>
       </template>
-
-      <template #footer>
-        <div class="flex justify-between">
-          <UButton label="اضافة" color="primary" @click="CodeForm?.submit()"></UButton>
-          <UButton label=" عودة" color="error" @click="emit('close')" ></UButton>
-        </div>
-      </template>
-
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -41,7 +42,7 @@ import {string,object,number,date} from 'yup'
 import type { InfluncerCodeCreate } from '~/models/influncerCode';
 
 const emit = defineEmits(['close'])
-const toast =useToast()
+const appToast = useAppToast()
 
 // refs
 const CodeForm =ref<HTMLFormElement>()
@@ -67,8 +68,10 @@ const addREQ = influncerAPI.addInfCode()
 const onSubmit =async()=>{
   await addREQ.fetchREQ(state)
   if (addREQ.status.value == "success" ){
-    toast.add({title:'تم اضافة الكود بنجاح'})
+    appToast.success('تم اضافة الكود بنجاح')
     emit('close')
+  } else if (addREQ.status.value == "error") {
+    appToast.fromError(addREQ.error.value)
   }
 
 }

@@ -1,5 +1,5 @@
 <template>
-  <UModal v-model:open="isOpen" prevent-close title="الوثيقة"  description="الوثيقة">
+  <UModal v-model:open="isOpen" title="الوثيقة" description="الوثيقة">
   
       <template #body>
       <div class="p-4">

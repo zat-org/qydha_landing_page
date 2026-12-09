@@ -1,24 +1,22 @@
 <template>
-  <UModal prevent-close title="مسح المستخدم" description="سبتم مسح جميع البيانات الخاصة بك ">
-
-
+  <AppFormModal
+    title="مسح المستخدم"
+    description="سيتم مسح جميع البيانات الخاصة بك"
+    :submit-label="APP_LABELS.delete"
+    :submit-icon="APP_ICONS.delete"
+    submit-color="error"
+    :cancel-label="APP_LABELS.back"
+    @submit="form?.submit()"
+    @close="emit('close')"
+  >
     <template #body>
-      <div>
-        <UForm :state="state" :schema="schema" ref="form" @submit="onSubmit">
-          
-          <UFormField name="password" label="كلمة المرور" help="سبتم مسح جميع البيانات الخاصة بك ">
-            <UInput v-model="state.password" type="password" />
-          </UFormField>
-        </UForm>
-      </div>
+      <UForm :state="state" :schema="schema" ref="form" @submit="onSubmit">
+        <UFormField name="password" label="كلمة المرور" help="سيتم مسح جميع البيانات الخاصة بك">
+          <UInput v-model="state.password" type="password" />
+        </UFormField>
+      </UForm>
     </template>
-    <template #footer>
-      <div>
-        <UButton color="error" label="حذف" @click="onDelete" />
-        <UButton color="primary" label="عودة" @click="emit('close')" />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -29,9 +27,6 @@ const authApi = useAuth()
 const state = reactive({ password: "" })
 const schema = object({ password: string().required("برجاء ادخال كلمة المرور") })
 
-const onDelete = () => {
-  form.value?.submit()
-}
 const logoutReq = authApi.logout()
 const onSubmit = async () => {
   emit('close')
@@ -41,5 +36,3 @@ const onSubmit = async () => {
   }
 }
 </script>
-
-<style></style>

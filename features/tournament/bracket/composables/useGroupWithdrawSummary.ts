@@ -1,17 +1,11 @@
-import { useMyAuthStore } from "~/store/Auth";
 import { useTournamentBracketStore } from "~/features/tournament/bracket/stores";
 import { countGroupWithdraws } from "~/features/tournament/match/utils/matchWithdraw.utils";
 
 export function useGroupWithdrawSummary() {
-  const authStore = useMyAuthStore();
+  const { can } = usePermissions();
   const tourStore = useTournamentBracketStore();
 
-  const canSeeWithdrawPanel = computed(
-    () =>
-      Boolean(
-        authStore.user && (authStore.isSuperAdmin || authStore.isStaffAdmin),
-      ),
-  );
+  const canSeeWithdrawPanel = computed(() => can(PERMISSIONS.withdrawals.read));
 
   const counts = computed(() =>
     countGroupWithdraws(tourStore.selectedGroup?.matches),

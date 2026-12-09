@@ -1,9 +1,13 @@
 <template>
-  <UModal
+  <AppFormModal
     title="إعداد مجموعات التصفيات"
-    prevent-close
     description="عرّف مجموعات التصفيات واختر مكان كل مجموعة"
+    :submit-label="APP_LABELS.confirm"
+    :submit-icon="APP_ICONS.confirm"
+    :disabled="!canSubmit"
     :ui="{ content: 'sm:max-w-2xl' }"
+    @submit="confirm"
+    @close="emit('close', false)"
   >
     <template #body>
       <div class="flex flex-col gap-4">
@@ -72,27 +76,7 @@
         />
       </div>
     </template>
-
-    <template #footer>
-      <div class="flex w-full items-center justify-between gap-2">
-        <UButton
-          label="تأكيد"
-          color="success"
-          size="lg"
-          variant="soft"
-          :disabled="!canSubmit"
-          @click="confirm"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          size="lg"
-          variant="soft"
-          @click="emit('close', false)"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>

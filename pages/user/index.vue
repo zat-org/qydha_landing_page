@@ -6,6 +6,11 @@
 </template>
 
 <script lang="ts" setup>
+definePageMeta({
+    middleware: ['auth', 'permission'],
+    permissions: ["users:read"],
+})
+
 useHead({
   title:'المستخدمين',
   meta:[

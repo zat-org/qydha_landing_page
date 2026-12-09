@@ -173,24 +173,26 @@
       </UDropdownMenu>
     </div>
 
-    <MatchAdminActionConfirmModal
+    <AppConfirmModal
       v-model:open="resetConfirmOpen"
       title="تأكيد إعادة الضبط"
       description="سيتم إعادة ضبط المباراة إلى حالتها الأولية. تأكد من تنفيذ الخطوات التالية قبل المتابعة."
+      v-bind="refereeWarning"
       confirm-label="نعم، إعادة الضبط"
       confirm-icon="i-heroicons-arrow-path"
       confirm-color="warning"
-      :pending="isResetPending"
+      :loading="isResetPending"
       @confirm="confirmReset"
     />
-    <MatchAdminActionConfirmModal
+    <AppConfirmModal
       v-model:open="backConfirmOpen"
       title="تأكيد عودة المباراة"
       description="سيتم إرجاع المباراة إلى حالة سابقة. تأكد من تنفيذ الخطوات التالية قبل المتابعة."
+      v-bind="refereeWarning"
       confirm-label="نعم، عودة المباراة"
       confirm-icon="i-heroicons-arrow-left"
       confirm-color="warning"
-      :pending="isBackPending"
+      :loading="isBackPending"
       @confirm="confirmBack"
     />
   </div>
@@ -202,11 +204,17 @@ import { useMyAuthStore } from "@/store/Auth";
 import StatusModal from "./StatusModal.vue";
 import EditModal from "./EditModal.vue";
 import MatchTeamPlayersModal from "./MatchTeamPlayersModal.vue";
-import MatchAdminActionConfirmModal from "./MatchAdminActionConfirmModal.vue";
 import { useMatchNodeShared } from "~/features/tournament/bracket/composables/useMatchNodeShared";
 import type { MatchActionType } from "~/features/tournament/match/types/matchAction.types";
 import { useMatch } from "~/features/tournament/shared/composables/match";
 import { matchManagementErrorDescription } from "~/features/tournament/match/utils/matchManagementError";
+
+const refereeWarning = {
+  warningIcon: "i-mdi-account-off-outline",
+  warningTitle: "تأكد من خروج الحكم من التطبيق",
+  warningDescription:
+    "يجب أن يكون الحكم قد خرج من شاشة المباراة في تطبيق قيدها قبل تنفيذ هذا الإجراء، وإلا قد تحدث مشاكل في حالة اللعبة.",
+};
 
 const userStore = useMyAuthStore();
 const props = defineProps<{ data: { match: Match; showLogo?: boolean } }>();

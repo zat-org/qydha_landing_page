@@ -1,8 +1,12 @@
 <template>
-  <UModal v-model:open="open">
-    <template #header>
-      <span class="font-semibold">موافقة أولية — اختيار المكان</span>
-    </template>
+  <AppFormModal
+    v-model:open="open"
+    title="موافقة أولية — اختيار المكان"
+    submit-label="تأكيد الموافقة"
+    :loading="loading"
+    :disabled="!canConfirm"
+    @submit="onConfirm"
+  >
     <template #body>
       <div class="space-y-4">
         <p v-if="rows.length > 1" class="text-sm text-gray-600 dark:text-gray-300">
@@ -32,22 +36,7 @@
         </UFormField>
       </div>
     </template>
-    <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="ghost" @click="open = false">
-          إلغاء
-        </UButton>
-        <UButton
-          color="primary"
-          :loading="loading"
-          :disabled="!canConfirm"
-          @click="onConfirm"
-        >
-          تأكيد الموافقة
-        </UButton>
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>

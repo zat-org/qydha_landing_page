@@ -10,7 +10,6 @@ import {
 import type { IMatchData, IMathStat } from '~/features/tournament/models/MatchStat';
 import { useGroup } from '~/features/tournament/group/composables/group';
 import { useMyAuthStore } from '~/store/Auth';
-import { Privilege } from '~/models/user';
 import { normalizeMatchState } from '~/features/tournament/match/utils/matchState.utils';
 import {
   bracketGroupsProbeOrder,
@@ -21,8 +20,14 @@ import {
 } from '~/features/tournament/bracket/utils/defaultBracketGroup';
 
 export const useTournamentBracketStore = defineStore('tournamentBracket', () => {
-  const route = useRoute();
   const router = useRouter();
+  // Nuxt's global useRoute() keeps the previous page's route until the next
+  // page's async setup resolves, and initStore runs inside that setup.
+  const route = {
+    get params() { return router.currentRoute.value.params; },
+    get query() { return router.currentRoute.value.query; },
+    get path() { return router.currentRoute.value.path; },
+  };
   const authStore = useMyAuthStore();
   const groupApi = useGroup();
   const games = ref<{ id: string; game: IMatchData; statistics: IMathStat }[]>(
@@ -43,7 +48,7 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
     selectedRound.value = rounds.value.find((r) => r.id == roundId);
   };
 
-  const groupsREQ = groupApi.getGroups(route.params.id?.toString() || '');
+  const groupsREQ = groupApi.getGroups(() => selectedTournamentId.value);
   const matchesREQ = groupApi.getGroupMatches(
     route.params.id?.toString() || '',
     '',
@@ -188,8 +193,10 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
     linkMatchTree(entry.matches);
   };
 
+  const canViewAllGroups = () => authStore.can(PERMISSIONS.groups.viewAll);
+
   const preferredGroupWithoutQuery = (groups: Group[]) => {
-    if (!authStore.isAdmin) {
+    if (!canViewAllGroups()) {
       const moderatorGroup = defaultPlaceModeratorGroup(groups);
       if (moderatorGroup) return moderatorGroup;
     }
@@ -273,12 +280,7 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
     }
 
     try {
-      const privilege = String(authStore.privilege ?? '').toLowerCase();
-      const canLoadRounds =
-        !!authStore.isAdmin ||
-        privilege === Privilege.Owner.toLowerCase() ||
-        privilege === Privilege.Admin.toLowerCase();
-      if (canLoadRounds) {
+      if (authStore.can(PERMISSIONS.rounds.read, { tournamentId })) {
         await roundsREQ.fetchREQ(tournamentId, groupId);
         if (roundsREQ.status.value === 'success' && roundsREQ.data?.value) {
           rounds.value = roundsREQ.data.value.rounds ?? [];
@@ -305,7 +307,7 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
   const resolveInitialGroupId = async (tournamentId: string) => {
     const groups = () => tournament.value.map((entry) => entry.data);
 
-    if (!authStore.isAdmin) {
+    if (!canViewAllGroups()) {
       let mine = defaultPlaceModeratorGroup(groups());
       if (!mine && authStore.user) {
         for (const group of bracketGroupsProbeOrder(groups())) {
@@ -385,9 +387,20 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
     },
   );
 
+  let connectedTournamentId = '';
+
   const closeConnection = () => {
     if (!connection.value) return;
-    connection.value.stop();
+    void connection.value.stop();
+    connection.value = undefined;
+    connectedTournamentId = '';
+  };
+
+  const resetTournamentState = () => {
+    tournament.value = [];
+    rounds.value = [];
+    selectedRound.value = undefined;
+    games.value = [];
   };
 
   const refreshBracket = async (_tournamentId: string) => {
@@ -410,6 +423,7 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
 
   const initStore = async () => {
     const tournamentId = route.params.id?.toString() || '';
+    if (tournamentId !== selectedTournamentId.value) resetTournamentState();
     selectedTournamentId.value = tournamentId;
 
     isBracketReady.value = false;
@@ -435,7 +449,11 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
       isBracketReady.value = true;
     }
 
+    if (connection.value && connectedTournamentId !== tournamentId) {
+      closeConnection();
+    }
     if (!connection.value) {
+      connectedTournamentId = tournamentId;
       connection.value = await initWebsocket(tournamentId);
     }
   };

@@ -1,14 +1,7 @@
-import { useMyAuthStore } from "~/store/Auth";
-
 export function useCanSendGroupNotification() {
-  const authStore = useMyAuthStore();
+  const { can } = usePermissions();
 
-  const canSend = computed(
-    () =>
-      Boolean(
-        authStore.user && (authStore.isSuperAdmin || authStore.isStaffAdmin),
-      ),
-  );
+  const canSend = computed(() => can(PERMISSIONS.groups.notify));
 
   return { canSend };
 }

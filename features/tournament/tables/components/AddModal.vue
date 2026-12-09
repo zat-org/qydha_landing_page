@@ -1,5 +1,13 @@
 <template>
-  <UModal title="إضافة طاولة جديدة" prevent-close description="أدخل معلومات الطاولة الجديدة">
+  <AppFormModal
+    title="إضافة طاولة جديدة"
+    description="أدخل معلومات الطاولة الجديدة"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="AddREQ.status.value === 'pending'"
+    @submit="AddTableForm?.submit()"
+    @close="emit('close')"
+  >
     <template #body>
       <UForm 
         :state="state" 
@@ -26,26 +34,7 @@
         />
       </UForm>
     </template>
-
-    <template #footer>
-      <div class="flex gap-2 justify-between items-center">
-        <UButton 
-          label="إضافة" 
-          color="primary"
-          icon="i-heroicons-plus-circle"
-          :loading="AddREQ.status.value === 'pending'"
-          @click="AddTableForm?.submit()" 
-        />
-        <UButton 
-          label="إلغاء" 
-          color="error" 
-          variant="soft"
-          :disabled="AddREQ.status.value === 'pending'"
-          @click="emit('close')" 
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -59,7 +48,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits(['close'])
-const toast = useToast()
+const appToast = useAppToast()
 
 const AddTableForm = ref<{ submit: () => void }>()
 
@@ -75,33 +64,18 @@ const AddREQ = useTournamentTable().addTable()
 
 const onSubmit = async () => {
   if (!props.tourId || !props.placeId) {
-    toast.add({
-      title: 'خطأ',
-      description: 'معرف البطولة أو المكان غير متوفر',
-      color: 'error',
-      icon: 'i-heroicons-exclamation-triangle'
-    })
+    appToast.error('خطأ', 'معرف البطولة أو المكان غير متوفر')
     return
   }
   
   await AddREQ.fetchREQ(props.tourId, props.placeId, { name: state.name })
   
   if (AddREQ.status.value === "success") {
-    toast.add({ 
-      title: 'تمت الإضافة بنجاح',
-      description: `تم إضافة الطاولة "${state.name}" بنجاح`,
-      color: 'success',
-      icon: 'i-heroicons-check-circle'
-    })
+    appToast.success('تمت الإضافة بنجاح', `تم إضافة الطاولة "${state.name}" بنجاح`)
     state.name = ""
     emit('close')
   } else if (AddREQ.status.value === "error") {
-    toast.add({
-      title: 'خطأ في الإضافة',
-      description: AddREQ.error.value?.message || 'حدث خطأ أثناء إضافة الطاولة',
-      color: 'error',
-      icon: 'i-heroicons-exclamation-triangle'
-    })
+    appToast.error('خطأ في الإضافة', AddREQ.error.value?.message || 'حدث خطأ أثناء إضافة الطاولة')
   }
 }
 </script>

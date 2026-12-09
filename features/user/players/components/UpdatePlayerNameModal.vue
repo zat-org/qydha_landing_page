@@ -1,8 +1,10 @@
 <template>
-  <UModal
+  <AppFormModal
     title="تعديل اسم اللاعب"
-    prevent-close
     :description="props.player.name"
+    :loading="UpdateREQ.status.value === 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
   >
     <template #body>
       <UForm
@@ -24,25 +26,7 @@
         />
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex gap-2 justify-between items-center">
-        <UButton
-          label="حفظ"
-          color="primary"
-          icon="i-heroicons-check-circle"
-          :loading="UpdateREQ.status.value === 'pending'"
-          @click="formRef?.submit()"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          variant="soft"
-          :disabled="UpdateREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -55,7 +39,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const formRef = ref<{ submit: () => void }>();
 
 const state = reactive({ name: props.player.name });
@@ -69,29 +53,15 @@ const UpdateREQ = useUserPlayersApi().updatePlayerName();
 const onSubmit = async () => {
   const playerId = props.player.playerId;
   if (!playerId) {
-    toast.add({
-      title: "تعذر التحديث",
-      description: "معرف اللاعب غير موجود",
-      color: "error",
-    });
+    appToast.error("تعذر التحديث", "معرف اللاعب غير موجود");
     return;
   }
   await UpdateREQ.fetchREQ(playerId, state.name.trim());
   if (UpdateREQ.status.value === "success") {
-    toast.add({
-      title: "تم التحديث بنجاح",
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
+    appToast.success("تم التحديث بنجاح");
     emit("close");
   } else if (UpdateREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في التحديث",
-      description:
-        UpdateREQ.error.value?.message || "حدث خطأ أثناء تحديث الاسم",
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
+    appToast.error("خطأ في التحديث", UpdateREQ.error.value?.message || "حدث خطأ أثناء تحديث الاسم");
   }
 };
 </script>

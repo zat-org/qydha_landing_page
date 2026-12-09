@@ -1,5 +1,12 @@
 <template>
-  <UModal title="تعديل طاولة" prevent-close :description="`تعديل معلومات الطاولة: ${props.table.name}`">
+  <AppFormModal
+    title="تعديل طاولة"
+    :description="`تعديل معلومات الطاولة: ${props.table.name}`"
+    submit-label="حفظ التغييرات"
+    :loading="UpdateREQ.status.value === 'pending'"
+    @submit="UpdateTableForm?.submit()"
+    @close="emit('close')"
+  >
     <template #body>
       <UForm 
         :state="state" 
@@ -26,26 +33,7 @@
         />
       </UForm>
     </template>
-
-    <template #footer>
-      <div class="flex gap-2 justify-between items-center">
-        <UButton 
-          label="حفظ التغييرات" 
-          color="primary"
-          icon="i-heroicons-check-circle"
-          :loading="UpdateREQ.status.value === 'pending'"
-          @click="UpdateTableForm?.submit()" 
-        />
-        <UButton 
-          label="إلغاء" 
-          color="error" 
-          variant="soft"
-          :disabled="UpdateREQ.status.value === 'pending'"
-          @click="emit('close')" 
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -55,7 +43,7 @@ import { useTournamentTable } from '~/features/tournament/tables/composables/tou
 
 const props = defineProps<{ table: ITable }>()
 const emit = defineEmits(['close'])
-const toast = useToast()
+const appToast = useAppToast()
 const route = useRoute()
 const tour_id = route.params.id.toString()
 
@@ -75,20 +63,10 @@ const onSubmit = async () => {
   await UpdateREQ.fetchREQ(tour_id, props.table.placeId, props.table.id, state)
   
   if (UpdateREQ.status.value === "success") {
-    toast.add({ 
-      title: 'تم التحديث بنجاح',
-      description: `تم تحديث الطاولة "${state.name}" بنجاح`,
-      color: 'success',
-      icon: 'i-heroicons-check-circle'
-    })
+    appToast.success('تم التحديث بنجاح', `تم تحديث الطاولة "${state.name}" بنجاح`)
     emit('close')
   } else if (UpdateREQ.status.value === "error") {
-    toast.add({
-      title: 'خطأ في التحديث',
-      description: UpdateREQ.error.value?.message || 'حدث خطأ أثناء تحديث الطاولة',
-      color: 'error',
-      icon: 'i-heroicons-exclamation-triangle'
-    })
+    appToast.error('خطأ في التحديث', UpdateREQ.error.value?.message || 'حدث خطأ أثناء تحديث الطاولة')
   }
 }
 </script>

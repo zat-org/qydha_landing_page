@@ -1,70 +1,34 @@
 <template>
-  <UCard>
+  <AppListCard>
     <template #header>
-      <div class="flex justify-between items-center gap-4">
-        <div class="flex items-center gap-4">
-          <UButton
-            icon="i-heroicons-arrow-right"
-            label="عوده"
-            variant="ghost"
-            color="neutral"
-            @click="goBack"
+      <AppPageHeader
+        title="أماكن البطولة"
+        :count="places.length"
+        :back-to="`/tournament/${tour_id}`"
+      >
+        <template #actions>
+          <AppAddButton
+            v-if="canMutatePlaces"
+            label="إضافة مكان تصفيات"
+            @click="openAddModal"
           />
-          <h1 class="text-2xl font-bold">أماكن البطولة ({{ places.length }})</h1>
-        </div>
-        <UButton
-          v-if="canMutatePlaces"
-          label="إضافة مكان تصفيات"
-          color="primary"
-          icon="i-heroicons-plus-circle"
-          @click="openAddModal"
-        />
-      </div>
+        </template>
+      </AppPageHeader>
     </template>
 
-    <div v-if="getPlacesREQ.pending.value" class="flex justify-center items-center py-12">
-      <div class="flex flex-col items-center gap-4">
-        <UIcon name="i-heroicons-arrow-path" class="w-8 h-8 animate-spin text-primary" />
-        <p class="text-gray-500 dark:text-gray-400">جاري تحميل الأماكن...</p>
-      </div>
-    </div>
-
-    <UAlert
-      v-else-if="getPlacesREQ.error.value"
-      color="error"
-      variant="soft"
-      icon="i-heroicons-exclamation-triangle"
-      title="خطأ في تحميل الأماكن"
-      :description="getPlacesREQ.error.value?.message || 'حدث خطأ أثناء تحميل البيانات'"
-      class="mb-4"
+    <AppAsyncState
+      :loading="getPlacesREQ.pending.value"
+      :error="getPlacesREQ.error.value"
+      :empty="!places.length"
+      loading-text="جاري تحميل الأماكن..."
+      error-title="خطأ في تحميل الأماكن"
+      empty-icon="i-heroicons-map-pin"
+      empty-message="لا توجد أماكن"
+      :empty-action-label="canMutatePlaces ? 'إضافة مكان تصفيات' : undefined"
+      @retry="getPlacesREQ.refresh()"
+      @empty-action="openAddModal"
     >
-      <template #actions>
-        <UButton
-          color="error"
-          variant="soft"
-          label="إعادة المحاولة"
-          @click="getPlacesREQ.refresh()"
-        />
-      </template>
-    </UAlert>
-
-    <div
-      v-else-if="!places.length"
-      class="flex flex-col items-center justify-center py-12 px-4"
-    >
-      <UIcon name="i-heroicons-map-pin" class="mb-3 text-5xl text-gray-400" />
-      <p class="mb-4 text-gray-500 dark:text-gray-400">لا توجد أماكن</p>
-      <UButton
-        v-if="canMutatePlaces"
-        label="إضافة مكان تصفيات"
-        color="primary"
-        icon="i-heroicons-plus-circle"
-        @click="openAddModal"
-      />
-    </div>
-
     <UTabs
-      v-else
       v-model="selectedPlaceId"
       :items="placeTabItems"
       dir="rtl"
@@ -116,35 +80,26 @@
                 </UBadge>
               </div>
             </div>
-            <UFieldGroup>
-              <UButton
-                color="neutral"
-                variant="soft"
-                icon="i-heroicons-table-cells"
-                :to="`/tournament/${tour_id}/table?placeId=${place.id}`"
-              >
-                إدارة الطاولات
-              </UButton>
-              <UButton
-                v-if="canMutatePlaces && place.stageType === 'Qualification'"
-                color="warning"
-                icon="i-heroicons-pencil-square"
-                @click="openUpdateModal(place)"
-              >
-                تعديل
-              </UButton>
-              <UButton
-                v-if="canDeletePlace(place)"
-                color="error"
-                icon="i-heroicons-trash"
-                :loading="
-                  deleteREQ.status.value === 'pending' && deletingId === place.id
-                "
-                @click="confirmDelete(place)"
-              >
-                حذف
-              </UButton>
-            </UFieldGroup>
+            <AppRowActions
+              variant="solid"
+              :edit-label="APP_LABELS.edit"
+              :delete-label="APP_LABELS.delete"
+              :show-edit="canMutatePlaces && place.stageType === 'Qualification'"
+              :show-delete="canDeletePlace(place)"
+              :deleting="deleteREQ.status.value === 'pending' && deletingId === place.id"
+              @edit="openUpdateModal(place)"
+              @delete="onDeletePlace(place)"
+            >
+              <template #before>
+                <UButton
+                  color="neutral"
+                  variant="soft"
+                  icon="i-heroicons-table-cells"
+                  :to="`/tournament/${tour_id}/table?placeId=${place.id}`"
+                  label="إدارة الطاولات"
+                />
+              </template>
+            </AppRowActions>
           </div>
 
           <UAccordion
@@ -174,19 +129,18 @@
         </div>
       </template>
     </UTabs>
-  </UCard>
+    </AppAsyncState>
+  </AppListCard>
 </template>
 
 <script lang="ts" setup>
 import type { GetTournamentPlace } from "~/features/tournament/models/place";
-import ConfirmModal from "~/components/ConfirmationModal.vue";
 import AddPlaceModal from "./AddPlaceModal.vue";
 import UpdatePlaceModal from "./UpdatePlaceModal.vue";
 import PlaceTablesExpand from "./PlaceTablesExpand.vue";
 import PlaceRefereesExpand from "./PlaceRefereesExpand.vue";
 import PlaceModeratorsExpand from "./PlaceModeratorsExpand.vue";
 import { canMutateTournamentPlaces } from "../utils";
-import { useMyAuthStore } from "~/store/Auth";
 import { TournamentDetailedState } from "~/features/tournament/models/tournament";
 import { formatDateTime } from "~/utils/formatDate";
 import { useSingleTournament } from "~/features/tournament/detail/composables/api/useSingleTournament";
@@ -194,13 +148,8 @@ import { useTournamentPlacesApi } from "~/features/tournament/places/composables
 
 const overlay = useOverlay();
 const route = useRoute();
-const toast = useToast();
-const userStore = useMyAuthStore();
+const { can } = usePermissions();
 const tour_id = String(route.params.id ?? "");
-
-function goBack() {
-  void navigateTo(`/tournament/${tour_id}`);
-}
 
 const tourREQ = await useSingleTournament().getSingelTournament(tour_id);
 const getPlacesREQ = useTournamentPlacesApi().getPlaces(tour_id);
@@ -260,7 +209,7 @@ watch(
 
 const canMutatePlaces = computed(
   () =>
-    !!userStore.isAdmin &&
+    can(PERMISSIONS.places.manage) &&
     canMutateTournamentPlaces(tourREQ.data.value?.tournament?.detailedState),
 );
 
@@ -272,7 +221,7 @@ const canMutateReferees = computed(
 
 const canMutatePlaceModerators = computed(
   () =>
-    (!!userStore.isAdmin || !!userStore.isOrganizer) &&
+    can(PERMISSIONS.placeModerators.manage) &&
     tourREQ.data.value?.tournament?.detailedState !=
       TournamentDetailedState.Finished,
 );
@@ -299,32 +248,17 @@ function openUpdateModal(place: GetTournamentPlace) {
     .open();
 }
 
-const confirmModal = overlay.create(ConfirmModal);
-const confirmDelete = async (place: GetTournamentPlace) => {
-  const instance = confirmModal.open({
+const { confirmDelete } = useConfirmDelete();
+function onDeletePlace(place: GetTournamentPlace) {
+  return confirmDelete({
     message: `هل أنت متأكد من حذف المكان "${place.locationDescription}"؟ سيتم حذف الطاولات والمجموعات المرتبطة.`,
+    action: async () => {
+      deletingId.value = place.id;
+      await deleteREQ.fetchREQ(tour_id, place.id);
+      deletingId.value = null;
+      return deleteREQ.status.value === "success";
+    },
+    errorDescription: () => toErrorMessage(deleteREQ.error.value, "حدث خطأ أثناء حذف المكان"),
   });
-  const confirmed = await instance.result;
-  if (!confirmed) return;
-
-  deletingId.value = place.id;
-  await deleteREQ.fetchREQ(tour_id, place.id);
-  deletingId.value = null;
-
-  if (deleteREQ.status.value === "success") {
-    toast.add({
-      title: "تم الحذف بنجاح",
-      description: `تم حذف المكان "${place.locationDescription}"`,
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
-  } else if (deleteREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في الحذف",
-      description: deleteREQ.error.value?.message || "حدث خطأ أثناء حذف المكان",
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
-  }
-};
+}
 </script>

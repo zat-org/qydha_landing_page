@@ -1,8 +1,11 @@
 <template>
-  <UModal
+  <AppFormModal
     title="بدء تنظيم مراحل ومجموعات البطولة"
-    prevent-close
     description="هل أنت متأكد من بدء تنظيم البطولة؟"
+    submit-label="تأكيد والبدء"
+    :submit-icon="APP_ICONS.confirm"
+    @submit="confirm"
+    @close="cancel"
   >
     <template #body>
       <div class="space-y-3">
@@ -25,25 +28,7 @@
         />
       </div>
     </template>
-    <template #footer>
-      <div class="flex w-full items-center justify-between">
-        <UButton
-          label="تأكيد والبدء"
-          color="primary"
-          size="lg"
-          variant="solid"
-          @click="confirm"
-        />
-        <UButton
-          label="إلغاء"
-          color="neutral"
-          size="lg"
-          variant="ghost"
-          @click="cancel"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>

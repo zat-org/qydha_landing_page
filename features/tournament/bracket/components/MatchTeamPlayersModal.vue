@@ -1,55 +1,31 @@
 <template>
-  <UModal
+  <AppFormModal
     :title="modalTitle"
     description="لاعبو الفريق"
     :ui="{ content: 'max-w-lg', body: 'overflow-y-auto max-h-[70vh]' }"
+    hide-footer
   >
     <template #body>
-      <div v-if="pending" class="flex flex-col items-center justify-center gap-2 py-10">
-        <UIcon
-          name="i-heroicons-arrow-path"
-          class="size-8 animate-spin text-primary"
-        />
-        <p class="text-sm text-gray-500">جاري تحميل بيانات الفريق…</p>
-      </div>
-
-      <UAlert
-        v-else-if="errorMessage"
-        color="error"
-        variant="soft"
-        icon="i-heroicons-exclamation-triangle"
-        title="تعذّر تحميل الفريق"
-        :description="errorMessage"
-        class="my-2"
-      />
-
-      <div
-        v-else-if="!players.length"
-        class="rounded-xl border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-700"
+      <AppAsyncState
+        :loading="pending"
+        :error="errorMessage ? { message: errorMessage } : null"
+        :empty="!players.length"
+        loading-text="جاري تحميل بيانات الفريق…"
+        error-title="تعذّر تحميل الفريق"
+        empty-message="لا يوجد لاعبون في هذا الفريق"
+        empty-icon="i-heroicons-user-group"
+        @retry="loadTeam"
       >
-        لا يوجد لاعبون في هذا الفريق
-      </div>
-
-      <div v-else class="flex flex-col gap-3 py-1">
-        <PlayerContactCard
-          v-for="player in players"
-          :key="player.id"
-          :player="player"
-        />
-      </div>
+        <div class="flex flex-col gap-3 py-1">
+          <PlayerContactCard
+            v-for="player in players"
+            :key="player.id"
+            :player="player"
+          />
+        </div>
+      </AppAsyncState>
     </template>
-
-    <template #footer>
-      <div class="flex w-full justify-end">
-        <UButton
-          label="إغلاق"
-          color="neutral"
-          variant="soft"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>

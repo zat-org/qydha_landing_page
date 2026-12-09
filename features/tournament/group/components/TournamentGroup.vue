@@ -110,7 +110,7 @@
 
     <!-- Loading State -->
     <div v-if="status === 'pending'" class="flex flex-col justify-center items-center py-16 gap-3">
-      <Loading />
+      <AppLoadingState size="lg" />
       <p class="text-sm text-gray-500 dark:text-gray-400">جاري تحميل مجموعات البطولة…</p>
     </div>
 
@@ -314,7 +314,7 @@
             />
             <template #fallback>
               <div class="flex justify-center items-center py-12">
-                <Loading />
+                <AppLoadingState size="lg" />
               </div>
             </template>
           </Suspense>
@@ -359,7 +359,7 @@
           />
           <template #fallback>
             <div class="flex justify-center items-center py-8">
-              <Loading />
+              <AppLoadingState size="lg" />
             </div>
           </template>
         </Suspense>
@@ -370,7 +370,6 @@
 
 <script lang="ts" setup>
 import GroupsHeader from "./GroupsHeader.vue";
-import Loading from "~/components/loading.vue";
 import GroupDetails from "./GroupDetails.vue";
 import RoundsGroupDetails from "./RoundsGroupDetails.vue";
 import { GroupState, GroupType, type Group } from "~/features/tournament/models/group";

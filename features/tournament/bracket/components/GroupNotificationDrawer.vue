@@ -1,17 +1,15 @@
 <template>
-  <UDrawer
+  <AppFormDrawer
     v-model:open="open"
-    direction="left"
-    :handle="false"
+    :submit-label="sendButtonLabel"
+    submit-icon="i-heroicons-paper-airplane"
+    :loading="isPending"
+    :disabled="!canSubmit"
     :ui="{
       content:
         'max-w-[min(100vw-1rem,100rem)] w-full border-gray-200/90 dark:border-gray-800 sm:max-w-3xl',
-      body: 'flex flex-col min-h-0 overflow-y-auto p-0',
-      header:
-        'border-b border-gray-200/90 bg-gray-50/50 dark:border-gray-800 dark:bg-gray-950/40',
-      footer:
-        'border-t border-gray-200/90 bg-gray-50/95 dark:border-gray-800 dark:bg-gray-950/50',
     }"
+    @submit="handleSubmit"
   >
     <template #header>
       <div class="space-y-3 p-3 text-start">
@@ -517,29 +515,7 @@
         </UForm>
       </div>
     </template>
-
-    <template #footer>
-      <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <UButton
-          color="neutral"
-          variant="soft"
-          label="إلغاء"
-          class="min-h-10"
-          :disabled="isPending"
-          @click="open = false"
-        />
-        <UButton
-          color="primary"
-          icon="i-heroicons-paper-airplane"
-          :label="sendButtonLabel"
-          class="min-h-10"
-          :loading="isPending"
-          :disabled="isPending || !canSubmit"
-          @click="handleSubmit"
-        />
-      </div>
-    </template>
-  </UDrawer>
+  </AppFormDrawer>
 </template>
 
 <script lang="ts" setup>
@@ -572,7 +548,7 @@ const props = defineProps<{
 }>();
 
 const open = ref(false);
-const toast = useToast();
+const appToast = useAppToast();
 const form = useTemplateRef("form");
 const fileInput = ref<HTMLInputElement>();
 const imageUrl = ref("");
@@ -905,19 +881,12 @@ async function handleSubmit() {
   try {
     await form.value?.validate();
   } catch {
-    toast.add({
-      title: "تحقق من البيانات",
-      description: "أكمل العنوان والنص قبل الإرسال",
-      color: "error",
-    });
+    appToast.error("تحقق من البيانات", "أكمل العنوان والنص قبل الإرسال");
     return;
   }
 
   if (targetMode.value === "selected" && selectedGroupIds.value.length === 0) {
-    toast.add({
-      title: "اختر مجموعة واحدة على الأقل",
-      color: "error",
-    });
+    appToast.error("اختر مجموعة واحدة على الأقل");
     return;
   }
 
@@ -942,23 +911,19 @@ async function handleSubmit() {
 
   if (sendReq.status.value === "success") {
     const count = sendReq.recipientCount.value ?? 0;
-    toast.add({
-      title: count === 0 ? "لا يوجد مستلمون" : "تم إرسال الإشعار",
-      description:
-        count === 0
-          ? "لا توجد فرق ظاهرة أو لاعبون مسجّلون في المجموعات المستهدفة"
-          : `تم الإرسال إلى ${count} لاعب`,
-      color: count === 0 ? "warning" : "success",
-    });
+    if (count === 0) {
+      appToast.warning(
+        "لا يوجد مستلمون",
+        "لا توجد فرق ظاهرة أو لاعبون مسجّلون في المجموعات المستهدفة",
+      );
+    } else {
+      appToast.success("تم إرسال الإشعار", `تم الإرسال إلى ${count} لاعب`);
+    }
     open.value = false;
     return;
   }
 
-  toast.add({
-    title: "تعذر إرسال الإشعار",
-    description: sendReq.error.value?.message ?? "حاول مرة أخرى",
-    color: "error",
-  });
+  appToast.error("تعذر إرسال الإشعار", sendReq.error.value?.message ?? "حاول مرة أخرى");
 }
 
 defineExpose({ open });

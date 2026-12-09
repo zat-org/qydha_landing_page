@@ -1,8 +1,12 @@
 <template>
-  <UModal
+  <AppFormModal
     v-model:open="isOpen"
     :title="mode === 'create' ? 'بنر جديد' : 'تعديل البنر'"
     :description="mode === 'create' ? 'أضف صورة ورابطًا اختياريًا' : 'حدّث الصورة أو الرابط'"
+    :submit-label="mode === 'create' ? APP_LABELS.add : APP_LABELS.save"
+    :loading="saving"
+    :disabled="mode === 'create' && !selectedFile"
+    @submit="submit"
   >
     <template #body>
       <div class="flex flex-col gap-4">
@@ -29,19 +33,7 @@
         </p>
       </div>
     </template>
-    <template #footer>
-      <div class="flex justify-between gap-2 w-full">
-        <UButton label="إلغاء" color="neutral" variant="soft" @click="close" />
-        <UButton
-          :label="mode === 'create' ? 'إضافة' : 'حفظ'"
-          color="primary"
-          :loading="saving"
-          :disabled="mode === 'create' && !selectedFile"
-          @click="submit"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -57,7 +49,7 @@ const props = withDefaults(
 
 const isOpen = defineModel<boolean>("open", { default: false })
 
-const toast = useToast()
+const appToast = useAppToast()
 const assets = useAssets()
 const createBannerREQ = await assets.createBanner()
 const updateBannerREQ = await assets.updateBanner()
@@ -135,15 +127,15 @@ const submit = async () => {
   const url = normalizedLink()
   if (props.mode === "create") {
     if (!selectedFile.value) {
-      toast.add({ title: "اختر ملف صورة", color: "warning" })
+      appToast.warning("اختر ملف صورة")
       return
     }
     await createBannerREQ.fetchREQ(selectedFile.value, url)
     if (createBannerREQ.status.value === "success") {
-      toast.add({ title: "تم إضافة البنر", color: "success" })
+      appToast.success("تم إضافة البنر")
       close()
     } else if (createBannerREQ.error.value) {
-      toast.add({ title: "فشل رفع البنر", color: "error" })
+      appToast.error("فشل رفع البنر")
     }
     return
   }
@@ -154,10 +146,10 @@ const submit = async () => {
     url,
   )
   if (updateBannerREQ.status.value === "success") {
-    toast.add({ title: "تم حفظ التعديلات", color: "success" })
+    appToast.success("تم حفظ التعديلات")
     close()
   } else if (updateBannerREQ.error.value) {
-    toast.add({ title: "تعذر حفظ التعديلات", color: "error" })
+    appToast.error("تعذر حفظ التعديلات")
   }
 }
 </script>

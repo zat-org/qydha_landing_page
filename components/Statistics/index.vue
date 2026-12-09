@@ -23,19 +23,12 @@
       </UButton>
     </header>
 
-    <div
+    <AppLoadingState
       v-if="pending && !data"
-      class="flex flex-col items-center justify-center py-16"
+      size="lg"
+      text="جاري تحميل الإحصائيات"
       role="status"
-    >
-      <UIcon
-        name="i-heroicons-arrow-path"
-        class="mb-4 h-12 w-12 animate-spin text-primary"
-      />
-      <p class="text-lg text-gray-600 dark:text-gray-400">
-        جاري تحميل الإحصائيات
-      </p>
-    </div>
+    />
 
     <div
       v-else-if="error"

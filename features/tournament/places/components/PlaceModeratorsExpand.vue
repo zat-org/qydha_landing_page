@@ -4,46 +4,29 @@
       <UBadge color="neutral" variant="soft" size="xs">
         {{ moderators.length }}
       </UBadge>
-      <UButton
+      <AppAddButton
         v-if="canMutate"
         label="اضافة مشرف"
         size="sm"
-        icon="material-symbols:add"
         @click="isDrawerOpen = true"
       />
     </div>
 
-    <div
-      v-if="getModeratorsREQ.pending.value"
-      class="flex items-center justify-center gap-2 py-8"
+    <AppAsyncState
+      :loading="getModeratorsREQ.pending.value"
+      :error="getModeratorsREQ.error.value"
+      error-title="تعذّر تحميل مشرفي المكان"
+      @retry="getModeratorsREQ.refresh()"
     >
-      <UIcon
-        name="i-heroicons-arrow-path"
-        class="size-6 animate-spin text-primary"
-      />
-      <p class="text-sm text-gray-500">جاري تحميل مشرفي المكان...</p>
-    </div>
-
-    <UAlert
-      v-else-if="getModeratorsREQ.error.value"
-      color="error"
-      variant="soft"
-      icon="i-heroicons-exclamation-triangle"
-      title="تعذّر تحميل مشرفي المكان"
-      :description="
-        getModeratorsREQ.error.value?.message || 'حدث خطأ أثناء التحميل'
-      "
-    />
-
+      <template #loading>
+        <AppLoadingState size="sm" text="جاري تحميل مشرفي المكان..." />
+      </template>
     <div
-      v-else
       class="overflow-x-auto rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
     >
       <UTable :data="moderators" :columns="cols" class="min-w-[320px]">
         <template #empty>
-          <p class="py-6 text-center text-sm text-gray-500">
-            لا يوجد مشرفون لهذا المكان
-          </p>
+          <AppEmptyState message="لا يوجد مشرفون لهذا المكان" compact />
         </template>
         <template #actions-cell="{ row }">
           <UButton
@@ -61,15 +44,16 @@
         </template>
       </UTable>
     </div>
+    </AppAsyncState>
 
-    <UDrawer
+    <AppFormDrawer
       v-model:open="isDrawerOpen"
       title="اضافة مشرف مكان"
       description="اضافة مشرف جديد لهذا المكان"
-      direction="left"
+      hide-footer
     >
-      <template #content>
-        <div class="min-w-[600px]">
+      <template #body>
+        <div class="p-4">
           <AddPlaceModeratorForm
             :tour-id="tourId"
             :place-id="placeId"
@@ -77,7 +61,7 @@
           />
         </div>
       </template>
-    </UDrawer>
+    </AppFormDrawer>
   </div>
 </template>
 
@@ -92,7 +76,7 @@ const props = defineProps<{
   canMutate?: boolean;
 }>();
 
-const toast = useToast();
+const appToast = useAppToast();
 const isDrawerOpen = ref(false);
 const deletingId = ref<string | null>(null);
 
@@ -115,20 +99,13 @@ const deleteModerator = async (row: PlaceModerator) => {
   deletingId.value = null;
 
   if (deleteREQ.status.value === "success") {
-    toast.add({
-      title: "تم حذف مشرف المكان بنجاح",
-      color: "success",
-      icon: "material-symbols:check",
-    });
+    appToast.success("تم حذف مشرف المكان بنجاح");
     return;
   }
 
-  toast.add({
-    title: "تعذّر حذف مشرف المكان",
-    description:
-      deleteREQ.error.value?.message || "حدث خطأ أثناء حذف مشرف المكان",
-    color: "error",
-    icon: "i-heroicons-exclamation-triangle",
-  });
+  appToast.error(
+    "تعذّر حذف مشرف المكان",
+    deleteREQ.error.value?.message || "حدث خطأ أثناء حذف مشرف المكان",
+  );
 };
 </script>

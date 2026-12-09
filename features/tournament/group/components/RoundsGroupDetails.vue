@@ -115,16 +115,19 @@
         </template>
 
         <!-- Loading -->
-        <div v-if="rounGroupDetailsREQ.pending.value && rounGroupDetailsREQ.data.value == null"
-            class="flex flex-col items-center justify-center gap-3 px-4 py-16">
-            <UIcon name="i-mdi-loading" class="size-10 animate-spin text-primary" />
-            <p class="text-sm text-gray-500 dark:text-gray-400">جاري تحميل الجولات…</p>
-        </div>
+        <AppLoadingState
+            v-if="rounGroupDetailsREQ.pending.value && rounGroupDetailsREQ.data.value == null"
+            size="lg"
+            text="جاري تحميل الجولات…"
+        />
 
-        <!-- Error -->
         <div v-else-if="rounGroupDetailsREQ.error.value" class="p-4 sm:p-6">
-            <UAlert color="error" variant="soft" icon="i-mdi-alert-circle-outline" title="تعذّر تحميل الجولات"
-                :description="rounGroupDetailsREQ.error.value.message" />
+            <AppErrorState
+                title="تعذّر تحميل الجولات"
+                :error="rounGroupDetailsREQ.error.value"
+                class="mb-0"
+                @retry="rounGroupDetailsREQ.refresh()"
+            />
         </div>
 
         <!-- Rounds table -->
@@ -294,18 +297,12 @@
             </div>
         </div>
 
-        <!-- Empty -->
-        <div v-else class="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
-            <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-100 dark:bg-gray-800/80">
-                <UIcon name="i-mdi-trophy-broken" class="size-9 text-gray-400" />
-            </span>
-            <div class="space-y-1">
-                <p class="text-base font-semibold text-gray-700 dark:text-gray-200">لا توجد جولات بعد</p>
-                <p class="max-w-sm text-sm text-gray-500 dark:text-gray-400">
-                    ستظهر الجولات هنا بعد إنشائها لهذه المجموعة.
-                </p>
-            </div>
-        </div>
+        <AppEmptyState
+            v-else
+            message="لا توجد جولات بعد"
+            description="ستظهر الجولات هنا بعد إنشائها لهذه المجموعة."
+            icon="i-mdi-trophy-broken"
+        />
     </UCard>
 
     <UpdateRoundDrawer
@@ -325,7 +322,6 @@
 </template>
 
 <script lang="ts" setup>
-import { ConfirmationModal } from "#components";
 import type { Group, RoundGroupDetails, Match } from "~/features/tournament/models/group";
 import { GroupState } from "~/features/tournament/models/group";
 import { formatDateTime } from "~/utils/formatDate";
@@ -363,9 +359,9 @@ const isQualificationGroup = computed(
     () => props.group.stageType === "Qualification" || props.group.type === "Qualification",
 );
 
-const canModify = computed(() => {
-    return authStore.isAdmin || authStore.permissions.includes("ModifyTournamentData");
-});
+const canModify = computed(() =>
+    authStore.can(PERMISSIONS.tournaments.update, { tournamentId: tour_id }),
+);
 
 const canManagePlaceMatch = computed(
     () => canModify.value || !!props.group.isRequesterPlaceModerator,
@@ -535,7 +531,7 @@ const openLevelGameSettingsDrawer = () => {
 const overlay = useOverlay();
 const matchDrawer = overlay.create(UpdateMatchDrawer);
 const editMatchModal = overlay.create(EditModal);
-const confirmationModal = overlay.create(ConfirmationModal);
+const { confirm } = useAppConfirm();
 
 const { MatchWithdraw, MatchReset, MatchBack } = useMatch();
 const matchWithdrawReq = MatchWithdraw();
@@ -574,10 +570,7 @@ const handleResetMatch = async (match: Match) => {
         toast.add({ title: "معرف لعبة قيدها غير متوفر", color: "error" });
         return;
     }
-    const instance = confirmationModal.open({
-        message: `هل أنت متأكد من إعادة ضبط هذه المباراة؟`,
-    });
-    if (await instance.result) {
+    if (await confirm("هل أنت متأكد من إعادة ضبط هذه المباراة؟")) {
         await matchResetReq.fetchREQ(match.qydhaGameId);
         if (matchResetReq.status.value === "success") {
             toast.add({ title: "تمت إعادة ضبط المباراة بنجاح", color: "success" });
@@ -600,10 +593,7 @@ const handleBackMatch = async (match: Match) => {
         toast.add({ title: "معرف لعبة قيدها غير متوفر", color: "error" });
         return;
     }
-    const instance = confirmationModal.open({
-        message: `هل أنت متأكد من مسح آخر مشتري لهذه المباراة؟`,
-    });
-    if (await instance.result) {
+    if (await confirm("هل أنت متأكد من مسح آخر مشتري لهذه المباراة؟")) {
         await matchBackReq.fetchREQ(match.qydhaGameId);
         if (matchBackReq.status.value === "success") {
             toast.add({ title: "تمت العودة بنجاح", color: "success" });
@@ -694,10 +684,7 @@ const handleStartQualGroup = async () => {
 };
 
 const handleResetQualGroup = async () => {
-    const instance = confirmationModal.open({
-        message: `هل أنت متأكد من إعادة ضبط المجموعة "${props.group.name}"؟`,
-    });
-    if (await instance.result) {
+    if (await confirm(`هل أنت متأكد من إعادة ضبط المجموعة "${props.group.name}"؟`)) {
         await resetQualReq.fetchREQ(tour_id, props.group.id);
         if (resetQualReq.status.value === "success") {
             toast.add({ title: "تمت إعادة ضبط المجموعة", color: "success" });
@@ -710,10 +697,7 @@ const handleResetQualGroup = async () => {
 };
 
 const handleFinishQualGroup = async () => {
-    const instance = confirmationModal.open({
-        message: `هل أنت متأكد من إنهاء المجموعة "${props.group.name}" واحتساب الفرق المتأهلة؟`,
-    });
-    if (await instance.result) {
+    if (await confirm(`هل أنت متأكد من إنهاء المجموعة "${props.group.name}" واحتساب الفرق المتأهلة؟`)) {
         await finishQualReq.fetchREQ(tour_id, props.group.id);
         if (finishQualReq.status.value === "success") {
             toast.add({ title: "تم إنهاء المجموعة بنجاح", color: "success" });
@@ -726,10 +710,7 @@ const handleFinishQualGroup = async () => {
 };
 
 const handleResumeQualGroup = async () => {
-    const instance = confirmationModal.open({
-        message: `هل أنت متأكد من استئناف المجموعة "${props.group.name}"؟ سيتم إلغاء سجلات الفرق المتأهلة السابقة لهذه المجموعة.`,
-    });
-    if (await instance.result) {
+    if (await confirm(`هل أنت متأكد من استئناف المجموعة "${props.group.name}"؟ سيتم إلغاء سجلات الفرق المتأهلة السابقة لهذه المجموعة.`)) {
         await resumeQualReq.fetchREQ(tour_id, props.group.id);
         if (resumeQualReq.status.value === "success") {
             toast.add({ title: "تم استئناف المجموعة بنجاح", color: "success" });

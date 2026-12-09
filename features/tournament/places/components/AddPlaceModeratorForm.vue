@@ -13,10 +13,14 @@
       </UFormField>
     </UForm>
     <template #footer>
-      <div class="flex justify-between">
-        <UButton label="اضافة" @click="formRef?.submit()" />
-        <UButton label="اغلاق" color="error" @click="emit('close')" />
-      </div>
+      <AppFormActions
+        :submit-label="APP_LABELS.add"
+        :submit-icon="APP_ICONS.add"
+        :cancel-label="APP_LABELS.close"
+        :loading="addREQ.status.value === 'pending'"
+        @submit="formRef?.submit()"
+        @cancel="emit('close')"
+      />
     </template>
   </UCard>
 </template>
@@ -32,15 +36,13 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const addREQ = usePlaceModeratorsApi().addPlaceModerator();
 const formRef = ref();
 const authStore = useMyAuthStore();
 
-const canPickUserFromList = computed(
-  () =>
-    !!authStore.user?.user.roles?.includes("SuperAdmin") ||
-    !!authStore.user?.user.roles?.includes("StaffAdmin"),
+const canPickUserFromList = computed(() =>
+  authStore.can(PERMISSIONS.users.read),
 );
 
 const schema = object({
@@ -54,11 +56,7 @@ const onSubmit = async () => {
 
   if (addREQ.status.value == "success") {
     emit("close");
-    toast.add({
-      title: "تم اضافة مشرف المكان بنجاح",
-      color: "success",
-      icon: "material-symbols:check",
-    });
+    appToast.success("تم اضافة مشرف المكان بنجاح");
   } else if (addREQ.status.value == "error") {
     if (addREQ.error.value?.statusCode == 404) {
       formRef.value!.setErrors([

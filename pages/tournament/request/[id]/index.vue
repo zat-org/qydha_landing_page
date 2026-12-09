@@ -6,8 +6,8 @@ import TournamentRequestSingle from '~/features/tournament/request/components/To
 const route = useRoute()
 const id = route.params.id.toString()
 definePageMeta({
-    middleware: ['auth', 'role'],
-    requiredRoles: ['StaffAdmin', 'SuperAdmin', 'Organizer'],
+    middleware: ['auth', 'permission'],
+    permissions: ["tournamentRequests:read"],
 });
 
 useHead({

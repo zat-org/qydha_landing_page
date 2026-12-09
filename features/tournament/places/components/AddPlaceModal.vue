@@ -1,8 +1,12 @@
 <template>
-  <UModal
+  <AppFormModal
     title="إضافة مكان تصفيات"
-    prevent-close
     description="سيُنشأ مكان تصفيات وتُضاف طاولاته تلقائياً"
+    :submit-label="APP_LABELS.add"
+    :submit-icon="APP_ICONS.add"
+    :loading="AddREQ.status.value === 'pending'"
+    @submit="formRef?.submit()"
+    @close="emit('close')"
   >
     <template #body>
       <UForm
@@ -22,25 +26,7 @@
         />
       </UForm>
     </template>
-    <template #footer>
-      <div class="flex gap-2 justify-between items-center">
-        <UButton
-          label="إضافة"
-          color="primary"
-          icon="i-heroicons-plus-circle"
-          :loading="AddREQ.status.value === 'pending'"
-          @click="formRef?.submit()"
-        />
-        <UButton
-          label="إلغاء"
-          color="error"
-          variant="soft"
-          :disabled="AddREQ.status.value === 'pending'"
-          @click="emit('close')"
-        />
-      </div>
-    </template>
-  </UModal>
+  </AppFormModal>
 </template>
 
 <script lang="ts" setup>
@@ -54,7 +40,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(["close"]);
-const toast = useToast();
+const appToast = useAppToast();
 const formRef = ref<{ submit: () => void }>();
 const state = reactive(createEmptyTournamentPlace());
 
@@ -94,20 +80,10 @@ const AddREQ = useTournamentPlacesApi().addPlace();
 const onSubmit = async () => {
   await AddREQ.fetchREQ(props.tourId, { ...state });
   if (AddREQ.status.value === "success") {
-    toast.add({
-      title: "تمت الإضافة بنجاح",
-      description: `تم إضافة المكان "${state.locationDescription}"`,
-      color: "success",
-      icon: "i-heroicons-check-circle",
-    });
+    appToast.success("تمت الإضافة بنجاح", `تم إضافة المكان "${state.locationDescription}"`);
     emit("close");
   } else if (AddREQ.status.value === "error") {
-    toast.add({
-      title: "خطأ في الإضافة",
-      description: AddREQ.error.value?.message || "حدث خطأ أثناء إضافة المكان",
-      color: "error",
-      icon: "i-heroicons-exclamation-triangle",
-    });
+    appToast.error("خطأ في الإضافة", AddREQ.error.value?.message || "حدث خطأ أثناء إضافة المكان");
   }
 };
 </script>
