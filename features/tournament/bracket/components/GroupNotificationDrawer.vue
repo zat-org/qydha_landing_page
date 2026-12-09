@@ -923,7 +923,7 @@ async function handleSubmit() {
     return;
   }
 
-  appToast.error("تعذر إرسال الإشعار", sendReq.error.value?.message ?? "حاول مرة أخرى");
+  appToast.error("تعذر إرسال الإشعار", toErrorMessage(sendReq.error.value, "حاول مرة أخرى"));
 }
 
 defineExpose({ open });

@@ -253,7 +253,7 @@ const onSubmit = async () => {
         //     choicesREQ.value = getUpdateChoicesForMatch(tour_id, matchId);
         // }
     } else if (updateREQ.error.value) {
-        appToast.error("خطأ في التحديث", updateREQ.error.value.message || "حدث خطأ أثناء التحديث");
+        appToast.error("خطأ في التحديث", toErrorMessage(updateREQ.error.value, "حدث خطأ أثناء التحديث"));
     }
 };
 

@@ -29,7 +29,7 @@
           color="error"
           variant="soft"
           icon="i-heroicons-exclamation-triangle"
-          :description="UpdateREQ.error.value?.message || 'حدث خطأ أثناء تحديث الطاولة'"
+          :description="toErrorMessage(UpdateREQ.error.value, 'حدث خطأ أثناء تحديث الطاولة')"
         />
       </UForm>
     </template>
@@ -66,7 +66,7 @@ const onSubmit = async () => {
     appToast.success('تم التحديث بنجاح', `تم تحديث الطاولة "${state.name}" بنجاح`)
     emit('close')
   } else if (UpdateREQ.status.value === "error") {
-    appToast.error('خطأ في التحديث', UpdateREQ.error.value?.message || 'حدث خطأ أثناء تحديث الطاولة')
+    appToast.error('خطأ في التحديث', toErrorMessage(UpdateREQ.error.value, 'حدث خطأ أثناء تحديث الطاولة'))
   }
 }
 </script>

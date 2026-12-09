@@ -38,7 +38,7 @@
           color="error"
           variant="soft"
           icon="i-heroicons-exclamation-triangle"
-          :description="AddREQ.error.value?.message || 'حدث خطأ أثناء إضافة اللاعب'"
+          :description="toErrorMessage(AddREQ.error.value, 'حدث خطأ أثناء إضافة اللاعب')"
         />
       </UForm>
     </template>
@@ -102,7 +102,7 @@ const onSubmit = async () => {
     appToast.success("تمت الإضافة بنجاح", `تمت إضافة اللاعب "${state.name.trim()}"`);
     emit("close");
   } else if (AddREQ.status.value === "error") {
-    appToast.error("خطأ في الإضافة", AddREQ.error.value?.message || "حدث خطأ أثناء إضافة اللاعب");
+    appToast.error("خطأ في الإضافة", toErrorMessage(AddREQ.error.value, "حدث خطأ أثناء إضافة اللاعب"));
   }
 };
 </script>

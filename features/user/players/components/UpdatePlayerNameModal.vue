@@ -22,7 +22,7 @@
           color="error"
           variant="soft"
           icon="i-heroicons-exclamation-triangle"
-          :description="UpdateREQ.error.value?.message || 'حدث خطأ أثناء تحديث الاسم'"
+          :description="toErrorMessage(UpdateREQ.error.value, 'حدث خطأ أثناء تحديث الاسم')"
         />
       </UForm>
     </template>
@@ -61,7 +61,7 @@ const onSubmit = async () => {
     appToast.success("تم التحديث بنجاح");
     emit("close");
   } else if (UpdateREQ.status.value === "error") {
-    appToast.error("خطأ في التحديث", UpdateREQ.error.value?.message || "حدث خطأ أثناء تحديث الاسم");
+    appToast.error("خطأ في التحديث", toErrorMessage(UpdateREQ.error.value, "حدث خطأ أثناء تحديث الاسم"));
   }
 };
 </script>

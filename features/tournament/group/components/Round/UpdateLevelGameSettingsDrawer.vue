@@ -300,8 +300,7 @@ const handleSubmit = async () => {
       return;
     }
 
-    appToast.error("خطأ في التحديث", updateLevelREQ.error.value?.message ||
-        "حدث خطأ أثناء تحديث إعدادات المستوى");
+    appToast.error("خطأ في التحديث", toErrorMessage(updateLevelREQ.error.value, "حدث خطأ أثناء تحديث إعدادات المستوى"));
   } catch (error) {
     console.error("Validation error:", error);
     appToast.error("خطأ في التحقق", "يرجى التحقق من البيانات المدخلة");

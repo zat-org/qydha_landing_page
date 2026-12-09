@@ -105,7 +105,7 @@ const deleteModerator = async (row: PlaceModerator) => {
 
   appToast.error(
     "تعذّر حذف مشرف المكان",
-    deleteREQ.error.value?.message || "حدث خطأ أثناء حذف مشرف المكان",
+    toErrorMessage(deleteREQ.error.value, "حدث خطأ أثناء حذف مشرف المكان"),
   );
 };
 </script>

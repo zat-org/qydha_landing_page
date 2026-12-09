@@ -35,7 +35,7 @@
           color="error"
           variant="soft"
           icon="i-heroicons-exclamation-triangle"
-          :description="UpdateREQ.error.value?.message || 'حدث خطأ أثناء تحديث الصورة'"
+          :description="toErrorMessage(UpdateREQ.error.value, 'حدث خطأ أثناء تحديث الصورة')"
         />
       </UForm>
     </template>
@@ -88,7 +88,7 @@ const onSubmit = async () => {
     appToast.success("تم تحديث الصورة");
     emit("close");
   } else if (UpdateREQ.status.value === "error") {
-    appToast.error("خطأ في التحديث", UpdateREQ.error.value?.message || "حدث خطأ أثناء تحديث الصورة");
+    appToast.error("خطأ في التحديث", toErrorMessage(UpdateREQ.error.value, "حدث خطأ أثناء تحديث الصورة"));
   }
 };
 </script>

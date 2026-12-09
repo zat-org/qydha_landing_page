@@ -123,8 +123,7 @@ const handleSubmit = async () => {
       open.value = false;
       emit("updated");
     } else if (updateRoundREQ.error.value) {
-      appToast.error("خطأ في التحديث", updateRoundREQ.error.value.message ||
-          "حدث خطأ أثناء تحديث الروند");
+      appToast.error("خطأ في التحديث", toErrorMessage(updateRoundREQ.error.value, "حدث خطأ أثناء تحديث الروند"));
     }
   } catch (error) {
     console.error("Validation error:", error);

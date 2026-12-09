@@ -22,7 +22,7 @@
           color="error"
           variant="soft"
           icon="i-heroicons-exclamation-triangle"
-          :description="AddREQ.error.value?.message || 'حدث خطأ أثناء إضافة المكان'"
+          :description="toErrorMessage(AddREQ.error.value, 'حدث خطأ أثناء إضافة المكان')"
         />
       </UForm>
     </template>
@@ -83,7 +83,7 @@ const onSubmit = async () => {
     appToast.success("تمت الإضافة بنجاح", `تم إضافة المكان "${state.locationDescription}"`);
     emit("close");
   } else if (AddREQ.status.value === "error") {
-    appToast.error("خطأ في الإضافة", AddREQ.error.value?.message || "حدث خطأ أثناء إضافة المكان");
+    appToast.error("خطأ في الإضافة", toErrorMessage(AddREQ.error.value, "حدث خطأ أثناء إضافة المكان"));
   }
 };
 </script>

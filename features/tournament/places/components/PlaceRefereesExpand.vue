@@ -109,8 +109,7 @@ const deleteReferee = async (row: IRefre) => {
 
   appToast.error(
     "تعذّر حذف الحكم",
-    deleteREQ.error.value?.message ||
-      "لا يمكن حذف الحكم وهو مرتبط بمباراة في هذا المكان",
+    toErrorMessage(deleteREQ.error.value, "لا يمكن حذف الحكم وهو مرتبط بمباراة في هذا المكان"),
   );
 };
 </script>

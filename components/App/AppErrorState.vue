@@ -33,7 +33,6 @@ const emit = defineEmits<{ retry: [] }>();
 
 const message = computed(() => {
   if (props.description) return props.description;
-  const err = props.error as { message?: string } | null | undefined;
-  return err?.message || APP_LABELS.loadError;
+  return toErrorMessage(props.error, APP_LABELS.loadError);
 });
 </script>

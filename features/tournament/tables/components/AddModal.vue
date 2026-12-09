@@ -30,7 +30,7 @@
           color="error"
           variant="soft"
           icon="i-heroicons-exclamation-triangle"
-          :description="AddREQ.error.value?.message || 'حدث خطأ أثناء إضافة الطاولة'"
+          :description="toErrorMessage(AddREQ.error.value, 'حدث خطأ أثناء إضافة الطاولة')"
         />
       </UForm>
     </template>
@@ -75,7 +75,7 @@ const onSubmit = async () => {
     state.name = ""
     emit('close')
   } else if (AddREQ.status.value === "error") {
-    appToast.error('خطأ في الإضافة', AddREQ.error.value?.message || 'حدث خطأ أثناء إضافة الطاولة')
+    appToast.error('خطأ في الإضافة', toErrorMessage(AddREQ.error.value, 'حدث خطأ أثناء إضافة الطاولة'))
   }
 }
 </script>

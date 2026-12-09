@@ -72,7 +72,7 @@
 
         <div v-else-if="groupDetailREQ.error.value" class="flex flex-1 items-center p-4 sm:p-6">
             <UAlert class="w-full" color="error" variant="soft" icon="i-mdi-alert-circle-outline"
-                title="تعذّر تحميل تفاصيل المجموعة" :description="groupDetailREQ.error.value.message" />
+                title="تعذّر تحميل تفاصيل المجموعة" :description="toErrorMessage(groupDetailREQ.error.value)" />
         </div>
 
         <div v-else-if="groupDetails" class="flex min-h-0 flex-1 flex-col">
