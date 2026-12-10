@@ -46,8 +46,21 @@
                         <div
                             class="absolute inset-0 bg-gradient-to-br from-primary-400/20 to-primary-600/20 dark:from-primary-400/10 dark:to-primary-600/10 rounded-full blur-3xl">
                         </div>
-                        <img src="@/assets/images/home_page-portrait.jpeg" class="h-96 relative z-10 hover-scale"
-                            alt="Qydha App Preview">
+                        <div
+                            class="relative z-10 w-[190px] rounded-[2.25rem] bg-gray-900 p-2 shadow-2xl ring-1 ring-gray-700/60 dark:ring-gray-600 hover-scale">
+                            <span class="absolute -left-[3px] top-20 h-7 w-[3px] rounded-l bg-gray-800"></span>
+                            <span class="absolute -left-[3px] top-30 h-10 w-[3px] rounded-l bg-gray-800"></span>
+                            <span class="absolute -right-[3px] top-26 h-14 w-[3px] rounded-r bg-gray-800"></span>
+
+                            <div class="relative overflow-hidden rounded-[1.85rem] bg-black aspect-[1170/2532]">
+                                <span
+                                    class="absolute top-1.5 left-1/2 -translate-x-1/2 z-10 h-4 w-16 rounded-full bg-black"></span>
+                                <img src="@/assets/images/home_page-portrait.jpeg" width="1170" height="2532"
+                                    loading="lazy" decoding="async"
+                                    class="h-full w-full object-cover object-top dark:brightness-90"
+                                    alt="Qydha App Preview">
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

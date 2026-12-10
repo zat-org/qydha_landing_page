@@ -17,22 +17,28 @@
               <NuxtLink :to="link.href" class="text-sm font-medium">{{ link.text }}</NuxtLink>
         </li>
       </ul>
-<div class="flex flex-col items-center space-y-4">
-  <div class="flex flex-wrap justify-center gap-3">
-    <UFieldGroup size="sm" orientation="horizontal" class="bg-white dark:bg-white/10 backdrop-blur-sm">
-      <UBadge  color="neutral" class="text-gray-700 dark:text-gray-300" label="customer-support@qydha.com" />
-      <UButton icon="i-heroicons-envelope" color="primary" to="mailto:customer-support@qydha.com" />
-</UFieldGroup>
+        <div class="flex w-full flex-col sm:flex-row sm:flex-wrap justify-center items-stretch sm:items-center gap-3 max-w-xs sm:max-w-none">
+          <a
+            :href="`mailto:${email}`"
+            class="group flex items-center justify-between sm:justify-start gap-3 rounded-xl border border-gray-200 bg-white ps-4 pe-1 py-1 shadow-sm transition-colors duration-300 hover:border-amber-400 dark:border-gray-700 dark:bg-gray-800/60 dark:hover:border-amber-500/60"
+          >
+            <span dir="ltr" class="truncate text-sm font-medium text-gray-700 dark:text-gray-200">{{ email }}</span>
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white transition-colors group-hover:bg-amber-600 dark:bg-amber-500/90 dark:group-hover:bg-amber-500">
+              <UIcon name="i-heroicons-envelope" class="h-4 w-4" />
+            </span>
+          </a>
 
-    <UFieldGroup size="sm"  orientation="horizontal" class="bg-white flex  dark:bg-white/10 backdrop-blur-sm">
-      <UBadge  color="neutral" class="text-gray-700 dark:text-gray-300" >
-        <p dir="ltr">{{ phonenumber }}</p>
-      </UBadge>
-      <UButton icon="i-heroicons-phone" color="primary" @click="sendMessage" />
-</UFieldGroup>
-</div>
-<p class="text-center text-sm text-gray-500 dark:text-gray-400">OSAMA ABDULLAH MOHAMMED </p>
-</div>
+          <button
+            type="button"
+            class="group flex items-center justify-between sm:justify-start gap-3 rounded-xl border border-gray-200 bg-white ps-4 pe-1 py-1 shadow-sm transition-colors duration-300 hover:border-amber-400 dark:border-gray-700 dark:bg-gray-800/60 dark:hover:border-amber-500/60"
+            @click="sendMessage"
+          >
+            <span dir="ltr" class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ phonenumber }}</span>
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white transition-colors group-hover:bg-amber-600 dark:bg-amber-500/90 dark:group-hover:bg-amber-500">
+              <UIcon name="i-heroicons-phone" class="h-4 w-4" />
+            </span>
+          </button>
+        </div>
     </div>
 
         <!-- Social Media -->
@@ -68,6 +74,7 @@ const links = [
   { text: "سياسة الخصوصية", href: "/privacy-policy" },
 ];
 
+const email = "customer-support@qydha.com";
 const phonenumber = "+966508253266";
 const sendMessage = () => {
   const url = `https://wa.me/${phonenumber}`;

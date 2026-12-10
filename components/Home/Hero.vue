@@ -110,41 +110,48 @@
       <div class="hidden lg:block w-1/2 relative">
         <div class="flex justify-center items-center h-full w-full">
           <div class="relative h-[600px] w-[360px]">
-            <!-- Phone frame -->
-            <div class="absolute inset-0 rounded-5xl"></div>
+            <div
+              v-for="phone in phones"
+              :key="phone.src"
+              class="absolute"
+              :class="phone.position"
+            >
+              <div
+                class="phone-frame relative rounded-[2.75rem] bg-gray-900 p-2.5 shadow-2xl ring-1 ring-gray-700/60 dark:ring-gray-600 hover-scale"
+                :class="phone.width"
+              >
+                <!-- Side buttons -->
+                <span
+                  class="absolute -left-[3px] top-24 h-8 w-[3px] rounded-l bg-gray-800"
+                ></span>
+                <span
+                  class="absolute -left-[3px] top-36 h-12 w-[3px] rounded-l bg-gray-800"
+                ></span>
+                <span
+                  class="absolute -right-[3px] top-32 h-16 w-[3px] rounded-r bg-gray-800"
+                ></span>
 
-            <!-- Main center image -->
-            <img
-              src="@/assets/images/home_page-portrait.jpeg"
-              alt="تطبيق قيدها"
-              width="360"
-              height="550"
-              fetchpriority="high"
-              decoding="async"
-              class="absolute h-[550px] rounded-5xl shadow-xl dark:shadow-gray-800/50 top-0 left-1/2 -translate-x-1/2 dark:brightness-90 z-20 hover-scale"
-            />
-
-            <!-- Right diagonal image -->
-            <img
-              src="@/assets/images/baloot_page-portrait.jpeg"
-              alt=""
-              width="360"
-              height="500"
-              loading="lazy"
-              decoding="async"
-              class="absolute h-[500px] rounded-5xl shadow-xl dark:shadow-gray-800/50 top-1/2 -translate-y-1/2 right-0 translate-x-1/4 rotate-15 dark:brightness-90 z-10 hover-scale"
-            />
-
-            <!-- Left diagonal image -->
-            <img
-              src="@/assets/images/subscription_page-portrait.jpeg"
-              alt=""
-              width="360"
-              height="500"
-              loading="lazy"
-              decoding="async"
-              class="absolute h-[500px] rounded-5xl shadow-xl dark:shadow-gray-800/50 top-1/2 -translate-y-1/2 left-0 -translate-x-1/4 rotate-[-15deg] dark:brightness-90 z-10 hover-scale"
-            />
+                <!-- Screen -->
+                <div
+                  class="relative overflow-hidden rounded-[2.25rem] bg-black aspect-[1170/2532]"
+                >
+                  <!-- Dynamic island -->
+                  <span
+                    class="absolute top-2 left-1/2 -translate-x-1/2 z-10 h-5 w-20 rounded-full bg-black"
+                  ></span>
+                  <img
+                    :src="phone.src"
+                    :alt="phone.alt"
+                    width="1170"
+                    height="2532"
+                    :loading="phone.main ? 'eager' : 'lazy'"
+                    :fetchpriority="phone.main ? 'high' : 'auto'"
+                    decoding="async"
+                    class="h-full w-full object-cover object-top dark:brightness-90"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -153,7 +160,35 @@
 </template>
 
 <script setup lang="ts">
-// Pure Tailwind CSS - no custom styles needed!
+import homeImg from "~/assets/images/home_page-portrait.jpeg";
+import balootImg from "~/assets/images/baloot_page-portrait.jpeg";
+import subscriptionImg from "~/assets/images/subscription_page-portrait.jpeg";
+
+const phones = [
+  {
+    src: balootImg,
+    alt: "",
+    width: "w-[230px]",
+    position:
+      "top-1/2 right-0 -translate-y-1/2 translate-x-1/3 rotate-15 z-10",
+    main: false,
+  },
+  {
+    src: subscriptionImg,
+    alt: "",
+    width: "w-[230px]",
+    position:
+      "top-1/2 left-0 -translate-y-1/2 -translate-x-1/3 rotate-[-15deg] z-10",
+    main: false,
+  },
+  {
+    src: homeImg,
+    alt: "تطبيق قيدها",
+    width: "w-[270px]",
+    position: "top-0 left-1/2 -translate-x-1/2 z-20",
+    main: true,
+  },
+];
 </script>
 
 <style scoped>
@@ -187,6 +222,12 @@
 
 .animate-bounce-slow {
   animation: bounce-slow 2s ease-in-out infinite;
+}
+
+.phone-frame {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+    0 25px 50px -12px rgba(0, 0, 0, 0.45);
 }
 
 .delay-300 {
