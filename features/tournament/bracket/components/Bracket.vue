@@ -53,6 +53,10 @@ const { matchesTree, loserMatches, games, myMatchId, myMatchFocusNonce } =
 let flow: VueFlowStore | null = null;
 let lastHandledFocusNonce = 0;
 
+const allMatches = computed(
+  () => tourStore.selectedGroup?.matches ?? [],
+);
+
 const direction = computed(() => {
   return ((props.group.type.toLowerCase() == "final" && games.value.length > 32) || (loserMatches.value?.length && loserMatches.value.length > 0))
     ? "LRC"
@@ -68,6 +72,7 @@ const OrderedNodes = computed(() => {
     loserMatches.value,
     direction.value,
     props.obsMode,
+    allMatches.value,
   );
 
   if (!props.obsMode) return layout;

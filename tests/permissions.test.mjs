@@ -15,6 +15,8 @@ test("roles resolve to their mapped permissions", () => {
 
   const superAdmin = resolveRolePermissions(["SuperAdmin"]);
   assert.ok(hasPermission(superAdmin, P.serviceAccounts.manage));
+  assert.ok(hasPermission(superAdmin, P.fatwat.manage));
+  assert.ok(!hasPermission(staff, P.fatwat.manage));
 
   const organizer = resolveRolePermissions(["Organizer"]);
   assert.ok(hasPermission(organizer, P.tournamentRequests.create));

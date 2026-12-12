@@ -42,6 +42,7 @@ export const PERMISSIONS = {
   codes: { manage: "codes:manage" },
   notifications: { send: "notifications:send" },
   assets: { manage: "assets:manage" },
+  fatwat: { manage: "fatwat:manage" },
 } as const;
 
 type Leaves<T> = T extends string ? T : { [K in keyof T]: Leaves<T[K]> }[keyof T];
@@ -107,7 +108,11 @@ const STAFF_ADMIN_PERMISSIONS: Permission[] = [
 ];
 
 export const ROLE_PERMISSIONS: Record<AppRole, PermissionPattern[]> = {
-  SuperAdmin: [...STAFF_ADMIN_PERMISSIONS, P.serviceAccounts.manage],
+  SuperAdmin: [
+    ...STAFF_ADMIN_PERMISSIONS,
+    P.serviceAccounts.manage,
+    P.fatwat.manage,
+  ],
   StaffAdmin: STAFF_ADMIN_PERMISSIONS,
   Organizer: ORGANIZER_PERMISSIONS,
   Streamer: [P.stream.read, P.players.manage],

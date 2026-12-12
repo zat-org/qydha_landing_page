@@ -9,13 +9,24 @@ interface GraphData {
   edges: Edge<any, any, string>[];
 }
 
+function resolveQualifyChild(
+  match: Match,
+  side: "us" | "them",
+  byId: Map<string, Match>,
+): Match | undefined {
+  const id =
+    side === "us" ? match.matchQualifyUsTeamId : match.matchQualifyThemTeamId;
+  if (!id) return undefined;
+  return byId.get(String(id)) ?? undefined;
+}
+
 export function useLayout() {
   const CreateDagreGraph = (direction: GraphDirection, obsMode = false) => {
     const dagreGraph = new dagre.graphlib.Graph();
     dagreGraph.setDefaultEdgeLabel(() => ({}));
     dagreGraph.setGraph({
       rankdir: direction,
-      nodesep: obsMode ? 35:   10,
+      nodesep: obsMode ? 35 : 10,
     });
     return dagreGraph;
   };
@@ -25,15 +36,24 @@ export function useLayout() {
     loserMatches: Match[],
     direction: GraphDirection,
     obsMode = false,
+    allMatches: Match[] = [],
   ) {
     const nodeWidth = obsMode ? 800 : 460;
     const nodeHeight = obsMode ? 120 : 100;
     let graphData: GraphData = { nodes: [], edges: [] };
     let dagreGraph = CreateDagreGraph("LR", obsMode);
 
+    // Prefer the flat list (API payload). Fall back to heads/losers so
+    // nested object links are not required for the bracket to expand.
+    const catalog =
+      allMatches.length > 0
+        ? allMatches
+        : [...matchesHeads, ...loserMatches];
+    const byId = new Map(catalog.map((m) => [String(m.id), m]));
+
     const createMatchEdge = (
       sourceId: string | number,
-      targetId: string | number
+      targetId: string | number,
     ): Edge<any, any, string> => {
       let edge = {
         id: `${sourceId.toString()} => ${targetId.toString()}`,
@@ -47,7 +67,7 @@ export function useLayout() {
 
     const createMatchNode = (
       match: Match,
-      isInUsTree: boolean = false
+      isInUsTree: boolean = false,
     ): Node<any, any, string> => {
       let node = {
         id: match.id.toString(),
@@ -70,20 +90,35 @@ export function useLayout() {
       });
       return node;
     };
+
+    const hasNode = (id: string | number) =>
+      graphData.nodes.some((n) => n.id === String(id));
+
     if (direction === "LR")
       matchesHeads.forEach((head) => {
         let matches: Match[] = [head];
+        const seen = new Set<string>();
         while (matches.length > 0) {
           let match = matches.pop();
           if (!match) break;
+          const matchId = String(match.id);
+          if (seen.has(matchId)) continue;
+          seen.add(matchId);
           createMatchNode(match);
-          if (match.matchQualifyThemTeam) {
-            matches.push(match.matchQualifyThemTeam);
-            createMatchEdge(match.matchQualifyThemTeam.id, match.id);
+
+          const themChild =
+            resolveQualifyChild(match, "them", byId) ??
+            match.matchQualifyThemTeam;
+          const usChild =
+            resolveQualifyChild(match, "us", byId) ?? match.matchQualifyUsTeam;
+
+          if (themChild) {
+            matches.push(themChild);
+            createMatchEdge(themChild.id, match.id);
           }
-          if (match.matchQualifyUsTeam) {
-            matches.push(match.matchQualifyUsTeam);
-            createMatchEdge(match.matchQualifyUsTeam.id, match.id);
+          if (usChild) {
+            matches.push(usChild);
+            createMatchEdge(usChild.id, match.id);
           }
         }
       });
@@ -92,48 +127,70 @@ export function useLayout() {
         createMatchNode(head);
 
         let matches: Match[] = [];
-        if (head.matchQualifyThemTeam) {
-          createMatchEdge(head.matchQualifyThemTeam.id, head.id);
-          if (
-            !graphData.nodes.find(
-              (m) => m.id === head.matchQualifyThemTeam!.id.toString()
-            )
-          ) {
-            matches.push(head.matchQualifyThemTeam);
+        const themChild =
+          resolveQualifyChild(head, "them", byId) ?? head.matchQualifyThemTeam;
+        if (themChild) {
+          createMatchEdge(themChild.id, head.id);
+          if (!hasNode(themChild.id)) {
+            matches.push(themChild);
+            const seen = new Set<string>();
             while (matches.length > 0) {
               let match = matches.pop();
               if (!match) break;
+              const matchId = String(match.id);
+              if (seen.has(matchId)) continue;
+              seen.add(matchId);
               createMatchNode(match);
-              if (match.matchQualifyThemTeam) {
-                matches.push(match.matchQualifyThemTeam);
-                createMatchEdge(match.matchQualifyThemTeam.id, match.id);
+
+              const nextThem =
+                resolveQualifyChild(match, "them", byId) ??
+                match.matchQualifyThemTeam;
+              const nextUs =
+                resolveQualifyChild(match, "us", byId) ??
+                match.matchQualifyUsTeam;
+
+              if (nextThem) {
+                matches.push(nextThem);
+                createMatchEdge(nextThem.id, match.id);
               }
-              if (match.matchQualifyUsTeam) {
-                matches.push(match.matchQualifyUsTeam);
-                createMatchEdge(match.matchQualifyUsTeam.id, match.id);
+              if (nextUs) {
+                matches.push(nextUs);
+                createMatchEdge(nextUs.id, match.id);
               }
             }
           }
         }
-        if (head.matchQualifyUsTeam) {
-          createMatchEdge(head.id, head.matchQualifyUsTeam.id);
-          if (
-            !graphData.nodes.find(
-              (m) => m.id === head.matchQualifyUsTeam!.id.toString()
-            )
-          ) {
-            matches.push(head.matchQualifyUsTeam);
+
+        matches = [];
+        const usChild =
+          resolveQualifyChild(head, "us", byId) ?? head.matchQualifyUsTeam;
+        if (usChild) {
+          createMatchEdge(head.id, usChild.id);
+          if (!hasNode(usChild.id)) {
+            matches.push(usChild);
+            const seen = new Set<string>();
             while (matches.length > 0) {
               let match = matches.pop();
               if (!match) break;
+              const matchId = String(match.id);
+              if (seen.has(matchId)) continue;
+              seen.add(matchId);
               createMatchNode(match, true);
-              if (match.matchQualifyThemTeam) {
-                matches.push(match.matchQualifyThemTeam);
-                createMatchEdge(match.id, match.matchQualifyThemTeam.id);
+
+              const nextThem =
+                resolveQualifyChild(match, "them", byId) ??
+                match.matchQualifyThemTeam;
+              const nextUs =
+                resolveQualifyChild(match, "us", byId) ??
+                match.matchQualifyUsTeam;
+
+              if (nextThem) {
+                matches.push(nextThem);
+                createMatchEdge(match.id, nextThem.id);
               }
-              if (match.matchQualifyUsTeam) {
-                matches.push(match.matchQualifyUsTeam);
-                createMatchEdge(match.id, match.matchQualifyUsTeam.id);
+              if (nextUs) {
+                matches.push(nextUs);
+                createMatchEdge(match.id, nextUs.id);
               }
             }
           }
@@ -151,7 +208,10 @@ export function useLayout() {
         const nodeWithPosition = dagreGraph.node(node.id);
         return {
           ...node,
-          position: { x: nodeWithPosition.x, y: nodeWithPosition.y },
+          position: {
+            x: nodeWithPosition?.x ?? 0,
+            y: nodeWithPosition?.y ?? 0,
+          },
         };
       }),
       edges: graphData.edges,

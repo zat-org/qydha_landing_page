@@ -183,6 +183,9 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
   ) => {
     const entry = tournament.value.find((e) => e.data.id === groupId);
     if (!entry) return;
+    // Link on a plain array first, then assign once so layout/computeds
+    // always see qualify IDs + nested refs together.
+    linkMatchTree(matches);
     entry.matches = matches;
     if (requesterMatchIds !== undefined) {
       entry.data.requesterMatchIds = requesterMatchIds;
@@ -190,7 +193,6 @@ export const useTournamentBracketStore = defineStore('tournamentBracket', () => 
     if (isRequesterPlaceModerator !== undefined) {
       entry.data.isRequesterPlaceModerator = isRequesterPlaceModerator;
     }
-    linkMatchTree(entry.matches);
   };
 
   const canViewAllGroups = () => authStore.can(PERMISSIONS.groups.viewAll);

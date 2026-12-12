@@ -85,7 +85,14 @@ export default defineNuxtConfig({
     enabled: false,
   },
   robots: {
-    disallow: ["/me", "/user", "/stream", "/tournament", "/unauthorized"],
+    disallow: [
+      "/me",
+      "/user",
+      "/stream",
+      "/obs",
+      "/tournament",
+      "/unauthorized",
+    ],
     sitemap: "https://qydha.com/sitemap.xml",
   },
 
@@ -100,6 +107,9 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
+    firebaseProjectId: process.env.FIREBASE_PROJECT_ID || "",
+    firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || "",
+    firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY || "",
     public: {
       qydhaapiBase: process.env.QydhaApiBase,
       qydhaToken: process.env.QydhaToken,

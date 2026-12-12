@@ -11,15 +11,27 @@
           روابط لوحات البلوت والهند، وإدارة صور وأسماء اللاعبين للعرض
         </p>
       </div>
-      <UButton
-        label="إدارة اللاعبين"
-        color="primary"
-        variant="soft"
-        size="lg"
-        icon="i-heroicons-user-group"
-        trailing-icon="i-heroicons-arrow-left"
-        to="/players"
-      />
+      <div class="flex flex-wrap items-center gap-2">
+        <AppCan :permission="PERMISSIONS.fatwat.manage">
+          <UButton
+            label="نشرة الفتوات"
+            color="warning"
+            variant="soft"
+            size="lg"
+            icon="i-heroicons-megaphone"
+            to="/stream/fatwat"
+          />
+        </AppCan>
+        <UButton
+          label="إدارة اللاعبين"
+          color="primary"
+          variant="soft"
+          size="lg"
+          icon="i-heroicons-user-group"
+          trailing-icon="i-heroicons-arrow-left"
+          to="/players"
+        />
+      </div>
     </div>
 
     <UAlert
@@ -53,6 +65,7 @@
 <script lang="ts" setup>
 import { useMyAuthStore } from "~/store/Auth";
 import { useUserPlayersApi } from "~/features/user/players/composables/useUserPlayersApi";
+import { PERMISSIONS } from "~/utils/permissions";
 
 const items = [
   {
