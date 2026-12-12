@@ -139,7 +139,7 @@ const previewItems = computed(() =>
   scoredItems.value.length ? scoredItems.value : SAMPLE_PREVIEW,
 );
 
-startPolling(4000);
+startPolling();
 void refreshObsSettings()
   .then(() => takeSnapshot())
   .catch(() => {});

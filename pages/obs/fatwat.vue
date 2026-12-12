@@ -12,7 +12,7 @@ definePageMeta({
   public: true,
 });
 
-const { design, refresh: refreshSettings } = useFatwatObsSettings();
+const { design, startListening: listenObsSettings } = useFatwatObsSettings();
 const { scoredItems, startPolling } = useFatwatEntries();
 
 useHead({
@@ -25,21 +25,11 @@ function applyObsChrome(active: boolean) {
   document.body.classList.toggle("fatwat-obs-body", active);
 }
 
-onMounted(() => {
-  applyObsChrome(true);
-  void refreshSettings({ silent: true }).catch(() => {});
-});
-
+onMounted(() => applyObsChrome(true));
 onBeforeUnmount(() => applyObsChrome(false));
 
-startPolling(2500);
-
-if (import.meta.client) {
-  const settingsTimer = setInterval(() => {
-    void refreshSettings({ silent: true }).catch(() => {});
-  }, 4000);
-  onScopeDispose(() => clearInterval(settingsTimer));
-}
+startPolling();
+listenObsSettings();
 </script>
 
 <style>

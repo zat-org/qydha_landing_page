@@ -1,22 +1,27 @@
-import { useMyAuthStore } from "~/store/Auth";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  updateDoc,
+  type Unsubscribe,
+} from "firebase/firestore";
+import {
+  FATWAT_COLLECTION,
+  firebaseErrorMessage,
+  getFatwatFirestore,
+  mapFatwatEntry,
+  type FatwatEntry,
+} from "~/utils/firebase";
 
-export type FatwatEntry = {
-  id: string;
-  name: string;
-  score: number;
-  createdAt: number;
-};
+export type { FatwatEntry };
 
 export type FatwatBusyAction = "score" | "delete" | "update" | "add" | null;
-
-type ListResponse = { items: FatwatEntry[] };
-type ItemResponse = { item: FatwatEntry };
-
-function authHeaders() {
-  const authStore = useMyAuthStore();
-  const token = authStore.user?.jwtToken;
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
 
 export function useFatwatEntries() {
   const items = ref<FatwatEntry[]>([]);
@@ -26,32 +31,40 @@ export function useFatwatEntries() {
   const busyId = ref<string | null>(null);
   const busyAction = ref<FatwatBusyAction>(null);
 
-  const isBusy = computed(() => busyId.value !== null || busyAction.value === "add");
+  const isBusy = computed(
+    () => busyId.value !== null || busyAction.value === "add",
+  );
 
   const scoredItems = computed(() =>
     items.value.filter((item) => item.score >= 1),
   );
 
+  function applySnapshotDocs(
+    docs: Array<{ id: string; data: () => Record<string, unknown> }>,
+  ) {
+    items.value = docs.map((d) => mapFatwatEntry(d.id, d.data()));
+  }
+
   async function refresh(options?: { silent?: boolean }) {
+    if (!import.meta.client) return;
     const silent = options?.silent === true;
     if (!silent) {
       pending.value = true;
       error.value = null;
     }
     try {
-      const data = await $fetch<ListResponse>("/api/fatwat");
-      items.value = data.items ?? [];
+      const db = getFatwatFirestore();
+      const snap = await getDocs(
+        query(collection(db, FATWAT_COLLECTION), orderBy("createdAt", "asc")),
+      );
+      applySnapshotDocs(
+        snap.docs.map((d) => ({
+          id: d.id,
+          data: () => d.data() as Record<string, unknown>,
+        })),
+      );
     } catch (e: unknown) {
-      const err = e as {
-        statusMessage?: string;
-        data?: { statusMessage?: string };
-        message?: string;
-      };
-      error.value =
-        err?.data?.statusMessage ||
-        err?.statusMessage ||
-        err?.message ||
-        "فشل تحميل القائمة";
+      error.value = firebaseErrorMessage(e) || "فشل تحميل القائمة";
       throw e;
     } finally {
       if (!silent) pending.value = false;
@@ -63,13 +76,18 @@ export function useFatwatEntries() {
     if (!trimmed) return;
     busyAction.value = "add";
     try {
-      const data = await $fetch<ItemResponse>("/api/fatwat", {
-        method: "POST",
-        body: { name: trimmed },
-        headers: authHeaders(),
-      });
-      items.value = [...items.value, data.item];
-      return data.item;
+      const db = getFatwatFirestore();
+      const createdAt = Date.now();
+      const payload = { name: trimmed, score: 0, createdAt };
+      const ref = await addDoc(collection(db, FATWAT_COLLECTION), payload);
+      const item: FatwatEntry = { id: ref.id, ...payload };
+      if (!items.value.some((row) => row.id === item.id)) {
+        items.value = [...items.value, item];
+      }
+      return item;
+    } catch (e: unknown) {
+      error.value = firebaseErrorMessage(e);
+      throw e;
     } finally {
       busyAction.value = null;
     }
@@ -80,15 +98,24 @@ export function useFatwatEntries() {
     busyId.value = id;
     busyAction.value = "score";
     try {
-      const data = await $fetch<ItemResponse>(`/api/fatwat/${id}`, {
-        method: "PATCH",
-        body: { delta },
-        headers: authHeaders(),
+      const db = getFatwatFirestore();
+      const ref = doc(db, FATWAT_COLLECTION, id);
+      const item = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new Error("Not found");
+        const current = snap.data() as Record<string, unknown>;
+        const nextScore = Math.max(
+          0,
+          Number(current.score ?? 0) + Math.trunc(delta),
+        );
+        tx.update(ref, { score: nextScore });
+        return mapFatwatEntry(id, { ...current, score: nextScore });
       });
-      items.value = items.value.map((item) =>
-        item.id === id ? data.item : item,
-      );
-      return data.item;
+      items.value = items.value.map((row) => (row.id === id ? item : row));
+      return item;
+    } catch (e: unknown) {
+      error.value = firebaseErrorMessage(e);
+      throw e;
     } finally {
       busyId.value = null;
       busyAction.value = null;
@@ -109,15 +136,21 @@ export function useFatwatEntries() {
     busyId.value = id;
     busyAction.value = "update";
     try {
-      const data = await $fetch<ItemResponse>(`/api/fatwat/${id}`, {
-        method: "PATCH",
-        body,
-        headers: authHeaders(),
-      });
-      items.value = items.value.map((item) =>
-        item.id === id ? data.item : item,
-      );
-      return data.item;
+      const db = getFatwatFirestore();
+      const ref = doc(db, FATWAT_COLLECTION, id);
+      await updateDoc(ref, body);
+      const current = items.value.find((row) => row.id === id);
+      const item: FatwatEntry = {
+        id,
+        name: body.name ?? current?.name ?? "",
+        score: body.score ?? current?.score ?? 0,
+        createdAt: current?.createdAt ?? 0,
+      };
+      items.value = items.value.map((row) => (row.id === id ? item : row));
+      return item;
+    } catch (e: unknown) {
+      error.value = firebaseErrorMessage(e);
+      throw e;
     } finally {
       busyId.value = null;
       busyAction.value = null;
@@ -128,27 +161,55 @@ export function useFatwatEntries() {
     busyId.value = id;
     busyAction.value = "delete";
     try {
-      await $fetch(`/api/fatwat/${id}`, {
-        method: "DELETE",
-        headers: authHeaders(),
-      });
+      const db = getFatwatFirestore();
+      await deleteDoc(doc(db, FATWAT_COLLECTION, id));
       items.value = items.value.filter((item) => item.id !== id);
+    } catch (e: unknown) {
+      error.value = firebaseErrorMessage(e);
+      throw e;
     } finally {
       busyId.value = null;
       busyAction.value = null;
     }
   }
 
-  function startPolling(intervalMs = 3000) {
+  /** Realtime Firestore listener (replaces HTTP polling). */
+  function startPolling(_intervalMs = 3000) {
     if (!import.meta.client) return;
 
-    void refresh().catch(() => {});
-    const timer = setInterval(() => {
-      if (pollingPaused.value || isBusy.value) return;
-      void refresh({ silent: true }).catch(() => {});
-    }, intervalMs);
+    pending.value = true;
+    error.value = null;
+
+    let unsub: Unsubscribe | undefined;
+    try {
+      const db = getFatwatFirestore();
+      unsub = onSnapshot(
+        query(collection(db, FATWAT_COLLECTION), orderBy("createdAt", "asc")),
+        (snap) => {
+          // Skip while a local mutation is in flight to avoid score flicker.
+          if (!isBusy.value) {
+            applySnapshotDocs(
+              snap.docs.map((d) => ({
+                id: d.id,
+                data: () => d.data() as Record<string, unknown>,
+              })),
+            );
+          }
+          pending.value = false;
+          error.value = null;
+        },
+        (e) => {
+          error.value = firebaseErrorMessage(e) || "فشل تحميل القائمة";
+          pending.value = false;
+        },
+      );
+    } catch (e: unknown) {
+      error.value = firebaseErrorMessage(e) || "فشل تحميل القائمة";
+      pending.value = false;
+    }
+
     onScopeDispose(() => {
-      clearInterval(timer);
+      unsub?.();
     });
   }
 
