@@ -42,12 +42,16 @@ html.fatwat-obs-html main,
 html.fatwat-obs-html .fatwat-obs-page {
   background: transparent !important;
   background-color: transparent !important;
+  width: 1920px;
+  height: 1080px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 html.fatwat-obs-html,
 html.fatwat-obs-html body.fatwat-obs-body {
   margin: 0;
-  min-height: 100%;
   overflow: hidden;
 }
 
@@ -59,9 +63,12 @@ html.fatwat-obs-html .bg-muted {
 }
 
 .fatwat-obs-page {
-  position: fixed;
-  inset: auto 0 0 0;
-  width: 100%;
+  position: relative;
+  width: 1920px;
+  height: 1080px;
   pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 </style>
