@@ -23,7 +23,8 @@ export default defineEventHandler(async (event) => {
     const item: FatwatEntry = { id: ref.id, ...payload };
     return { item };
   } catch (error) {
-    if (error && typeof error === "object" && "statusCode" in error) throw error;
+    if (error && typeof error === "object" && "statusCode" in error)
+      throw error;
     mapFirebaseError(error);
   }
 });
