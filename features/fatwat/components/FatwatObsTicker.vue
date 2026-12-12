@@ -94,7 +94,7 @@ async function measure() {
   await nextTick();
   const wrap = wrapRef.value;
   const group = groupEl.value;
-  if (!wrap || !group || !props.value.length) {
+  if (!wrap || !group || !props.items?.length) {
     shouldScroll.value = false;
     copies.value = 1;
     shiftPx.value = 0;
