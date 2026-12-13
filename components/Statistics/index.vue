@@ -1,37 +1,70 @@
 <template>
   <div class="mx-auto w-full max-w-6xl space-y-8 p-4 sm:p-6" dir="rtl">
     <header class="flex flex-wrap items-start justify-between gap-4">
-      <div class="space-y-1">
-        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-          إحصائيات التطبيق
-        </h1>
-        <p
-          v-if="data?.snapshotUpdatedAt"
-          class="text-sm text-gray-500 dark:text-gray-400"
-        >
-          آخر تحديث: {{ formatSnapshotAt(data.snapshotUpdatedAt) }}
-        </p>
-      </div>
+      <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
+        إحصائيات التطبيق
+      </h1>
       <UButton
         color="primary"
         variant="soft"
         icon="i-heroicons-arrow-path"
-        :loading="pending"
-        @click="refresh"
+        :loading="rangePending || isFetching"
+        :disabled="!rangeEnabled"
+        @click="refreshRange"
       >
         تحديث
       </UButton>
     </header>
 
+    <!-- Period filter -->
+    <section
+      class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-900"
+    >
+      <div
+        class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-3"
+        role="radiogroup"
+        aria-label="فترة الإحصائيات"
+      >
+        <button
+          v-for="item in presetItems"
+          :key="item.value"
+          type="button"
+          role="radio"
+          class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+          :class="
+            selectedPreset === item.value
+              ? 'border-primary bg-primary/10 text-primary shadow-sm'
+              : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300 hover:bg-white dark:border-gray-700 dark:bg-gray-950/40 dark:text-gray-200 dark:hover:border-gray-600 dark:hover:bg-gray-900'
+          "
+          :aria-checked="selectedPreset === item.value"
+          :disabled="item.disabled"
+          @click="selectPreset(item.value)"
+        >
+          <UIcon :name="item.icon" class="h-4 w-4 shrink-0" />
+          <span class="text-sm font-semibold">{{ item.label }}</span>
+        </button>
+      </div>
+
+      <AsyncDateRangePicker
+        v-if="selectedPreset === 'custom'"
+        v-model="customRangeModel"
+        placement="bottom"
+        :columns="rangePickerColumns"
+        :min-date="coverageStartDate"
+        :max-date="yesterdayDate"
+        placeholder="اضغط لاختيار من — إلى"
+      />
+    </section>
+
     <AppLoadingState
-      v-if="pending && !data"
+      v-if="rangeEnabled && rangePending && !rangeData"
       size="lg"
       text="جاري تحميل الإحصائيات"
       role="status"
     />
 
     <div
-      v-else-if="error"
+      v-else-if="rangeEnabled && rangeError"
       class="flex flex-col items-center justify-center py-16"
       role="alert"
     >
@@ -40,54 +73,40 @@
         class="mb-4 h-16 w-16 text-red-500"
       />
       <p class="max-w-md text-center text-lg text-gray-600 dark:text-gray-400">
-        {{ errorMessage }}
+        {{ rangeErrorMessage }}
       </p>
-      <UButton class="mt-4" color="primary" variant="soft" @click="refresh">
+      <UButton
+        class="mt-4"
+        color="primary"
+        variant="soft"
+        @click="refreshRange"
+      >
         إعادة المحاولة
       </UButton>
     </div>
 
-    <template v-else-if="data">
-      <UCard
-        class="border border-amber-200/80 bg-gradient-to-l from-amber-50 to-orange-50 dark:border-amber-800/40 dark:from-amber-950/40 dark:to-orange-950/30"
-      >
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div class="flex items-center gap-3">
-            <span
-              class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"
-            >
-              <UIcon name="i-heroicons-bolt" class="h-6 w-6" />
-            </span>
-            <div class="space-y-1">
-              <p class="text-sm font-medium text-amber-800 dark:text-amber-200">
-                المستخدمون النشطون حالياً
-              </p>
-              <p class="text-sm text-amber-700/80 dark:text-amber-300/80">
-                خلال آخر 30 دقيقة (تحديث لحظي)
-              </p>
-            </div>
-          </div>
-          <p
-            class="text-4xl font-bold tracking-tight text-amber-800 dark:text-amber-200"
-          >
-            {{ formatCount(data.currentActiveUsers) }}
-          </p>
-        </div>
-      </UCard>
+    <p
+      v-else-if="selectedPreset === 'custom' && !rangeEnabled"
+      class="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400"
+    >
+      اختر تاريخ البداية والنهاية لعرض الإحصائيات.
+    </p>
 
+    <div
+      v-else-if="rangeData"
+      class="space-y-8"
+      :class="{ 'opacity-60 transition-opacity': isFetching }"
+    >
       <section class="space-y-3">
         <div class="flex items-center gap-2">
-          <UIcon
-            name="i-heroicons-users"
-            class="h-5 w-5 text-primary"
-          />
+          <UIcon name="i-heroicons-users" class="h-5 w-5 text-primary" />
           <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            المستخدمون
+            المستخدمون والنشاط
           </h2>
         </div>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <article
-            v-for="metric in userMetrics"
+            v-for="metric in rangeUserMetrics"
             :key="metric.key"
             class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
           >
@@ -109,7 +128,7 @@
       </section>
 
       <section class="space-y-3">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <UIcon
             name="i-heroicons-arrow-down-tray"
             class="h-5 w-5 text-sky-600 dark:text-sky-400"
@@ -120,7 +139,7 @@
         </div>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <article
-            v-for="metric in downloadMetrics"
+            v-for="metric in rangeDownloadMetrics"
             :key="metric.key"
             class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
           >
@@ -141,110 +160,38 @@
         </div>
       </section>
 
-      <section class="space-y-4">
-        <div class="flex items-center gap-2">
-          <UIcon
-            name="i-heroicons-puzzle-piece"
-            class="h-5 w-5 text-violet-600 dark:text-violet-400"
-          />
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            الألعاب
-          </h2>
-        </div>
-
-        <div class="space-y-3">
-          <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">
-            بلوت
-          </h3>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <article
-              v-for="metric in balootMetrics"
-              :key="metric.key"
-              class="rounded-xl border border-violet-200/70 bg-violet-50/60 p-4 dark:border-violet-800/40 dark:bg-violet-950/20"
-            >
-              <div class="mb-3 flex items-center gap-2">
-                <span
-                  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300"
-                >
-                  <UIcon :name="metric.icon" class="h-5 w-5" />
-                </span>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
-                  {{ metric.label }}
-                </p>
-              </div>
-              <p class="text-2xl font-bold text-violet-700 dark:text-violet-300">
-                {{ formatCount(metric.value) }}
-              </p>
-            </article>
-          </div>
-        </div>
-
-        <div class="space-y-3">
-          <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">
-            هند
-          </h3>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <article
-              v-for="metric in handMetrics"
-              :key="metric.key"
-              class="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-4 dark:border-emerald-800/40 dark:bg-emerald-950/20"
-            >
-              <div class="mb-3 flex items-center gap-2">
-                <span
-                  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"
-                >
-                  <UIcon :name="metric.icon" class="h-5 w-5" />
-                </span>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
-                  {{ metric.label }}
-                </p>
-              </div>
-              <p
-                class="text-2xl font-bold text-emerald-700 dark:text-emerald-300"
-              >
-                {{ formatCount(metric.value) }}
-              </p>
-            </article>
-          </div>
-        </div>
-
-        <div class="space-y-3">
-          <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">
-            الإجماليات
-          </h3>
-          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <article
-              v-for="metric in totalGameMetrics"
-              :key="metric.key"
-              class="rounded-xl border border-amber-200/70 bg-amber-50/70 p-4 dark:border-amber-800/40 dark:bg-amber-950/20"
-            >
-              <div class="mb-3 flex items-center gap-2">
-                <span
-                  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"
-                >
-                  <UIcon :name="metric.icon" class="h-5 w-5" />
-                </span>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
-                  {{ metric.label }}
-                </p>
-              </div>
-              <p class="text-2xl font-bold text-amber-700 dark:text-amber-300">
-                {{ formatCount(metric.value) }}
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-    </template>
+      <StatisticsGamesSection
+        :baloot-metrics="rangeBalootMetrics"
+        :hand-metrics="rangeHandMetrics"
+        :total-game-metrics="rangeTotalGameMetrics"
+      />
+    </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import type { MainApplicationStatistics } from "~/models/mainApplicationStatistics";
+import type {
+  DailyStatisticsParams,
+  StatisticsRangePreset,
+} from "~/models/mainApplicationStatistics";
+import { STATISTICS_COVERAGE_START } from "~/models/mainApplicationStatistics";
+import { useDailyStatistics } from "~/composables/statistics";
+import {
+  addCalendarDays,
+  clampYmd,
+  isReportingJanuaryFirst,
+  localDateToYmd,
+  yesterdayReportingYmd,
+  ymdToLocalDate,
+} from "~/utils/statisticsDates";
 
-const { data, pending, error, refresh } = await useMainApplicationStatistics();
+type DateRangeModel = {
+  start: Date;
+  end: Date;
+} | null;
 
 const UNAVAILABLE_MESSAGE = "إحصائيات التطبيق غير متاحة حاليًا";
+const NOT_FOUND_MESSAGE = "لا توجد إحصائيات لهذه الفترة";
 const GENERIC_ERROR_MESSAGE = "حدث خطأ أثناء تحميل الإحصائيات";
 
 type Metric = {
@@ -254,57 +201,206 @@ type Metric = {
   icon: string;
 };
 
+type NamedPreset = Exclude<StatisticsRangePreset, "custom">;
+
+type PresetItem = {
+  value: StatisticsRangePreset;
+  label: string;
+  icon: string;
+  disabled?: boolean;
+};
+
+const selectedPreset = ref<StatisticsRangePreset>("last30Days");
+const customFromYmd = ref("");
+const customToYmd = ref("");
+
+const yesterdayYmd = yesterdayReportingYmd();
+const coverageStartDate = ymdToLocalDate(STATISTICS_COVERAGE_START);
+const yesterdayDate = ymdToLocalDate(yesterdayYmd);
+
+const rangePickerColumns = ref(2);
+
+function syncRangePickerColumns() {
+  if (!import.meta.client) return;
+  rangePickerColumns.value = window.innerWidth < 640 ? 1 : 2;
+}
+
+onMounted(() => {
+  syncRangePickerColumns();
+  window.addEventListener("resize", syncRangePickerColumns);
+});
+
+onBeforeUnmount(() => {
+  if (!import.meta.client) return;
+  window.removeEventListener("resize", syncRangePickerColumns);
+});
+
+const customRangeModel = computed<DateRangeModel>({
+  get: () => {
+    if (!customFromYmd.value || !customToYmd.value) return null;
+    return {
+      start: ymdToLocalDate(customFromYmd.value),
+      end: ymdToLocalDate(customToYmd.value),
+    };
+  },
+  set: (value) => {
+    if (!value?.start || !value?.end) {
+      customFromYmd.value = "";
+      customToYmd.value = "";
+      return;
+    }
+    const from = clampYmd(
+      localDateToYmd(value.start),
+      STATISTICS_COVERAGE_START,
+      yesterdayYmd,
+    );
+    const to = clampYmd(
+      localDateToYmd(value.end),
+      STATISTICS_COVERAGE_START,
+      yesterdayYmd,
+    );
+    customFromYmd.value = from <= to ? from : to;
+    customToYmd.value = from <= to ? to : from;
+  },
+});
+
+const presetItems = computed<PresetItem[]>(() => [
+  {
+    value: "yesterday",
+    label: "أمس",
+    icon: "i-heroicons-sun",
+  },
+  {
+    value: "last7Days",
+    label: "آخر 7 أيام",
+    icon: "i-heroicons-calendar",
+  },
+  {
+    value: "last30Days",
+    label: "آخر 30 يوماً",
+    icon: "i-heroicons-calendar-days",
+  },
+  {
+    value: "yearToDate",
+    label: "منذ بداية السنة",
+    icon: "i-heroicons-chart-bar",
+    disabled: isReportingJanuaryFirst(),
+  },
+  {
+    value: "lifeTime",
+    label: "منذ الإطلاق",
+    icon: "i-heroicons-globe-alt",
+  },
+  {
+    value: "custom",
+    label: "مخصص",
+    icon: "i-heroicons-adjustments-horizontal",
+  },
+]);
+
+function selectPreset(value: StatisticsRangePreset) {
+  if (value === "yearToDate" && isReportingJanuaryFirst()) return;
+  selectedPreset.value = value;
+  if (value === "custom" && !customFromYmd.value && !customToYmd.value) {
+    customToYmd.value = yesterdayYmd;
+    customFromYmd.value = clampYmd(
+      addCalendarDays(yesterdayYmd, -29),
+      STATISTICS_COVERAGE_START,
+      yesterdayYmd,
+    );
+  }
+}
+
+const rangeParams = computed<DailyStatisticsParams | null>(() => {
+  if (selectedPreset.value === "custom") {
+    const from = customFromYmd.value;
+    const to = customToYmd.value;
+    if (!from || !to) return null;
+    return { from, to };
+  }
+  return { preset: selectedPreset.value as NamedPreset };
+});
+
+const rangeEnabled = computed(() => rangeParams.value !== null);
+
+const {
+  data: rangeData,
+  pending: rangePending,
+  error: rangeError,
+  refresh: refreshRange,
+  isFetching,
+} = await useDailyStatistics(
+  () =>
+    rangeParams.value ?? {
+      preset: "last30Days",
+    },
+  { enabled: rangeEnabled },
+);
+
 function formatCount(value: number) {
   return value.toLocaleString("ar-EG");
 }
 
-function formatSnapshotAt(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString("ar-EG", {
-    timeZone: "Asia/Riyadh",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+type ApiErr = {
+  statusCode?: number;
+  data?: {
+    code?: string;
+    message?: string;
+    errors?: Record<string, string[] | string>;
+  };
+  message?: string;
+} | null;
 
-const isUnavailable = computed(() => {
-  const err = error.value as
-    | {
-        statusCode?: number;
-        data?: { code?: string; message?: string };
-        message?: string;
-      }
-    | null
-    | undefined;
+function isUnavailableError(err: ApiErr) {
   if (!err) return false;
   return (
     err.statusCode === 503 || err.data?.code === "StatisticsUnavailable"
   );
-});
+}
 
-const errorMessage = computed(() => {
-  const err = error.value as
-    | {
-        data?: { message?: string };
-        message?: string;
-      }
-    | null
-    | undefined;
+function isNotFoundError(err: ApiErr) {
+  if (!err) return false;
+  return err.statusCode === 404 || err.data?.code === "StatisticsNotFound";
+}
+
+function formatValidationErrors(err: ApiErr) {
+  const errors = err?.data?.errors;
+  if (!errors || typeof errors !== "object") return null;
+  const parts: string[] = [];
+  for (const value of Object.values(errors)) {
+    if (Array.isArray(value)) parts.push(...value.map(String));
+    else if (value) parts.push(String(value));
+  }
+  return parts.length ? parts.join(" · ") : null;
+}
+
+function resolveErrorMessage(err: ApiErr) {
   if (!err) return GENERIC_ERROR_MESSAGE;
-  if (isUnavailable.value) {
+  if (isNotFoundError(err)) {
+    return err.data?.message || err.message || NOT_FOUND_MESSAGE;
+  }
+  if (isUnavailableError(err)) {
     return err.data?.message || err.message || UNAVAILABLE_MESSAGE;
   }
+  if (err.statusCode === 400) {
+    return (
+      formatValidationErrors(err) ||
+      err.data?.message ||
+      err.message ||
+      GENERIC_ERROR_MESSAGE
+    );
+  }
   return err.data?.message || err.message || GENERIC_ERROR_MESSAGE;
-});
+}
 
-function metricsFrom(
-  stats: MainApplicationStatistics,
+const rangeErrorMessage = computed(() =>
+  resolveErrorMessage(rangeError.value as ApiErr),
+);
+
+function metricsFrom<T extends Record<string, unknown>>(
+  stats: T,
   entries: Array<{
-    key: keyof MainApplicationStatistics;
+    key: keyof T & string;
     label: string;
     icon: string;
   }>,
@@ -317,48 +413,48 @@ function metricsFrom(
   }));
 }
 
-const userMetrics = computed(() =>
-  data.value
-    ? metricsFrom(data.value, [
+const rangeUserMetrics = computed(() =>
+  rangeData.value
+    ? metricsFrom(rangeData.value, [
         {
           key: "registeredUsers",
           label: "المستخدمون المسجلون",
           icon: "i-heroicons-user-plus",
         },
         {
-          key: "allUsers",
-          label: "كل المستخدمين",
-          icon: "i-heroicons-globe-alt",
+          key: "activeUserDays",
+          label: "أيام المستخدمين النشطين",
+          icon: "i-heroicons-calendar-days",
         },
       ])
     : [],
 );
 
-const downloadMetrics = computed(() =>
-  data.value
-    ? metricsFrom(data.value, [
+const rangeDownloadMetrics = computed(() =>
+  rangeData.value
+    ? metricsFrom(rangeData.value, [
         {
           key: "iosDownloads",
-          label: "تحميلات iOS",
+          label: "فتحات iOS الأولى",
           icon: "i-heroicons-device-phone-mobile",
         },
         {
           key: "androidDownloads",
-          label: "تحميلات Android",
+          label: "فتحات Android الأولى",
           icon: "i-heroicons-device-tablet",
         },
         {
           key: "totalDownloads",
-          label: "إجمالي التحميلات",
+          label: "إجمالي الفتحات الأولى",
           icon: "i-heroicons-arrow-down-tray",
         },
       ])
     : [],
 );
 
-const balootMetrics = computed(() =>
-  data.value
-    ? metricsFrom(data.value, [
+const rangeBalootMetrics = computed(() =>
+  rangeData.value
+    ? metricsFrom(rangeData.value, [
         {
           key: "finishedBalootGames",
           label: "بلوت منتهية",
@@ -373,9 +469,9 @@ const balootMetrics = computed(() =>
     : [],
 );
 
-const handMetrics = computed(() =>
-  data.value
-    ? metricsFrom(data.value, [
+const rangeHandMetrics = computed(() =>
+  rangeData.value
+    ? metricsFrom(rangeData.value, [
         {
           key: "finishedHandGames",
           label: "هند منتهية",
@@ -390,9 +486,9 @@ const handMetrics = computed(() =>
     : [],
 );
 
-const totalGameMetrics = computed(() =>
-  data.value
-    ? metricsFrom(data.value, [
+const rangeTotalGameMetrics = computed(() =>
+  rangeData.value
+    ? metricsFrom(rangeData.value, [
         {
           key: "totalFinishedGames",
           label: "إجمالي المنتهية",
@@ -406,16 +502,4 @@ const totalGameMetrics = computed(() =>
       ])
     : [],
 );
-
-let pollTimer: ReturnType<typeof setInterval> | undefined;
-
-onMounted(() => {
-  pollTimer = setInterval(() => {
-    void refresh();
-  }, 60_000);
-});
-
-onBeforeUnmount(() => {
-  if (pollTimer) clearInterval(pollTimer);
-});
 </script>

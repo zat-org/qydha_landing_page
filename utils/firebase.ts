@@ -43,27 +43,28 @@ export function getFirebaseApp(): FirebaseApp {
   return app;
 }
 
-export function getFatwatFirestore(): Firestore {
+export function getVetoFirestore(): Firestore {
   if (db) return db;
   db = getFirestore(getFirebaseApp());
   return db;
 }
 
-export const FATWAT_COLLECTION = "fatwatEntries";
-export const FATWAT_SETTINGS_COLLECTION = "fatwatSettings";
-export const FATWAT_OBS_SETTINGS_DOC = "obs";
+/** Keep legacy Firestore collection paths so existing stream data stays intact. */
+export const VETO_COLLECTION = "fatwatEntries";
+export const VETO_SETTINGS_COLLECTION = "fatwatSettings";
+export const VETO_OBS_SETTINGS_DOC = "obs";
 
-export type FatwatEntry = {
+export type VetoEntry = {
   id: string;
   name: string;
   score: number;
   createdAt: number;
 };
 
-export function mapFatwatEntry(
+export function mapVetoEntry(
   id: string,
   data: Record<string, unknown>,
-): FatwatEntry {
+): VetoEntry {
   return {
     id,
     name: String(data.name ?? ""),

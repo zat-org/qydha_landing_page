@@ -7,7 +7,7 @@
   >
     <template #body>
       <div class="max-h-[70vh] overflow-y-auto pe-1">
-        <FatwatObsDesignPanel
+        <VetoObsDesignPanel
           v-model:design="design"
           :preview-items="previewItems"
           :dirty="dirty"
@@ -52,16 +52,16 @@
 </template>
 
 <script lang="ts" setup>
-import type { FatwatObsDesign } from "~/features/fatwat/types/obsDesign";
-import type { FatwatEntry } from "~/composables/useFatwatEntries";
-import FatwatObsDesignPanel from "./FatwatObsDesignPanel.vue";
+import type { VetoObsDesign } from "~/features/veto/types/obsDesign";
+import type { VetoEntry } from "~/composables/useVetoEntries";
+import VetoObsDesignPanel from "./VetoObsDesignPanel.vue";
 
 const open = defineModel<boolean>("open", { default: false });
 
-const design = defineModel<FatwatObsDesign>("design", { required: true });
+const design = defineModel<VetoObsDesign>("design", { required: true });
 
 const props = defineProps<{
-  previewItems: Pick<FatwatEntry, "id" | "name" | "score">[];
+  previewItems: Pick<VetoEntry, "id" | "name" | "score">[];
   dirty?: boolean;
   saving?: boolean;
   error?: string | null;

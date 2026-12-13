@@ -32,7 +32,8 @@ export const appKeys = {
   getMeUser: ["users", "me"] as const,
   getUserRoles: ["users", "roles"] as const,
 
-  mainApplicationStatistics: ["statistics", "main"] as const,
+  dailyStatistics: (params?: unknown) =>
+    ["statistics", "range", params ?? {}] as const,
 
   tournaments: {
     root: ["tournaments"] as const,

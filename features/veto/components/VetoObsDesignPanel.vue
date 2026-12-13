@@ -35,16 +35,10 @@
 
     <UAlert v-if="error" color="error" variant="soft" :title="error" />
 
-    <div
-      class="overflow-hidden rounded-lg border border-dashed border-gray-300 dark:border-gray-700"
-      style="
-        background: repeating-conic-gradient(#e5e7eb 0% 25%, #f9fafb 0% 50%)
-          0 0 / 16px 16px;
-      "
-    >
-      <div class="bg-black/25 p-3">
-        <p class="mb-2 text-xs font-medium text-white/80">معاينة الشريط</p>
-        <FatwatObsTicker :design="model" :items="previewItems" preview />
+    <div class="overflow-hidden rounded-lg border border-zinc-800 bg-black">
+      <div class="p-4">
+        <p class="mb-3 text-xs font-medium text-white/70">معاينة الشريط</p>
+        <VetoObsTicker :design="model" :items="previewItems" preview />
       </div>
     </div>
 
@@ -59,7 +53,7 @@
           type="range"
           min="36"
           max="120"
-          class="fatwat-range w-full"
+          class="veto-range w-full"
           @input="touch"
         />
       </UFormField>
@@ -70,7 +64,7 @@
           type="range"
           min="12"
           max="48"
-          class="fatwat-range w-full"
+          class="veto-range w-full"
           @input="touch"
         />
       </UFormField>
@@ -81,7 +75,7 @@
           type="range"
           min="12"
           max="40"
-          class="fatwat-range w-full"
+          class="veto-range w-full"
           @input="touch"
         />
       </UFormField>
@@ -92,7 +86,7 @@
           type="range"
           min="10"
           max="200"
-          class="fatwat-range w-full"
+          class="veto-range w-full"
           @input="touch"
         />
       </UFormField>
@@ -103,18 +97,7 @@
           type="range"
           min="8"
           max="80"
-          class="fatwat-range w-full"
-          @input="touch"
-        />
-      </UFormField>
-
-      <UFormField :label="`استدارة النقاط (${model.scoreRadius}px)`">
-        <input
-          v-model.number="model.scoreRadius"
-          type="range"
-          min="0"
-          max="20"
-          class="fatwat-range w-full"
+          class="veto-range w-full"
           @input="touch"
         />
       </UFormField>
@@ -159,15 +142,15 @@
 </template>
 
 <script lang="ts" setup>
-import type { FatwatObsDesign } from "~/features/fatwat/types/obsDesign";
-import type { FatwatEntry } from "~/composables/useFatwatEntries";
-import FatwatObsTicker from "./FatwatObsTicker.vue";
+import type { VetoObsDesign } from "~/features/veto/types/obsDesign";
+import type { VetoEntry } from "~/composables/useVetoEntries";
+import VetoObsTicker from "./VetoObsTicker.vue";
 
-const model = defineModel<FatwatObsDesign>("design", { required: true });
+const model = defineModel<VetoObsDesign>("design", { required: true });
 
 withDefaults(
   defineProps<{
-    previewItems: Pick<FatwatEntry, "id" | "name" | "score">[];
+    previewItems: Pick<VetoEntry, "id" | "name" | "score">[];
     dirty?: boolean;
     saving?: boolean;
     error?: string | null;
@@ -183,12 +166,13 @@ const emit = defineEmits<{
 }>();
 
 const colorFields = [
+  { key: "accentColor" as const, label: "لون التوهج الأحمر" },
   { key: "barBgStart" as const, label: "لون خلفية الشريط (بداية)" },
   { key: "barBgEnd" as const, label: "لون خلفية الشريط (نهاية)" },
   { key: "titleBg" as const, label: "خلفية العنوان" },
   { key: "titleColor" as const, label: "لون نص العنوان" },
   { key: "nameColor" as const, label: "لون الأسماء" },
-  { key: "scoreBg" as const, label: "خلفية النقاط" },
+  { key: "scoreBg" as const, label: "خلفية دائرة النقاط" },
   { key: "scoreColor" as const, label: "لون رقم النقاط" },
 ];
 
@@ -198,8 +182,8 @@ function touch() {
 </script>
 
 <style scoped>
-.fatwat-range {
-  accent-color: #f59e0b;
+.veto-range {
+  accent-color: #e10600;
   height: 1.5rem;
 }
 </style>

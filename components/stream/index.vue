@@ -12,14 +12,14 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <AppCan :permission="PERMISSIONS.fatwat.manage">
+        <AppCan :permission="PERMISSIONS.veto.manage">
           <UButton
-            label="نشرة الفتوات"
-            color="warning"
+            label="نشرة الفيتو"
+            color="error"
             variant="soft"
             size="lg"
             icon="i-heroicons-megaphone"
-            to="/stream/fatwat"
+            to="/stream/veto"
           />
         </AppCan>
         <UButton

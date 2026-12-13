@@ -6,20 +6,20 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import {
-  DEFAULT_FATWAT_OBS_DESIGN,
-  normalizeFatwatObsDesign,
-  type FatwatObsDesign,
-} from "~/features/fatwat/types/obsDesign";
+  DEFAULT_VETO_OBS_DESIGN,
+  normalizeVetoObsDesign,
+  type VetoObsDesign,
+} from "~/features/veto/types/obsDesign";
 import {
-  FATWAT_OBS_SETTINGS_DOC,
-  FATWAT_SETTINGS_COLLECTION,
+  VETO_OBS_SETTINGS_DOC,
+  VETO_SETTINGS_COLLECTION,
   firebaseErrorMessage,
-  getFatwatFirestore,
+  getVetoFirestore,
 } from "~/utils/firebase";
 
-export function useFatwatObsSettings() {
-  const design = ref<FatwatObsDesign>(
-    normalizeFatwatObsDesign(DEFAULT_FATWAT_OBS_DESIGN),
+export function useVetoObsSettings() {
+  const design = ref<VetoObsDesign>(
+    normalizeVetoObsDesign(DEFAULT_VETO_OBS_DESIGN),
   );
   const pending = ref(false);
   const saving = ref(false);
@@ -34,12 +34,12 @@ export function useFatwatObsSettings() {
       error.value = null;
     }
     try {
-      const db = getFatwatFirestore();
+      const db = getVetoFirestore();
       const snap = await getDoc(
-        doc(db, FATWAT_SETTINGS_COLLECTION, FATWAT_OBS_SETTINGS_DOC),
+        doc(db, VETO_SETTINGS_COLLECTION, VETO_OBS_SETTINGS_DOC),
       );
       if (!dirty.value) {
-        design.value = normalizeFatwatObsDesign(
+        design.value = normalizeVetoObsDesign(
           snap.exists() ? (snap.data() as Record<string, unknown>) : null,
         );
       }
@@ -55,14 +55,14 @@ export function useFatwatObsSettings() {
     saving.value = true;
     error.value = null;
     try {
-      const payload = normalizeFatwatObsDesign(design.value);
-      const db = getFatwatFirestore();
+      const payload = normalizeVetoObsDesign(design.value);
+      const db = getVetoFirestore();
       await setDoc(
-        doc(db, FATWAT_SETTINGS_COLLECTION, FATWAT_OBS_SETTINGS_DOC),
+        doc(db, VETO_SETTINGS_COLLECTION, VETO_OBS_SETTINGS_DOC),
         { ...payload, updatedAt: Date.now() },
         { merge: true },
       );
-      design.value = normalizeFatwatObsDesign(payload);
+      design.value = normalizeVetoObsDesign(payload);
       dirty.value = false;
       return design.value;
     } catch (e: unknown) {
@@ -79,12 +79,12 @@ export function useFatwatObsSettings() {
 
     let unsub: Unsubscribe | undefined;
     try {
-      const db = getFatwatFirestore();
+      const db = getVetoFirestore();
       unsub = onSnapshot(
-        doc(db, FATWAT_SETTINGS_COLLECTION, FATWAT_OBS_SETTINGS_DOC),
+        doc(db, VETO_SETTINGS_COLLECTION, VETO_OBS_SETTINGS_DOC),
         (snap) => {
           if (dirty.value) return;
-          design.value = normalizeFatwatObsDesign(
+          design.value = normalizeVetoObsDesign(
             snap.exists() ? (snap.data() as Record<string, unknown>) : null,
           );
           error.value = null;
@@ -102,22 +102,22 @@ export function useFatwatObsSettings() {
     });
   }
 
-  const snapshot = ref<FatwatObsDesign>(
-    normalizeFatwatObsDesign(DEFAULT_FATWAT_OBS_DESIGN),
+  const snapshot = ref<VetoObsDesign>(
+    normalizeVetoObsDesign(DEFAULT_VETO_OBS_DESIGN),
   );
 
   function takeSnapshot() {
-    snapshot.value = normalizeFatwatObsDesign(design.value);
+    snapshot.value = normalizeVetoObsDesign(design.value);
     dirty.value = false;
   }
 
   function discardChanges() {
-    design.value = normalizeFatwatObsDesign(snapshot.value);
+    design.value = normalizeVetoObsDesign(snapshot.value);
     dirty.value = false;
   }
 
   function resetToDefaults() {
-    design.value = normalizeFatwatObsDesign(DEFAULT_FATWAT_OBS_DESIGN);
+    design.value = normalizeVetoObsDesign(DEFAULT_VETO_OBS_DESIGN);
     dirty.value = true;
   }
 
@@ -125,13 +125,13 @@ export function useFatwatObsSettings() {
     dirty.value = true;
   }
 
-  function patch(partial: Partial<FatwatObsDesign>) {
-    design.value = normalizeFatwatObsDesign({ ...design.value, ...partial });
+  function patch(partial: Partial<VetoObsDesign>) {
+    design.value = normalizeVetoObsDesign({ ...design.value, ...partial });
     dirty.value = true;
   }
 
   watch(dirty, (isDirty) => {
-    if (!isDirty) snapshot.value = normalizeFatwatObsDesign(design.value);
+    if (!isDirty) snapshot.value = normalizeVetoObsDesign(design.value);
   });
 
   return {

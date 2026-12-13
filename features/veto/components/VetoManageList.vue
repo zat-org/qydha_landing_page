@@ -56,7 +56,7 @@
 
     <div
       v-else
-      class="fatwat-table overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800"
+      class="veto-table overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800"
     >
       <UTable
         :data="pagedItems"
@@ -84,7 +84,7 @@
         </template>
 
         <template #score-cell="{ row }">
-          <div class="flex items-center justify-center gap-1.5">
+          <div class="relative flex items-center justify-center gap-1.5">
             <UButton
               icon="i-heroicons-minus"
               color="neutral"
@@ -95,12 +95,25 @@
                 row.original.score <= 0 || isRowLocked(row.original.id)
               "
               aria-label="إنقاص"
-              @click="emit('delta', row.original.id, -1)"
+              @click="emit('adjust-request', row.original, -1)"
             />
             <span
-              class="min-w-8 text-center text-sm font-bold tabular-nums text-gray-900 dark:text-gray-100"
+              class="relative min-w-8 text-center text-sm font-bold tabular-nums text-gray-900 dark:text-gray-100"
+              :class="{ 'veto-score-pulse': pulsingId === row.original.id }"
             >
               {{ row.original.score }}
+              <span
+                v-for="pop in popsFor(row.original.id)"
+                :key="pop.key"
+                class="veto-score-pop"
+                :class="
+                  pop.delta > 0
+                    ? 'veto-score-pop--up'
+                    : 'veto-score-pop--down'
+                "
+              >
+                {{ pop.delta > 0 ? `+${pop.delta}` : pop.delta }}
+              </span>
             </span>
             <UButton
               icon="i-heroicons-plus"
@@ -110,7 +123,7 @@
               :loading="isRowScoreLoading(row.original.id)"
               :disabled="isRowLocked(row.original.id)"
               aria-label="زيادة"
-              @click="emit('delta', row.original.id, 1)"
+              @click="emit('adjust-request', row.original, 1)"
             />
           </div>
         </template>
@@ -154,36 +167,41 @@
 <script lang="ts" setup>
 import type { TableColumn } from "@nuxt/ui";
 import type {
-  FatwatBusyAction,
-  FatwatEntry,
-} from "~/composables/useFatwatEntries";
+  VetoBusyAction,
+  VetoEntry,
+} from "~/composables/useVetoEntries";
+
+type ScorePop = { key: string; id: string; delta: number };
 
 const props = withDefaults(
   defineProps<{
-    items: FatwatEntry[];
+    items: VetoEntry[];
     pending?: boolean;
     error?: string | null;
     pageSize?: number;
     busyId?: string | null;
-    busyAction?: FatwatBusyAction;
+    busyAction?: VetoBusyAction;
   }>(),
   { pageSize: 10, busyId: null, busyAction: null },
 );
 
 const emit = defineEmits<{
   "add-click": [];
-  "edit-click": [item: FatwatEntry];
-  delta: [id: string, delta: number];
-  remove: [item: FatwatEntry];
+  "edit-click": [item: VetoEntry];
+  "adjust-request": [item: VetoEntry, direction: 1 | -1];
+  remove: [item: VetoEntry];
 }>();
 
 const search = ref("");
 const page = ref(1);
+const pops = ref<ScorePop[]>([]);
+const pulsingId = ref<string | null>(null);
+const prevScores = ref<Map<string, number>>(new Map());
+let popSeq = 0;
 
 const tableLocked = computed(() => !!props.busyId || props.busyAction === "add");
 
 function isRowLocked(_id: string) {
-  // Lock all row actions while any mutation is in flight (prevents double clicks).
   return !!props.busyId || props.busyAction === "add";
 }
 
@@ -195,7 +213,43 @@ function isRowDeleteLoading(id: string) {
   return props.busyId === id && props.busyAction === "delete";
 }
 
-const cols: TableColumn<FatwatEntry>[] = [
+function popsFor(id: string) {
+  return pops.value.filter((p) => p.id === id);
+}
+
+function pushPop(id: string, delta: number) {
+  if (!delta) return;
+  const key = `${id}-${++popSeq}`;
+  pops.value = [...pops.value, { key, id, delta }];
+  pulsingId.value = id;
+  window.setTimeout(() => {
+    pops.value = pops.value.filter((p) => p.key !== key);
+  }, 900);
+  window.setTimeout(() => {
+    if (pulsingId.value === id) pulsingId.value = null;
+  }, 450);
+}
+
+watch(
+  () => props.items,
+  (next) => {
+    const map = prevScores.value;
+    if (map.size === 0) {
+      prevScores.value = new Map(next.map((i) => [i.id, i.score]));
+      return;
+    }
+    for (const item of next) {
+      const prev = map.get(item.id);
+      if (prev !== undefined && prev !== item.score) {
+        pushPop(item.id, item.score - prev);
+      }
+    }
+    prevScores.value = new Map(next.map((i) => [i.id, i.score]));
+  },
+  { deep: true },
+);
+
+const cols: TableColumn<VetoEntry>[] = [
   {
     accessorKey: "name",
     header: "الاسم",
@@ -249,26 +303,84 @@ watch(filteredTotal, () => {
 </script>
 
 <style scoped>
-.fatwat-table :deep(table) {
+.veto-table :deep(table) {
   table-layout: fixed;
 }
 
-.fatwat-table :deep(th:nth-child(1)),
-.fatwat-table :deep(td:nth-child(1)) {
+.veto-table :deep(th:nth-child(1)),
+.veto-table :deep(td:nth-child(1)) {
   width: 50%;
 }
 
-.fatwat-table :deep(th:nth-child(2)),
-.fatwat-table :deep(td:nth-child(2)) {
+.veto-table :deep(th:nth-child(2)),
+.veto-table :deep(td:nth-child(2)) {
   width: 25%;
 }
 
-.fatwat-table :deep(th:nth-child(3)),
-.fatwat-table :deep(td:nth-child(3)) {
+.veto-table :deep(th:nth-child(3)),
+.veto-table :deep(td:nth-child(3)) {
   width: 25%;
 }
 
-.fatwat-table :deep(tbody tr) {
+.veto-table :deep(tbody tr) {
   height: 2.5rem;
+}
+
+.veto-score-pulse {
+  animation: veto-score-pulse 0.45s ease-out;
+}
+
+.veto-score-pop {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: veto-score-pop 0.9s ease-out forwards;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+}
+
+.veto-score-pop--up {
+  color: #16a34a;
+}
+
+.veto-score-pop--down {
+  color: #dc2626;
+}
+
+@keyframes veto-score-pulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes veto-score-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.45);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -10px) scale(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -32px) scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veto-score-pulse,
+  .veto-score-pop {
+    animation: none;
+  }
 }
 </style>

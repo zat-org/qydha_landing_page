@@ -12,24 +12,24 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import {
-  FATWAT_COLLECTION,
+  VETO_COLLECTION,
   firebaseErrorMessage,
-  getFatwatFirestore,
-  mapFatwatEntry,
-  type FatwatEntry,
+  getVetoFirestore,
+  mapVetoEntry,
+  type VetoEntry,
 } from "~/utils/firebase";
 
-export type { FatwatEntry };
+export type { VetoEntry };
 
-export type FatwatBusyAction = "score" | "delete" | "update" | "add" | null;
+export type VetoBusyAction = "score" | "delete" | "update" | "add" | null;
 
-export function useFatwatEntries() {
-  const items = ref<FatwatEntry[]>([]);
+export function useVetoEntries() {
+  const items = ref<VetoEntry[]>([]);
   const pending = ref(false);
   const error = ref<string | null>(null);
   const pollingPaused = ref(false);
   const busyId = ref<string | null>(null);
-  const busyAction = ref<FatwatBusyAction>(null);
+  const busyAction = ref<VetoBusyAction>(null);
 
   const isBusy = computed(
     () => busyId.value !== null || busyAction.value === "add",
@@ -42,7 +42,7 @@ export function useFatwatEntries() {
   function applySnapshotDocs(
     docs: Array<{ id: string; data: () => Record<string, unknown> }>,
   ) {
-    items.value = docs.map((d) => mapFatwatEntry(d.id, d.data()));
+    items.value = docs.map((d) => mapVetoEntry(d.id, d.data()));
   }
 
   async function refresh(options?: { silent?: boolean }) {
@@ -53,9 +53,9 @@ export function useFatwatEntries() {
       error.value = null;
     }
     try {
-      const db = getFatwatFirestore();
+      const db = getVetoFirestore();
       const snap = await getDocs(
-        query(collection(db, FATWAT_COLLECTION), orderBy("createdAt", "asc")),
+        query(collection(db, VETO_COLLECTION), orderBy("createdAt", "asc")),
       );
       applySnapshotDocs(
         snap.docs.map((d) => ({
@@ -76,11 +76,11 @@ export function useFatwatEntries() {
     if (!trimmed) return;
     busyAction.value = "add";
     try {
-      const db = getFatwatFirestore();
+      const db = getVetoFirestore();
       const createdAt = Date.now();
       const payload = { name: trimmed, score: 0, createdAt };
-      const ref = await addDoc(collection(db, FATWAT_COLLECTION), payload);
-      const item: FatwatEntry = { id: ref.id, ...payload };
+      const ref = await addDoc(collection(db, VETO_COLLECTION), payload);
+      const item: VetoEntry = { id: ref.id, ...payload };
       if (!items.value.some((row) => row.id === item.id)) {
         items.value = [...items.value, item];
       }
@@ -98,8 +98,8 @@ export function useFatwatEntries() {
     busyId.value = id;
     busyAction.value = "score";
     try {
-      const db = getFatwatFirestore();
-      const ref = doc(db, FATWAT_COLLECTION, id);
+      const db = getVetoFirestore();
+      const ref = doc(db, VETO_COLLECTION, id);
       const item = await runTransaction(db, async (tx) => {
         const snap = await tx.get(ref);
         if (!snap.exists()) throw new Error("Not found");
@@ -109,7 +109,7 @@ export function useFatwatEntries() {
           Number(current.score ?? 0) + Math.trunc(delta),
         );
         tx.update(ref, { score: nextScore });
-        return mapFatwatEntry(id, { ...current, score: nextScore });
+        return mapVetoEntry(id, { ...current, score: nextScore });
       });
       items.value = items.value.map((row) => (row.id === id ? item : row));
       return item;
@@ -136,11 +136,11 @@ export function useFatwatEntries() {
     busyId.value = id;
     busyAction.value = "update";
     try {
-      const db = getFatwatFirestore();
-      const ref = doc(db, FATWAT_COLLECTION, id);
+      const db = getVetoFirestore();
+      const ref = doc(db, VETO_COLLECTION, id);
       await updateDoc(ref, body);
       const current = items.value.find((row) => row.id === id);
-      const item: FatwatEntry = {
+      const item: VetoEntry = {
         id,
         name: body.name ?? current?.name ?? "",
         score: body.score ?? current?.score ?? 0,
@@ -161,8 +161,8 @@ export function useFatwatEntries() {
     busyId.value = id;
     busyAction.value = "delete";
     try {
-      const db = getFatwatFirestore();
-      await deleteDoc(doc(db, FATWAT_COLLECTION, id));
+      const db = getVetoFirestore();
+      await deleteDoc(doc(db, VETO_COLLECTION, id));
       items.value = items.value.filter((item) => item.id !== id);
     } catch (e: unknown) {
       error.value = firebaseErrorMessage(e);
@@ -182,9 +182,9 @@ export function useFatwatEntries() {
 
     let unsub: Unsubscribe | undefined;
     try {
-      const db = getFatwatFirestore();
+      const db = getVetoFirestore();
       unsub = onSnapshot(
-        query(collection(db, FATWAT_COLLECTION), orderBy("createdAt", "asc")),
+        query(collection(db, VETO_COLLECTION), orderBy("createdAt", "asc")),
         (snap) => {
           // Skip while a local mutation is in flight to avoid score flicker.
           if (!isBusy.value) {

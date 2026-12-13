@@ -1,0 +1,115 @@
+export type VetoObsDesign = {
+  title: string;
+  barHeight: number;
+  fontSize: number;
+  titleFontSize: number;
+  scrollSpeed: number;
+  barBgStart: string;
+  barBgEnd: string;
+  titleBg: string;
+  titleColor: string;
+  nameColor: string;
+  scoreBg: string;
+  scoreColor: string;
+  accentColor: string;
+  itemGap: number;
+  scoreRadius: number;
+  /** Force continuous scroll in preview even if names fit. */
+  forceScroll: boolean;
+};
+
+export const DEFAULT_VETO_OBS_DESIGN: VetoObsDesign = {
+  title: "نشرة الفيتو",
+  barHeight: 64,
+  fontSize: 20,
+  titleFontSize: 20,
+  scrollSpeed: 55,
+  barBgStart: "#000000",
+  barBgEnd: "#000000",
+  titleBg: "#050505",
+  titleColor: "#ffffff",
+  nameColor: "#ffffff",
+  scoreBg: "#0a0a0a",
+  scoreColor: "#ffffff",
+  accentColor: "#e10600",
+  itemGap: 22,
+  scoreRadius: 999,
+  forceScroll: false,
+};
+
+/** Legacy default title before the veto rename. */
+const LEGACY_TITLE = "نشرة الفتوات";
+
+/** Old amber fatwat defaults — upgrade in place to the veto look. */
+const LEGACY_AMBER = {
+  barBgStart: "#0f172a",
+  barBgEnd: "#1e293b",
+  titleBg: "#b45309",
+  titleColor: "#fff7ed",
+  nameColor: "#f8fafc",
+  scoreBg: "#f59e0b",
+  scoreColor: "#1c1917",
+} as const;
+
+export function normalizeVetoObsDesign(
+  input: Partial<VetoObsDesign> | null | undefined,
+): VetoObsDesign {
+  const raw = { ...(input ?? {}) } as Partial<VetoObsDesign>;
+  const amberPalette =
+    String(raw.titleBg ?? "").toLowerCase() === LEGACY_AMBER.titleBg &&
+    String(raw.scoreBg ?? "").toLowerCase() === LEGACY_AMBER.scoreBg;
+
+  const d: VetoObsDesign = {
+    ...DEFAULT_VETO_OBS_DESIGN,
+    ...raw,
+    ...(amberPalette
+      ? {
+          barBgStart: DEFAULT_VETO_OBS_DESIGN.barBgStart,
+          barBgEnd: DEFAULT_VETO_OBS_DESIGN.barBgEnd,
+          titleBg: DEFAULT_VETO_OBS_DESIGN.titleBg,
+          titleColor: DEFAULT_VETO_OBS_DESIGN.titleColor,
+          nameColor: DEFAULT_VETO_OBS_DESIGN.nameColor,
+          scoreBg: DEFAULT_VETO_OBS_DESIGN.scoreBg,
+          scoreColor: DEFAULT_VETO_OBS_DESIGN.scoreColor,
+          accentColor: DEFAULT_VETO_OBS_DESIGN.accentColor,
+          scoreRadius: DEFAULT_VETO_OBS_DESIGN.scoreRadius,
+        }
+      : {}),
+  };
+  let title = String(d.title || DEFAULT_VETO_OBS_DESIGN.title).trim();
+  if (!title || title === LEGACY_TITLE) {
+    title = DEFAULT_VETO_OBS_DESIGN.title;
+  }
+  d.title = title;
+  d.barHeight = clamp(Number(d.barHeight), 36, 120);
+  d.fontSize = clamp(Number(d.fontSize), 12, 48);
+  d.titleFontSize = clamp(Number(d.titleFontSize), 12, 40);
+  d.scrollSpeed = clamp(Number(d.scrollSpeed), 10, 200);
+  d.itemGap = clamp(Number(d.itemGap), 8, 80);
+  d.scoreRadius = clamp(Number(d.scoreRadius), 0, 999);
+  d.forceScroll = Boolean(d.forceScroll);
+  d.barBgStart = asColor(d.barBgStart, DEFAULT_VETO_OBS_DESIGN.barBgStart);
+  d.barBgEnd = asColor(d.barBgEnd, DEFAULT_VETO_OBS_DESIGN.barBgEnd);
+  d.titleBg = asColor(d.titleBg, DEFAULT_VETO_OBS_DESIGN.titleBg);
+  d.titleColor = asColor(d.titleColor, DEFAULT_VETO_OBS_DESIGN.titleColor);
+  d.nameColor = asColor(d.nameColor, DEFAULT_VETO_OBS_DESIGN.nameColor);
+  d.scoreBg = asColor(d.scoreBg, DEFAULT_VETO_OBS_DESIGN.scoreBg);
+  d.scoreColor = asColor(d.scoreColor, DEFAULT_VETO_OBS_DESIGN.scoreColor);
+  d.accentColor = asColor(
+    (d as { accentColor?: unknown }).accentColor,
+    DEFAULT_VETO_OBS_DESIGN.accentColor,
+  );
+  return d;
+}
+
+function clamp(n: number, min: number, max: number) {
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+function asColor(value: unknown, fallback: string) {
+  const v = String(value ?? "").trim();
+  return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v)
+    ? v
+    : fallback;
+}

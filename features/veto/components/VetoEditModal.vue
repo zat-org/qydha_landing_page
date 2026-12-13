@@ -37,12 +37,12 @@
 </template>
 
 <script lang="ts" setup>
-import type { FatwatEntry } from "~/composables/useFatwatEntries";
+import type { VetoEntry } from "~/composables/useVetoEntries";
 
 const open = defineModel<boolean>("open", { default: false });
 
 const props = defineProps<{
-  entry: FatwatEntry | null;
+  entry: VetoEntry | null;
 }>();
 
 const emit = defineEmits<{
