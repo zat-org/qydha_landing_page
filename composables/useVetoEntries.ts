@@ -9,6 +9,7 @@ import {
   query,
   runTransaction,
   updateDoc,
+  writeBatch,
   type Unsubscribe,
 } from "firebase/firestore";
 import {
@@ -32,7 +33,10 @@ export function useVetoEntries() {
   const busyAction = ref<VetoBusyAction>(null);
 
   const isBusy = computed(
-    () => busyId.value !== null || busyAction.value === "add",
+    () =>
+      busyId.value !== null ||
+      busyAction.value === "add" ||
+      busyAction.value === "update",
   );
 
   const scoredItems = computed(() =>
@@ -163,6 +167,54 @@ export function useVetoEntries() {
     return updateEntry(id, { visible });
   }
 
+  /** Write queued dashboard edits to Firestore (OBS listens live). */
+  async function commitPatches(
+    patches: Array<{
+      id: string;
+      score?: number;
+      visible?: boolean;
+      name?: string;
+    }>,
+  ) {
+    const list = patches.filter(
+      (p) =>
+        typeof p.score === "number" ||
+        typeof p.visible === "boolean" ||
+        typeof p.name === "string",
+    );
+    if (!list.length) return;
+
+    busyAction.value = "update";
+    try {
+      const db = getVetoFirestore();
+      const batch = writeBatch(db);
+      const applied = new Map<string, Partial<VetoEntry>>();
+
+      for (const p of list) {
+        const body: { score?: number; visible?: boolean; name?: string } = {};
+        if (typeof p.name === "string") body.name = p.name.trim();
+        if (typeof p.score === "number" && Number.isFinite(p.score)) {
+          body.score = Math.max(0, Math.floor(p.score));
+        }
+        if (typeof p.visible === "boolean") body.visible = p.visible;
+        if (!Object.keys(body).length) continue;
+        batch.update(doc(db, VETO_COLLECTION, p.id), body);
+        applied.set(p.id, body);
+      }
+
+      await batch.commit();
+      items.value = items.value.map((row) => {
+        const body = applied.get(row.id);
+        return body ? { ...row, ...body } : row;
+      });
+    } catch (e: unknown) {
+      error.value = firebaseErrorMessage(e);
+      throw e;
+    } finally {
+      busyAction.value = null;
+    }
+  }
+
   async function remove(id: string) {
     busyId.value = id;
     busyAction.value = "delete";
@@ -233,6 +285,7 @@ export function useVetoEntries() {
     changeScore,
     updateEntry,
     setVisible,
+    commitPatches,
     remove,
     startPolling,
   };

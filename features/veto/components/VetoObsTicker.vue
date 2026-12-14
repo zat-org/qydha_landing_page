@@ -60,7 +60,6 @@
               :class="{
                 'veto-ticker__item--pulse': pulsingIds.has(item.id),
                 'veto-ticker__item--enter': enteringIds.has(item.id),
-                'veto-ticker__item--leave': leavingIds.has(item.id),
               }"
             >
               <img
@@ -92,21 +91,38 @@
       </div>
     </div>
 
-    <div class="veto-ticker__fx" aria-hidden="true">
+    <Teleport to="body" :disabled="preview">
       <div
-        v-for="pop in scorePops"
-        :key="pop.key"
-        class="veto-ticker__pop"
-        :class="
-          pop.delta > 0 ? 'veto-ticker__pop--up' : 'veto-ticker__pop--down'
-        "
+        class="veto-ticker__fx"
+        :class="{ 'veto-ticker__fx--preview': preview }"
+        :style="rootStyle"
+        aria-hidden="true"
       >
-        <span class="veto-ticker__pop-name">{{ pop.name }}</span>
-        <span class="veto-ticker__pop-delta">
-          {{ pop.delta > 0 ? `+${pop.delta}` : pop.delta }}
-        </span>
+        <div
+          v-for="pop in scorePops"
+          :key="pop.key"
+          class="veto-ticker__rise"
+          :class="
+            pop.delta > 0 ? 'veto-ticker__rise--up' : 'veto-ticker__rise--down'
+          "
+          :style="riseStyle(pop)"
+        >
+          <span class="veto-ticker__rise-card">
+            <img
+              class="veto-ticker__rise-bg"
+              src="/veto/card.svg"
+              alt=""
+              width="264"
+              height="52"
+            />
+            <span class="veto-ticker__rise-body" dir="ltr">
+              <span class="veto-ticker__rise-score">{{ pop.score }}</span>
+              <span class="veto-ticker__rise-name">{{ pop.name }}</span>
+            </span>
+          </span>
+        </div>
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 
@@ -127,7 +143,11 @@ type ScorePop = {
   key: string;
   id: string;
   name: string;
+  score: number;
   delta: number;
+  x: number;
+  delay: number;
+  swing: 1 | -1;
 };
 
 type TickerItem = Pick<VetoEntry, "id" | "name" | "score">;
@@ -143,18 +163,15 @@ const durationSec = ref(20);
 const scorePops = ref<ScorePop[]>([]);
 const pulsingIds = ref<Set<string>>(new Set());
 const enteringIds = ref<Set<string>>(new Set());
-const leavingIds = ref<Set<string>>(new Set());
-const leavingItems = ref<TickerItem[]>([]);
 const prevScores = ref<Map<string, number>>(new Map());
-const prevItems = ref<Map<string, TickerItem>>(new Map());
 let popSeq = 0;
+let laneSeq = 0;
 let audioCtx: AudioContext | null = null;
+const LANE_WEIGHTS = [0, 0.36, -0.36, 0.68, -0.68, 0.18, -0.18];
 
-/** Highest score first (numeric), then name — include cards animating out */
+/** Highest score first (numeric), then name */
 const orderedItems = computed(() => {
-  const live = new Set(props.items.map((i) => i.id));
-  const extra = leavingItems.value.filter((i) => !live.has(i.id));
-  return [...props.items, ...extra].sort((a, b) => {
+  return [...props.items].sort((a, b) => {
     const ds = Number(b.score) - Number(a.score);
     if (ds !== 0) return ds;
     return String(a.name).localeCompare(String(b.name), "ar");
@@ -240,73 +257,107 @@ function markEntering(id: string) {
   }, 800);
 }
 
-function markLeaving(item: TickerItem) {
-  const next = new Set(leavingIds.value);
-  next.add(item.id);
-  leavingIds.value = next;
-  if (!leavingItems.value.some((row) => row.id === item.id)) {
-    leavingItems.value = [...leavingItems.value, { ...item, score: 0 }];
+function nextLaneX(index: number, total: number) {
+  const spread = Math.max(0, props.design.riseSpread || 0);
+  if (total <= 1) {
+    const weight = LANE_WEIGHTS[laneSeq++ % LANE_WEIGHTS.length] ?? 0;
+    return weight * spread;
   }
-  window.setTimeout(() => {
-    const cleared = new Set(leavingIds.value);
-    cleared.delete(item.id);
-    leavingIds.value = cleared;
-    leavingItems.value = leavingItems.value.filter((row) => row.id !== item.id);
-  }, 800);
+  if (spread <= 0) return 0;
+  return ((index / Math.max(1, total - 1)) - 0.5) * spread;
 }
 
-function pushScorePop(id: string, name: string, delta: number) {
-  if (!delta || props.preview) return;
-  playScoreSound(delta);
-  const key = `${id}-${++popSeq}`;
-  scorePops.value = [...scorePops.value, { key, id, name, delta }];
-  const next = new Set(pulsingIds.value);
-  next.add(id);
-  pulsingIds.value = next;
+function riseStyle(pop: ScorePop) {
+  const duration = Math.max(1200, props.design.riseDuration || 2600);
+  return {
+    "--rise-x": `${pop.x}vw`,
+    "--rise-delay": `${pop.delay}ms`,
+    "--rise-dur": `${duration}ms`,
+    "--swing": String(pop.swing),
+  } as Record<string, string>;
+}
 
-  window.setTimeout(() => {
-    scorePops.value = scorePops.value.filter((p) => p.key !== key);
-  }, 2400);
-  window.setTimeout(() => {
-    const cleared = new Set(pulsingIds.value);
-    cleared.delete(id);
-    pulsingIds.value = cleared;
-  }, 1100);
+function pushScoreBurst(
+  entries: Array<{
+    id: string;
+    name: string;
+    score: number;
+    delta: number;
+  }>,
+) {
+  if (!entries.length) return;
+
+  const stagger = Math.max(0, props.design.riseDelay || 0);
+  const duration = Math.max(1200, props.design.riseDuration || 2600);
+
+  entries.forEach((entry, index) => {
+    if (!props.preview) playScoreSound(entry.delta);
+    const key = `${entry.id}-${++popSeq}`;
+    const pop: ScorePop = {
+      key,
+      id: entry.id,
+      name: entry.name,
+      score: entry.score,
+      delta: entry.delta,
+      x: nextLaneX(index, entries.length),
+      delay: index * stagger,
+      swing: index % 2 === 0 ? 1 : -1,
+    };
+    scorePops.value = [...scorePops.value, pop];
+
+    const pulsing = new Set(pulsingIds.value);
+    pulsing.add(entry.id);
+    pulsingIds.value = pulsing;
+
+    window.setTimeout(() => {
+      scorePops.value = scorePops.value.filter((p) => p.key !== key);
+    }, duration + pop.delay + 80);
+    window.setTimeout(() => {
+      const cleared = new Set(pulsingIds.value);
+      cleared.delete(entry.id);
+      pulsingIds.value = cleared;
+    }, 1100 + pop.delay);
+  });
 }
 
 function syncScoreChanges(next: TickerItem[]) {
   const map = prevScores.value;
-  const known = prevItems.value;
 
   if (map.size === 0) {
     prevScores.value = new Map(next.map((i) => [i.id, i.score]));
-    prevItems.value = new Map(next.map((i) => [i.id, { ...i }]));
     return;
   }
 
-  const nextIds = new Set(next.map((i) => i.id));
+  const burst: Array<{
+    id: string;
+    name: string;
+    score: number;
+    delta: number;
+  }> = [];
 
   for (const item of next) {
     const prev = map.get(item.id);
     if (prev === undefined) {
-      // 0 → 1 (or new on the bar): appear
       markEntering(item.id);
-      pushScorePop(item.id, item.name, Math.max(1, item.score));
+      burst.push({
+        id: item.id,
+        name: item.name,
+        score: item.score,
+        delta: Math.max(1, item.score),
+      });
     } else if (prev !== item.score) {
-      pushScorePop(item.id, item.name, item.score - prev);
+      burst.push({
+        id: item.id,
+        name: item.name,
+        score: item.score,
+        delta: item.score - prev,
+      });
     }
   }
 
-  for (const [id, score] of map) {
-    if (!nextIds.has(id) && Number(score) >= 1) {
-      const last = known.get(id) ?? { id, name: "", score };
-      markLeaving(last);
-      pushScorePop(last.id, last.name, -Math.max(1, Number(score)));
-    }
-  }
+  pushScoreBurst(burst);
 
   prevScores.value = new Map(next.map((i) => [i.id, i.score]));
-  prevItems.value = new Map(next.map((i) => [i.id, { ...i }]));
 }
 
 const rootStyle = computed(() => {
@@ -325,6 +376,9 @@ const rootStyle = computed(() => {
     "--vt-accent": d.accentColor,
     "--vt-bar-start": d.barBgStart,
     "--vt-bar-end": d.barBgEnd,
+    "--rise-end": props.preview
+      ? "9.5rem"
+      : "calc(100vh - var(--vt-h, 96px) + 1.5rem)",
   } as Record<string, string>;
 });
 
@@ -413,11 +467,31 @@ watch(
   },
   { deep: true },
 );
+
+function demoRise() {
+  const src = orderedItems.value.slice(0, 5);
+  if (!src.length) return;
+  pushScoreBurst(
+    src.map((item, index) => {
+      const up = index % 2 === 0;
+      return {
+        id: item.id,
+        name: item.name,
+        score: item.score,
+        delta: up ? 1 : -1,
+      };
+    }),
+  );
+}
+
+defineExpose({ demoRise });
 </script>
 
 <style scoped>
 .veto-ticker {
   --vt-glow: color-mix(in srgb, var(--vt-accent, #ff2938) 65%, transparent);
+  --vt-card-h: calc(var(--vt-font, 26px) * 2.05);
+  --vt-card-w: calc(var(--vt-font, 26px) * 10.1);
   position: relative;
   width: 100%;
   pointer-events: none;
@@ -571,11 +645,6 @@ watch(
   animation: veto-card-enter 0.75s ease-out;
 }
 
-.veto-ticker__item--leave {
-  animation: veto-card-leave 0.75s ease-in forwards;
-  pointer-events: none;
-}
-
 .veto-ticker__card-bg {
   position: absolute;
   inset: 0;
@@ -655,48 +724,110 @@ watch(
 }
 
 .veto-ticker__fx {
-  position: absolute;
-  inset-inline: 0;
-  bottom: calc(100% + 0.35rem);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
   pointer-events: none;
+  overflow: hidden;
 }
 
-.veto-ticker__pop {
+.veto-ticker__fx--preview {
+  position: absolute;
+  inset: auto;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 10rem;
+  z-index: 20;
+}
+
+.veto-ticker__rise {
+  position: absolute;
+  left: 50%;
+  bottom: var(--vt-h, 96px);
+  z-index: 1;
+  width: max-content;
+  transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 0, 0);
+  animation: veto-name-rise var(--rise-dur, 2600ms) var(--rise-delay, 0ms)
+    cubic-bezier(0.33, 0.05, 0.67, 1) both;
+  will-change: transform, opacity;
+}
+
+.veto-ticker__fx--preview .veto-ticker__rise {
+  bottom: 0.2rem;
+}
+
+.veto-ticker__rise-card {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  height: var(--vt-card-h, 52px);
+  width: var(--vt-card-w, 264px);
+  font-size: var(--vt-font, 26px);
+  font-weight: 700;
+  transform-origin: 50% 85%;
+  animation: veto-name-swing var(--rise-dur, 2600ms) var(--rise-delay, 0ms)
+    ease-in-out both;
+}
+
+.veto-ticker__rise-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 65%))
+    drop-shadow(0 0 12px var(--rise-glow, var(--vt-glow, #ff2938)));
+}
+
+.veto-ticker__rise-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45em;
+  width: 100%;
+  height: 100%;
+  padding: 0 1.35em 0 0.55em;
+  box-sizing: border-box;
+}
+
+.veto-ticker__rise-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--rise-ink, var(--vt-name, #ffffff));
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 8px rgb(0 0 0 / 90%),
+    0 0 12px var(--rise-glow, rgb(0 0 0 / 70%));
+}
+
+.veto-ticker__rise-score {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.28rem 0.75rem;
-  border-radius: 6px;
-  background: rgb(12 13 16 / 88%);
-  border: 1px solid var(--vt-accent, #ff2938);
-  box-shadow: 0 0 14px var(--vt-glow);
-  animation: veto-score-pop 2.3s ease-out forwards;
-  white-space: nowrap;
-}
-
-.veto-ticker__pop-name {
-  color: #f9f9fa;
-  font-size: calc(var(--vt-font, 22px) * 0.85);
-  font-weight: 700;
-}
-
-.veto-ticker__pop-delta {
-  font-size: calc(var(--vt-font, 22px) * 1.05);
-  font-weight: 900;
+  justify-content: center;
+  min-width: 1.6em;
+  color: var(--rise-ink, var(--vt-score-color, #ffffff));
+  font-weight: 800;
+  font-size: 1.1em;
   font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 1px rgb(0 0 0 / 80%),
+    0 0 10px var(--rise-glow, transparent);
 }
 
-.veto-ticker__pop--up .veto-ticker__pop-delta {
-  color: #4ade80;
+.veto-ticker__rise--up {
+  --rise-glow: #22c55e;
+  --rise-ink: #bbf7d0;
 }
 
-.veto-ticker__pop--down .veto-ticker__pop-delta {
-  color: #f87171;
+.veto-ticker__rise--down {
+  --rise-glow: #ef4444;
+  --rise-ink: #fecaca;
 }
 
 .veto-ticker__empty {
@@ -732,17 +863,6 @@ watch(
   }
 }
 
-@keyframes veto-card-leave {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.45);
-  }
-}
-
 @keyframes veto-score-pulse {
   0% {
     transform: scale(1);
@@ -755,22 +875,44 @@ watch(
   }
 }
 
-@keyframes veto-score-pop {
+@keyframes veto-name-rise {
   0% {
     opacity: 0;
-    transform: translateY(12px) scale(0.55);
+    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 10px, 0) scale(0.94);
   }
-  12% {
+  8% {
     opacity: 1;
-    transform: translateY(0) scale(1.2);
-  }
-  72% {
-    opacity: 1;
-    transform: translateY(-10px) scale(1);
+    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 0, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-36px) scale(0.92);
+    transform: translate3d(
+        calc(-50% + var(--rise-x, 0vw)),
+        calc(-1 * var(--rise-end)),
+        0
+      )
+      scale(0.97);
+  }
+}
+
+@keyframes veto-name-swing {
+  0% {
+    transform: rotate(0deg);
+  }
+  16% {
+    transform: rotate(calc(var(--swing, 1) * -6deg));
+  }
+  38% {
+    transform: rotate(calc(var(--swing, 1) * 5deg));
+  }
+  60% {
+    transform: rotate(calc(var(--swing, 1) * -3.5deg));
+  }
+  80% {
+    transform: rotate(calc(var(--swing, 1) * 2deg));
+  }
+  100% {
+    transform: rotate(0deg);
   }
 }
 
@@ -781,9 +923,13 @@ watch(
 
   .veto-ticker__item--pulse .veto-ticker__score,
   .veto-ticker__item--enter,
-  .veto-ticker__item--leave,
-  .veto-ticker__pop {
+  .veto-ticker__rise,
+  .veto-ticker__rise-card {
     animation: none;
+  }
+
+  .veto-ticker__rise {
+    opacity: 0;
   }
 }
 </style>

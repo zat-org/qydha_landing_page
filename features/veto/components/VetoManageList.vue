@@ -82,6 +82,11 @@
           >
             {{ row.original.name }}
             <span
+              v-if="isDirty(row.original.id)"
+              class="ms-1 inline-block size-1.5 shrink-0 rounded-full bg-amber-500 align-middle"
+              title="غير محفوظ"
+            />
+            <span
               v-if="row.original.visible === false"
               class="ms-1 text-xs font-normal text-gray-400"
             >
@@ -206,8 +211,9 @@ const props = withDefaults(
     pageSize?: number;
     busyId?: string | null;
     busyAction?: VetoBusyAction;
+    dirtyIds?: string[];
   }>(),
-  { pageSize: 10, busyId: null, busyAction: null },
+  { pageSize: 20, busyId: null, busyAction: null, dirtyIds: () => [] },
 );
 
 const emit = defineEmits<{
@@ -225,10 +231,23 @@ const pulsingId = ref<string | null>(null);
 const prevScores = ref<Map<string, number>>(new Map());
 let popSeq = 0;
 
-const tableLocked = computed(() => !!props.busyId || props.busyAction === "add");
+const tableLocked = computed(
+  () =>
+    !!props.busyId ||
+    props.busyAction === "add" ||
+    props.busyAction === "update",
+);
 
 function isRowLocked(_id: string) {
-  return !!props.busyId || props.busyAction === "add";
+  return (
+    !!props.busyId ||
+    props.busyAction === "add" ||
+    props.busyAction === "update"
+  );
+}
+
+function isDirty(id: string) {
+  return props.dirtyIds.includes(id);
 }
 
 function isRowScoreLoading(id: string) {
@@ -314,6 +333,9 @@ const filteredItems = computed(() => {
     ? props.items.filter((item) => item.name.toLowerCase().includes(q))
     : [...props.items];
   return list.sort((a, b) => {
+    const aHidden = a.visible === false ? 1 : 0;
+    const bHidden = b.visible === false ? 1 : 0;
+    if (aHidden !== bHidden) return aHidden - bHidden;
     const ds = Number(b.score) - Number(a.score);
     if (ds !== 0) return ds;
     return String(a.name).localeCompare(String(b.name), "ar");

@@ -37,8 +37,24 @@
 
     <div class="overflow-hidden rounded-lg border border-zinc-800 bg-black">
       <div class="p-4">
-        <p class="mb-3 text-xs font-medium text-white/70">معاينة الشريط</p>
-        <VetoObsTicker :design="model" :items="previewItems" preview />
+        <div class="mb-3 flex items-center justify-between gap-2">
+          <p class="text-xs font-medium text-white/70">معاينة الشريط</p>
+          <UButton
+            label="تجربة الصعود"
+            size="xs"
+            color="neutral"
+            variant="soft"
+            @click="tickerRef?.demoRise()"
+          />
+        </div>
+        <div class="relative pt-40">
+          <VetoObsTicker
+            ref="tickerRef"
+            :design="model"
+            :items="previewItems"
+            preview
+          />
+        </div>
       </div>
     </div>
 
@@ -113,6 +129,41 @@
         />
       </UFormField>
 
+      <UFormField :label="`توزيع الأسماء على العرض (${model.riseSpread}%)`">
+        <input
+          v-model.number="model.riseSpread"
+          type="range"
+          min="0"
+          max="80"
+          class="veto-range w-full"
+          @input="touch"
+        />
+      </UFormField>
+
+      <UFormField :label="`تأخير بين الأسماء (${model.riseDelay}ms)`">
+        <input
+          v-model.number="model.riseDelay"
+          type="range"
+          min="0"
+          max="800"
+          step="20"
+          class="veto-range w-full"
+          @input="touch"
+        />
+      </UFormField>
+
+      <UFormField :label="`مدة الصعود (${(model.riseDuration / 1000).toFixed(1)}ث)`">
+        <input
+          v-model.number="model.riseDuration"
+          type="range"
+          min="1200"
+          max="5000"
+          step="100"
+          class="veto-range w-full"
+          @input="touch"
+        />
+      </UFormField>
+
       <UFormField
         v-for="field in colorFields"
         :key="field.key"
@@ -175,6 +226,8 @@ const emit = defineEmits<{
   reset: [];
   dirty: [];
 }>();
+
+const tickerRef = ref<InstanceType<typeof VetoObsTicker> | null>(null);
 
 const colorFields = [
   { key: "accentColor" as const, label: "لون التوهج الأحمر" },

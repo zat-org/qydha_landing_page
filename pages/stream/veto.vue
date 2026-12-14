@@ -8,6 +8,18 @@
     >
       <template #actions>
         <UButton
+          :label="
+            pendingObsCount
+              ? `تحديث OBS (${pendingObsCount})`
+              : 'تحديث OBS'
+          "
+          icon="i-heroicons-cloud-arrow-up"
+          color="error"
+          :disabled="!pendingObsCount || savingObsData"
+          :loading="savingObsData"
+          @click="saveObsData"
+        />
+        <UButton
           label="تصميم OBS"
           icon="i-heroicons-paint-brush"
           color="error"
@@ -32,12 +44,23 @@
       </template>
     </AppPageHeader>
 
+    <UAlert
+      v-if="pendingObsCount"
+      color="warning"
+      variant="soft"
+      title="تعديلات غير مرسلة إلى الشريط"
+      :description="`لديك ${pendingObsCount} تغييرات محلية. اضغط «تحديث OBS» لإرسالها.`"
+      class="max-w-2xl"
+    />
+
     <VetoManageList
-      :items="items"
+      :items="displayItems"
       :pending="pending"
       :error="error"
+      :page-size="20"
       :busy-id="busyId"
       :busy-action="busyAction"
+      :dirty-ids="dirtyIds"
       @add-click="openAdd"
       @edit-click="openEdit"
       @adjust-request="openScoreDelta"
@@ -123,12 +146,73 @@ const {
   busyId,
   busyAction,
   addName,
-  changeScore,
-  updateEntry,
-  setVisible,
+  commitPatches,
   remove,
   startPolling,
 } = useVetoEntries();
+
+type VetoDraft = {
+  score?: number;
+  visible?: boolean;
+  name?: string;
+};
+
+const drafts = ref<Record<string, VetoDraft>>({});
+const savingObsData = ref(false);
+
+function liveVisible(row?: VetoEntry) {
+  return row?.visible !== false;
+}
+
+const displayItems = computed(() =>
+  items.value.map((row) => {
+    const d = drafts.value[row.id];
+    return d ? { ...row, ...d } : row;
+  }),
+);
+
+const dirtyIds = computed(() => Object.keys(drafts.value));
+const pendingObsCount = computed(() => dirtyIds.value.length);
+
+function patchDraft(id: string, patch: VetoDraft) {
+  const live = items.value.find((row) => row.id === id);
+  const merged: VetoDraft = { ...(drafts.value[id] ?? {}), ...patch };
+  const next: VetoDraft = {};
+
+  if (typeof merged.score === "number" && Number.isFinite(merged.score)) {
+    const score = Math.max(0, Math.floor(merged.score));
+    if (!live || score !== live.score) next.score = score;
+  }
+
+  if (typeof merged.visible === "boolean") {
+    if (!live || merged.visible !== liveVisible(live)) {
+      next.visible = merged.visible;
+    }
+  }
+
+  if (typeof merged.name === "string") {
+    const name = merged.name.trim();
+    if (name && (!live || name !== live.name)) next.name = name;
+  }
+
+  const copy = { ...drafts.value };
+  if (Object.keys(next).length) copy[id] = next;
+  else delete copy[id];
+  drafts.value = copy;
+}
+
+watch(items, (list) => {
+  const ids = new Set(list.map((row) => row.id));
+  const copy = { ...drafts.value };
+  let changed = false;
+  for (const id of Object.keys(copy)) {
+    if (!ids.has(id)) {
+      delete copy[id];
+      changed = true;
+    }
+  }
+  if (changed) drafts.value = copy;
+});
 
 const {
   design: obsDesign,
@@ -171,7 +255,7 @@ function openAdd() {
 }
 
 function openEdit(item: VetoEntry) {
-  if (busyId.value) return;
+  if (busyId.value || savingObsData.value) return;
   editingEntry.value = item;
   editOpen.value = true;
 }
@@ -232,38 +316,27 @@ async function onAdd(name: string) {
 }
 
 function openScoreDelta(item: VetoEntry, direction: 1 | -1) {
-  if (busyId.value) return;
+  if (busyId.value || savingObsData.value) return;
   if (direction < 0 && item.score <= 0) return;
   scoreDeltaEntry.value = item;
   scoreDeltaDirection.value = direction;
   scoreDeltaOpen.value = true;
 }
 
-async function onScoreDeltaSubmit(id: string, delta: number) {
-  try {
-    await changeScore(id, delta);
-    toast.add({
-      title: delta > 0 ? `تمت الإضافة (+${delta})` : `تم الإنقاص (${delta})`,
-      color: "success",
-    });
-    scoreDeltaModalRef.value?.finish(true);
-    scoreDeltaEntry.value = null;
-  } catch {
-    toast.add({ title: "تعذر تحديث النقاط", color: "error" });
+function onScoreDeltaSubmit(id: string, delta: number) {
+  const row = displayItems.value.find((item) => item.id === id);
+  if (!row) {
     scoreDeltaModalRef.value?.finish(false);
+    return;
   }
+  patchDraft(id, { score: Math.max(0, row.score + Math.trunc(delta)) });
+  scoreDeltaOpen.value = false;
+  scoreDeltaModalRef.value?.finish(true);
+  scoreDeltaEntry.value = null;
 }
 
-async function onVisibilityChange(item: VetoEntry, visible: boolean) {
-  try {
-    await setVisible(item.id, visible);
-    toast.add({
-      title: visible ? `ظهر «${item.name}» في الشريط` : `أُخفي «${item.name}» من الشريط`,
-      color: "success",
-    });
-  } catch {
-    toast.add({ title: "تعذر تحديث الظهور", color: "error" });
-  }
+function onVisibilityChange(item: VetoEntry, visible: boolean) {
+  patchDraft(item.id, { visible });
 }
 
 async function onEditSubmit(
@@ -272,7 +345,7 @@ async function onEditSubmit(
 ) {
   const confirmed = await confirm({
     title: "تأكيد التعديل",
-    message: `هل تريد حفظ تعديل «${patch.name}» بنقاط ${patch.score}؟`,
+    message: `هل تريد حفظ تعديل «${patch.name}» بنقاط ${patch.score}؟ سيُرسل إلى الشريط عند «تحديث OBS».`,
     confirmLabel: "حفظ التعديل",
     confirmIcon: "i-heroicons-check",
     confirmColor: "primary",
@@ -283,14 +356,32 @@ async function onEditSubmit(
     return;
   }
 
+  patchDraft(id, { name: patch.name, score: patch.score });
+  toast.add({
+    title: "حُفظ محلياً",
+    description: "اضغط «تحديث OBS» لإرسال التعديل إلى الشريط",
+    color: "success",
+  });
+  editModalRef.value?.finish(true);
+  editingEntry.value = null;
+}
+
+async function saveObsData() {
+  const patches = Object.entries(drafts.value).map(([id, draft]) => ({
+    id,
+    ...draft,
+  }));
+  if (!patches.length || savingObsData.value) return;
+
+  savingObsData.value = true;
   try {
-    await updateEntry(id, patch);
-    toast.add({ title: "تم الحفظ", color: "success" });
-    editModalRef.value?.finish(true);
-    editingEntry.value = null;
+    await commitPatches(patches);
+    drafts.value = {};
+    toast.add({ title: "تم تحديث OBS", color: "success" });
   } catch {
-    toast.add({ title: "تعذر حفظ التعديل", color: "error" });
-    editModalRef.value?.finish(false);
+    toast.add({ title: "تعذر تحديث OBS", color: "error" });
+  } finally {
+    savingObsData.value = false;
   }
 }
 

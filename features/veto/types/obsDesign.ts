@@ -14,6 +14,12 @@ export type VetoObsDesign = {
   accentColor: string;
   itemGap: number;
   scoreRadius: number;
+  /** Horizontal spread of rising names, in vw from screen center. */
+  riseSpread: number;
+  /** Delay between rising names, in milliseconds. */
+  riseDelay: number;
+  /** How long a name takes to rise and fade, in milliseconds. */
+  riseDuration: number;
   /** Force continuous scroll in preview even if names fit. */
   forceScroll: boolean;
 };
@@ -34,6 +40,9 @@ export const DEFAULT_VETO_OBS_DESIGN: VetoObsDesign = {
   accentColor: "#FF2938",
   itemGap: 0,
   scoreRadius: 999,
+  riseSpread: 42,
+  riseDelay: 160,
+  riseDuration: 2600,
   forceScroll: false,
 };
 
@@ -87,6 +96,9 @@ export function normalizeVetoObsDesign(
   d.scrollSpeed = clamp(Number(d.scrollSpeed), 10, 200);
   d.itemGap = clamp(Number(d.itemGap), 0, 80);
   d.scoreRadius = clamp(Number(d.scoreRadius), 0, 999);
+  d.riseSpread = clamp(Number(d.riseSpread), 0, 80);
+  d.riseDelay = clamp(Number(d.riseDelay), 0, 800);
+  d.riseDuration = clamp(Number(d.riseDuration), 1200, 5000);
   d.forceScroll = Boolean(d.forceScroll);
   d.barBgStart = asColor(d.barBgStart, DEFAULT_VETO_OBS_DESIGN.barBgStart);
   d.barBgEnd = asColor(d.barBgEnd, DEFAULT_VETO_OBS_DESIGN.barBgEnd);
