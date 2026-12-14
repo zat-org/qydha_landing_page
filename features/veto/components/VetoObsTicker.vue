@@ -57,7 +57,11 @@
               v-for="(item, idx) in loopItems"
               :key="`${loop}-${idx}-${item.id}`"
               class="veto-ticker__item"
-              :class="{ 'veto-ticker__item--pulse': pulsingIds.has(item.id) }"
+              :class="{
+                'veto-ticker__item--pulse': pulsingIds.has(item.id),
+                'veto-ticker__item--enter': enteringIds.has(item.id),
+                'veto-ticker__item--leave': leavingIds.has(item.id),
+              }"
             >
               <img
                 class="veto-ticker__card-bg"
@@ -126,6 +130,8 @@ type ScorePop = {
   delta: number;
 };
 
+type TickerItem = Pick<VetoEntry, "id" | "name" | "score">;
+
 const wrapRef = ref<HTMLElement | null>(null);
 const groupEl = ref<HTMLElement | null>(null);
 const shouldScroll = ref(false);
@@ -136,13 +142,19 @@ const fillTimes = ref(1);
 const durationSec = ref(20);
 const scorePops = ref<ScorePop[]>([]);
 const pulsingIds = ref<Set<string>>(new Set());
+const enteringIds = ref<Set<string>>(new Set());
+const leavingIds = ref<Set<string>>(new Set());
+const leavingItems = ref<TickerItem[]>([]);
 const prevScores = ref<Map<string, number>>(new Map());
+const prevItems = ref<Map<string, TickerItem>>(new Map());
 let popSeq = 0;
 let audioCtx: AudioContext | null = null;
 
-/** Highest score first (numeric), then name */
+/** Highest score first (numeric), then name — include cards animating out */
 const orderedItems = computed(() => {
-  return [...props.items].sort((a, b) => {
+  const live = new Set(props.items.map((i) => i.id));
+  const extra = leavingItems.value.filter((i) => !live.has(i.id));
+  return [...props.items, ...extra].sort((a, b) => {
     const ds = Number(b.score) - Number(a.score);
     if (ds !== 0) return ds;
     return String(a.name).localeCompare(String(b.name), "ar");
@@ -208,6 +220,32 @@ function playScoreSound(delta: number) {
   }
 }
 
+function markEntering(id: string) {
+  const next = new Set(enteringIds.value);
+  next.add(id);
+  enteringIds.value = next;
+  window.setTimeout(() => {
+    const cleared = new Set(enteringIds.value);
+    cleared.delete(id);
+    enteringIds.value = cleared;
+  }, 800);
+}
+
+function markLeaving(item: TickerItem) {
+  const next = new Set(leavingIds.value);
+  next.add(item.id);
+  leavingIds.value = next;
+  if (!leavingItems.value.some((row) => row.id === item.id)) {
+    leavingItems.value = [...leavingItems.value, { ...item, score: 0 }];
+  }
+  window.setTimeout(() => {
+    const cleared = new Set(leavingIds.value);
+    cleared.delete(item.id);
+    leavingIds.value = cleared;
+    leavingItems.value = leavingItems.value.filter((row) => row.id !== item.id);
+  }, 800);
+}
+
 function pushScorePop(id: string, name: string, delta: number) {
   if (!delta || props.preview) return;
   playScoreSound(delta);
@@ -227,19 +265,39 @@ function pushScorePop(id: string, name: string, delta: number) {
   }, 1100);
 }
 
-function syncScoreChanges(next: Pick<VetoEntry, "id" | "name" | "score">[]) {
+function syncScoreChanges(next: TickerItem[]) {
   const map = prevScores.value;
+  const known = prevItems.value;
+
   if (map.size === 0) {
     prevScores.value = new Map(next.map((i) => [i.id, i.score]));
+    prevItems.value = new Map(next.map((i) => [i.id, { ...i }]));
     return;
   }
+
+  const nextIds = new Set(next.map((i) => i.id));
+
   for (const item of next) {
     const prev = map.get(item.id);
-    if (prev !== undefined && prev !== item.score) {
+    if (prev === undefined) {
+      // 0 → 1 (or new on the bar): appear
+      markEntering(item.id);
+      pushScorePop(item.id, item.name, Math.max(1, item.score));
+    } else if (prev !== item.score) {
       pushScorePop(item.id, item.name, item.score - prev);
     }
   }
+
+  for (const [id, score] of map) {
+    if (!nextIds.has(id) && Number(score) >= 1) {
+      const last = known.get(id) ?? { id, name: "", score };
+      markLeaving(last);
+      pushScorePop(last.id, last.name, -Math.max(1, Number(score)));
+    }
+  }
+
   prevScores.value = new Map(next.map((i) => [i.id, i.score]));
+  prevItems.value = new Map(next.map((i) => [i.id, { ...i }]));
 }
 
 const rootStyle = computed(() => {
@@ -500,6 +558,15 @@ watch(
   overflow: visible;
 }
 
+.veto-ticker__item--enter {
+  animation: veto-card-enter 0.75s ease-out;
+}
+
+.veto-ticker__item--leave {
+  animation: veto-card-leave 0.75s ease-in forwards;
+  pointer-events: none;
+}
+
 .veto-ticker__card-bg {
   position: absolute;
   inset: 0;
@@ -645,6 +712,28 @@ watch(
   }
 }
 
+@keyframes veto-card-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes veto-card-leave {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+}
+
 @keyframes veto-score-pulse {
   0% {
     transform: scale(1);
@@ -682,6 +771,8 @@ watch(
   }
 
   .veto-ticker__item--pulse .veto-ticker__score,
+  .veto-ticker__item--enter,
+  .veto-ticker__item--leave,
   .veto-ticker__pop {
     animation: none;
   }
