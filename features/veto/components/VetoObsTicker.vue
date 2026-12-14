@@ -209,14 +209,23 @@ function playScoreSound(delta: number) {
     osc.start(t0);
     osc.stop(t0 + 0.3);
   } else {
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(320, t0);
-    osc.frequency.exponentialRampToValueAtTime(120, t0 + 0.22);
+    // Two muted square beeps (different from the bright up-chirp)
+    osc.disconnect();
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(900, t0);
+    osc.type = "square";
+    osc.connect(filter);
+    filter.connect(gain);
+    osc.frequency.setValueAtTime(220, t0);
+    osc.frequency.setValueAtTime(165, t0 + 0.11);
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.18, t0 + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.04, t0 + 0.1);
+    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
     osc.start(t0);
-    osc.stop(t0 + 0.34);
+    osc.stop(t0 + 0.3);
   }
 }
 
