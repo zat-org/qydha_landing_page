@@ -7,6 +7,13 @@
       back-to="/stream"
     >
       <template #actions>
+        <span
+          v-if="pendingObsCount"
+          class="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-300"
+        >
+          <span class="size-1.5 shrink-0 rounded-full bg-amber-500" />
+          {{ pendingObsCount }} غير محفوظة
+        </span>
         <UButton
           :label="
             pendingObsCount
@@ -44,15 +51,6 @@
       </template>
     </AppPageHeader>
 
-    <UAlert
-      v-if="pendingObsCount"
-      color="warning"
-      variant="soft"
-      title="تعديلات غير مرسلة إلى الشريط"
-      :description="`لديك ${pendingObsCount} تغييرات محلية. اضغط «تحديث OBS» لإرسالها.`"
-      class="max-w-2xl"
-    />
-
     <VetoManageList
       :items="displayItems"
       :pending="pending"
@@ -63,7 +61,7 @@
       :dirty-ids="dirtyIds"
       @add-click="openAdd"
       @edit-click="openEdit"
-      @adjust-request="openScoreDelta"
+      @adjust-request="onScoreAdjust"
       @visibility-change="onVisibilityChange"
       @remove="onRemove"
     />
@@ -93,14 +91,6 @@
       :entry="editingEntry"
       @submit="onEditSubmit"
     />
-
-    <VetoScoreDeltaModal
-      ref="scoreDeltaModalRef"
-      v-model:open="scoreDeltaOpen"
-      :entry="scoreDeltaEntry"
-      :direction="scoreDeltaDirection"
-      @submit="onScoreDeltaSubmit"
-    />
   </div>
 </template>
 
@@ -109,7 +99,6 @@ import VetoAddModal from "~/features/veto/components/VetoAddModal.vue";
 import VetoEditModal from "~/features/veto/components/VetoEditModal.vue";
 import VetoManageList from "~/features/veto/components/VetoManageList.vue";
 import VetoObsDesignModal from "~/features/veto/components/VetoObsDesignModal.vue";
-import VetoScoreDeltaModal from "~/features/veto/components/VetoScoreDeltaModal.vue";
 import type { VetoEntry } from "~/composables/useVetoEntries";
 
 definePageMeta({
@@ -126,16 +115,10 @@ const { confirm } = useAppConfirm();
 
 const addModalRef = ref<InstanceType<typeof VetoAddModal> | null>(null);
 const editModalRef = ref<InstanceType<typeof VetoEditModal> | null>(null);
-const scoreDeltaModalRef = ref<InstanceType<typeof VetoScoreDeltaModal> | null>(
-  null,
-);
 const addOpen = ref(false);
 const editOpen = ref(false);
 const designOpen = ref(false);
-const scoreDeltaOpen = ref(false);
 const editingEntry = ref<VetoEntry | null>(null);
-const scoreDeltaEntry = ref<VetoEntry | null>(null);
-const scoreDeltaDirection = ref<1 | -1>(1);
 
 const {
   items,
@@ -246,8 +229,8 @@ void refreshObsSettings()
   .then(() => takeSnapshot())
   .catch(() => {});
 
-watch([addOpen, editOpen, designOpen, scoreDeltaOpen], ([a, e, d, s]) => {
-  pollingPaused.value = a || e || d || s;
+watch([addOpen, editOpen, designOpen], ([a, e, d]) => {
+  pollingPaused.value = a || e || d;
 });
 
 function openAdd() {
@@ -315,24 +298,10 @@ async function onAdd(name: string) {
   }
 }
 
-function openScoreDelta(item: VetoEntry, direction: 1 | -1) {
+function onScoreAdjust(item: VetoEntry, direction: 1 | -1) {
   if (busyId.value || savingObsData.value) return;
   if (direction < 0 && item.score <= 0) return;
-  scoreDeltaEntry.value = item;
-  scoreDeltaDirection.value = direction;
-  scoreDeltaOpen.value = true;
-}
-
-function onScoreDeltaSubmit(id: string, delta: number) {
-  const row = displayItems.value.find((item) => item.id === id);
-  if (!row) {
-    scoreDeltaModalRef.value?.finish(false);
-    return;
-  }
-  patchDraft(id, { score: Math.max(0, row.score + Math.trunc(delta)) });
-  scoreDeltaOpen.value = false;
-  scoreDeltaModalRef.value?.finish(true);
-  scoreDeltaEntry.value = null;
+  patchDraft(item.id, { score: Math.max(0, item.score + direction) });
 }
 
 function onVisibilityChange(item: VetoEntry, visible: boolean) {
