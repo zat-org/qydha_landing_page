@@ -121,13 +121,7 @@
               </p>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
-              {{ metric.display ?? formatCount(metric.value) }}
-            </p>
-            <p
-              v-if="metric.hint"
-              class="mt-1 text-xs text-gray-500 dark:text-gray-400"
-            >
-              {{ metric.hint }}
+              {{ formatCount(metric.value) }}
             </p>
           </article>
         </div>
@@ -205,8 +199,6 @@ type Metric = {
   label: string;
   value: number;
   icon: string;
-  display?: string;
-  hint?: string;
 };
 
 type NamedPreset = Exclude<StatisticsRangePreset, "custom">;
@@ -349,16 +341,6 @@ function formatCount(value: number) {
   return value.toLocaleString("ar-EG");
 }
 
-/** Inclusive calendar days between two YYYY-MM-DD values. */
-function inclusiveDayCount(fromYmd: string, toYmd: string): number {
-  const [fy, fm, fd] = fromYmd.split("-").map(Number);
-  const [ty, tm, td] = toYmd.split("-").map(Number);
-  const from = Date.UTC(fy, fm - 1, fd);
-  const to = Date.UTC(ty, tm - 1, td);
-  if (Number.isNaN(from) || Number.isNaN(to) || to < from) return 0;
-  return Math.floor((to - from) / 86_400_000) + 1;
-}
-
 type ApiErr = {
   statusCode?: number;
   data?: {
@@ -431,39 +413,22 @@ function metricsFrom<T extends Record<string, unknown>>(
   }));
 }
 
-const filterDayCount = computed(() => {
-  const data = rangeData.value;
-  if (!data?.from || !data?.to) return 0;
-  return inclusiveDayCount(data.from, data.to);
-});
-
-const rangeUserMetrics = computed((): Metric[] => {
-  const data = rangeData.value;
-  if (!data) return [];
-
-  const days = filterDayCount.value;
-  const activeUserDays = Number(data.activeUserDays) || 0;
-  const activePerDay = days > 0 ? activeUserDays / days : 0;
-
-  return [
-    {
-      key: "registeredUsers",
-      label: "المستخدمين الجدد",
-      icon: "i-heroicons-user-plus",
-      value: Number(data.registeredUsers) || 0,
-    },
-    {
-      key: "activeUserDays",
-      label: "المستخدمين النشطين على عدد الأيام",
-      icon: "i-heroicons-calendar-days",
-      value: activeUserDays,
-      hint:
-        days > 0
-          ? `المتوسط اليومي ${formatCount(Math.round(activePerDay))} · ${formatCount(days)} يوماً من الفلتر`
-          : undefined,
-    },
-  ];
-});
+const rangeUserMetrics = computed(() =>
+  rangeData.value
+    ? metricsFrom(rangeData.value, [
+        {
+          key: "registeredUsers",
+          label: "المستخدمين الجدد",
+          icon: "i-heroicons-user-plus",
+        },
+        {
+          key: "uniqueActiveUsers",
+          label: "المستخدمين النشطين",
+          icon: "i-heroicons-user-group",
+        },
+      ])
+    : [],
+);
 
 const rangeDownloadMetrics = computed(() =>
   rangeData.value

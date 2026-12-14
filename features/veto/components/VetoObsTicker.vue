@@ -38,6 +38,7 @@
       <div
         ref="wrapRef"
         class="veto-ticker__track-wrap"
+        :class="{ 'veto-ticker__track-wrap--scroll': shouldScroll }"
         dir="ltr"
       >
         <div
@@ -390,27 +391,41 @@ const trackStyle = computed(() => {
 });
 
 async function measure() {
-  copies.value = 2;
   await nextTick();
   const wrap = wrapRef.value;
   const group = groupEl.value;
 
   if (!wrap || !group || !orderedItems.value.length) {
+    copies.value = 1;
+    fillTimes.value = 1;
     shouldScroll.value = false;
     return;
   }
 
   const wrapW = wrap.clientWidth;
-  const n = Math.max(1, orderedItems.value.length);
   const packedW = Math.max(1, group.offsetWidth);
   const oneSetW = packedW / Math.max(1, fillTimes.value);
 
   if (!wrapW || oneSetW < 8) {
     shouldScroll.value = false;
+    copies.value = 1;
     return;
   }
 
-  // Repeat names until one group is at least as wide as the visible strip
+  const force = props.preview && props.design.forceScroll;
+  const needsScroll = force || oneSetW > wrapW + 1;
+
+  if (!needsScroll) {
+    if (fillTimes.value !== 1) {
+      fillTimes.value = 1;
+      await nextTick();
+    }
+    copies.value = 1;
+    shouldScroll.value = false;
+    return;
+  }
+
+  copies.value = 2;
   const times = Math.max(1, Math.ceil(wrapW / oneSetW));
   if (times !== fillTimes.value) {
     fillTimes.value = times;
@@ -420,7 +435,7 @@ async function measure() {
   const groupW = Math.max(1, (groupEl.value ?? group).offsetWidth);
   const speed = Math.max(10, props.design.scrollSpeed || 55);
   durationSec.value = Math.max(8, groupW / speed);
-  shouldScroll.value = n > 0;
+  shouldScroll.value = true;
 }
 
 let resizeObserver: ResizeObserver | null = null;
@@ -596,6 +611,10 @@ defineExpose({ demoRise });
   overflow: hidden;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+}
+
+.veto-ticker__track-wrap--scroll {
   justify-content: flex-start;
 }
 

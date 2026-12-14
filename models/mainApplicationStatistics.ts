@@ -29,8 +29,12 @@ export type DailyStatistics = {
   totalBalootGames: number;
   totalHandGames: number;
   totalGames: number;
-  /** Sum of daily GA4 active-user counts (not distinct users, not realtime). */
-  activeUserDays: number;
+  /**
+   * Distinct GA4 `activeUsers` for the entire resolved period (one combined
+   * iOS/Android filter, no date dimension). Not realtime, not limited to
+   * registered backend users, and not a sum of daily active-user counts.
+   */
+  uniqueActiveUsers: number;
   /** UTC timestamp of the completed daily refresh for the requested rows. */
   dailyStatisticsUpdatedAt: string;
 };
