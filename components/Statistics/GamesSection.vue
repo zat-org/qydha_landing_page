@@ -6,13 +6,13 @@
         class="h-5 w-5 text-violet-600 dark:text-violet-400"
       />
       <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-        الألعاب
+        الحاسبة
       </h3>
     </div>
 
     <div class="space-y-3">
       <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">
-        بلوت
+        حاسبة البلوت
       </h4>
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <article
@@ -39,7 +39,7 @@
 
     <div class="space-y-3">
       <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300">
-        هند
+        حاسبة الهند
       </h4>
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <article
