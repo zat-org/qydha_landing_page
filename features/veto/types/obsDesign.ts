@@ -20,19 +20,19 @@ export type VetoObsDesign = {
 
 export const DEFAULT_VETO_OBS_DESIGN: VetoObsDesign = {
   title: "نشرة الفيتو",
-  barHeight: 64,
-  fontSize: 20,
-  titleFontSize: 20,
+  barHeight: 96,
+  fontSize: 26,
+  titleFontSize: 30,
   scrollSpeed: 55,
-  barBgStart: "#000000",
-  barBgEnd: "#000000",
-  titleBg: "#050505",
-  titleColor: "#ffffff",
-  nameColor: "#ffffff",
-  scoreBg: "#0a0a0a",
-  scoreColor: "#ffffff",
-  accentColor: "#e10600",
-  itemGap: 22,
+  barBgStart: "#0C0D10",
+  barBgEnd: "#1A1B20",
+  titleBg: "#121318",
+  titleColor: "#F9F9FA",
+  nameColor: "#F9F9FA",
+  scoreBg: "#0A0A0A",
+  scoreColor: "#F9F9FA",
+  accentColor: "#FF2938",
+  itemGap: 0,
   scoreRadius: 999,
   forceScroll: false,
 };
@@ -81,11 +81,11 @@ export function normalizeVetoObsDesign(
     title = DEFAULT_VETO_OBS_DESIGN.title;
   }
   d.title = title;
-  d.barHeight = clamp(Number(d.barHeight), 36, 120);
+  d.barHeight = clamp(Number(d.barHeight), 48, 140);
   d.fontSize = clamp(Number(d.fontSize), 12, 48);
   d.titleFontSize = clamp(Number(d.titleFontSize), 12, 40);
   d.scrollSpeed = clamp(Number(d.scrollSpeed), 10, 200);
-  d.itemGap = clamp(Number(d.itemGap), 8, 80);
+  d.itemGap = clamp(Number(d.itemGap), 0, 80);
   d.scoreRadius = clamp(Number(d.scoreRadius), 0, 999);
   d.forceScroll = Boolean(d.forceScroll);
   d.barBgStart = asColor(d.barBgStart, DEFAULT_VETO_OBS_DESIGN.barBgStart);
@@ -99,6 +99,17 @@ export function normalizeVetoObsDesign(
     (d as { accentColor?: unknown }).accentColor,
     DEFAULT_VETO_OBS_DESIGN.accentColor,
   );
+  // Prior gaming red → ZAT accent
+  if (d.accentColor.toLowerCase() === "#e10600") {
+    d.accentColor = DEFAULT_VETO_OBS_DESIGN.accentColor;
+  }
+  if (
+    d.barBgStart.toLowerCase() === "#000000" &&
+    d.barBgEnd.toLowerCase() === "#000000"
+  ) {
+    d.barBgStart = DEFAULT_VETO_OBS_DESIGN.barBgStart;
+    d.barBgEnd = DEFAULT_VETO_OBS_DESIGN.barBgEnd;
+  }
   return d;
 }
 

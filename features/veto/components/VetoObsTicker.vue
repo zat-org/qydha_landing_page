@@ -4,50 +4,87 @@
     :class="{ 'veto-ticker--preview': preview }"
     :style="rootStyle"
   >
-    <div class="veto-ticker__bar" dir="rtl">
+    <!-- Figma canvas 1920×96 — all slots use design-space percentages -->
+    <div class="veto-ticker__frame">
+      <img
+        class="veto-ticker__bar-bg"
+        src="/veto/bar.svg"
+        alt=""
+        aria-hidden="true"
+        width="1921"
+        height="75"
+      />
+      <img
+        class="veto-ticker__tip"
+        src="/veto/tip.svg"
+        alt=""
+        aria-hidden="true"
+        width="112"
+        height="66"
+      />
+
       <div class="veto-ticker__title">
-        <div class="veto-ticker__title-inner">
-          <span class="veto-ticker__title-text">{{ design.title }}</span>
-        </div>
+        <img
+          class="veto-ticker__title-bg"
+          src="/veto/title.svg"
+          alt=""
+          aria-hidden="true"
+          width="516"
+          height="82"
+        />
+        <span class="veto-ticker__title-text">{{ design.title }}</span>
       </div>
-      <div class="veto-ticker__names">
+
+      <div
+        ref="wrapRef"
+        class="veto-ticker__track-wrap"
+        dir="ltr"
+      >
         <div
-          ref="wrapRef"
-          class="veto-ticker__track-wrap"
-          :class="{ 'veto-ticker__track-wrap--static': !shouldScroll }"
+          v-if="orderedItems.length"
+          class="veto-ticker__track"
+          :class="{ 'veto-ticker__track--scroll': shouldScroll }"
+          :style="trackStyle"
         >
-          <span class="veto-ticker__bar-glow" aria-hidden="true">
-            <span class="veto-ticker__bar-glow-blob" />
-          </span>
           <div
-            v-if="items.length"
-            class="veto-ticker__track"
-            :class="{ 'veto-ticker__track--scroll': shouldScroll }"
-            :style="trackStyle"
+            v-for="loop in copies"
+            :key="loop"
+            :ref="loop === 1 ? setGroupRef : undefined"
+            class="veto-ticker__group"
+            :aria-hidden="loop > 1"
           >
-            <div
-              v-for="loop in copies"
-              :key="loop"
-              :ref="loop === 1 ? setGroupRef : undefined"
-              class="veto-ticker__group"
-              :aria-hidden="loop > 1"
+            <span
+              v-for="(item, idx) in loopItems"
+              :key="`${loop}-${idx}-${item.id}`"
+              class="veto-ticker__item"
+              :class="{ 'veto-ticker__item--pulse': pulsingIds.has(item.id) }"
             >
-              <span
-                v-for="item in items"
-                :key="`${loop}-${item.id}`"
-                class="veto-ticker__item"
-                :class="{ 'veto-ticker__item--pulse': pulsingIds.has(item.id) }"
-              >
-                <span class="veto-ticker__item-body">
-                  <!-- score first in RTL → sits to the right of the name -->
+              <img
+                class="veto-ticker__card-bg"
+                src="/veto/card.svg"
+                alt=""
+                aria-hidden="true"
+                width="264"
+                height="52"
+              />
+              <span class="veto-ticker__item-body" dir="ltr">
+                <span class="veto-ticker__score-wrap">
+                  <img
+                    class="veto-ticker__score-bg"
+                    src="/veto/score.svg"
+                    alt=""
+                    aria-hidden="true"
+                    width="53"
+                    height="43"
+                  />
                   <span class="veto-ticker__score">{{ item.score }}</span>
-                  <span class="veto-ticker__name">{{ item.name }}</span>
                 </span>
+                <span class="veto-ticker__name">{{ item.name }}</span>
               </span>
-            </div>
+            </span>
           </div>
-          <div v-else class="veto-ticker__empty">لا أسماء بنقاط حالياً</div>
         </div>
+        <div v-else class="veto-ticker__empty">لا أسماء بنقاط حالياً</div>
       </div>
     </div>
 
@@ -92,20 +129,88 @@ type ScorePop = {
 const wrapRef = ref<HTMLElement | null>(null);
 const groupEl = ref<HTMLElement | null>(null);
 const shouldScroll = ref(false);
-const copies = ref(1);
+/** Exactly two identical groups → CSS -50% loop stays seamless */
+const copies = ref(2);
+/** Repeat the name list inside each group until it fills the bar */
+const fillTimes = ref(1);
 const durationSec = ref(20);
-const shiftPx = ref(0);
 const scorePops = ref<ScorePop[]>([]);
 const pulsingIds = ref<Set<string>>(new Set());
 const prevScores = ref<Map<string, number>>(new Map());
 let popSeq = 0;
+let audioCtx: AudioContext | null = null;
+
+/** Highest score first (numeric), then name */
+const orderedItems = computed(() => {
+  return [...props.items].sort((a, b) => {
+    const ds = Number(b.score) - Number(a.score);
+    if (ds !== 0) return ds;
+    return String(a.name).localeCompare(String(b.name), "ar");
+  });
+});
+
+/** One group’s worth of names, repeated until the strip stays full */
+const loopItems = computed(() => {
+  const src = orderedItems.value;
+  if (!src.length) return [];
+  const times = Math.max(1, fillTimes.value);
+  const out: typeof src = [];
+  for (let i = 0; i < times; i++) out.push(...src);
+  return out;
+});
 
 function setGroupRef(el: Element | ComponentPublicInstance | null) {
-  groupEl.value = el instanceof HTMLElement ? el : null;
+  if (el instanceof HTMLElement) groupEl.value = el;
+}
+
+function ensureAudio() {
+  if (!import.meta.client) return null;
+  const AC =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AC) return null;
+  if (!audioCtx) audioCtx = new AC();
+  if (audioCtx.state === "suspended") void audioCtx.resume();
+  return audioCtx;
+}
+
+/** Short synth blip — up = bright, down = low */
+function playScoreSound(delta: number) {
+  if (!delta || props.preview) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+
+  const t0 = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  if (delta > 0) {
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(520, t0);
+    osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.12);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+    osc.start(t0);
+    osc.stop(t0 + 0.3);
+  } else {
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(320, t0);
+    osc.frequency.exponentialRampToValueAtTime(120, t0 + 0.22);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.18, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.32);
+    osc.start(t0);
+    osc.stop(t0 + 0.34);
+  }
 }
 
 function pushScorePop(id: string, name: string, delta: number) {
   if (!delta || props.preview) return;
+  playScoreSound(delta);
   const key = `${id}-${++popSeq}`;
   scorePops.value = [...scorePops.value, { key, id, name, delta }];
   const next = new Set(pulsingIds.value);
@@ -144,14 +249,15 @@ const rootStyle = computed(() => {
     "--vt-font": `${d.fontSize}px`,
     "--vt-title-font": `${d.titleFontSize}px`,
     "--vt-gap": `${d.itemGap}px`,
+    "--vt-name": d.nameColor,
+    "--vt-title-color": d.titleColor,
+    "--vt-title-bg": d.titleBg,
+    "--vt-score-color": d.scoreColor,
+    "--vt-score-bg": d.scoreBg,
+    "--vt-score-radius": `${d.scoreRadius}px`,
+    "--vt-accent": d.accentColor,
     "--vt-bar-start": d.barBgStart,
     "--vt-bar-end": d.barBgEnd,
-    "--vt-title-bg": d.titleBg,
-    "--vt-title-color": d.titleColor,
-    "--vt-name": d.nameColor,
-    "--vt-score-bg": d.scoreBg,
-    "--vt-score-color": d.scoreColor,
-    "--vt-accent": d.accentColor,
   } as Record<string, string>;
 });
 
@@ -159,52 +265,49 @@ const trackStyle = computed(() => {
   if (!shouldScroll.value) return undefined;
   return {
     animationDuration: `${durationSec.value}s`,
-    "--veto-shift": `${shiftPx.value}px`,
   } as Record<string, string>;
 });
 
 async function measure() {
+  copies.value = 2;
   await nextTick();
   const wrap = wrapRef.value;
   const group = groupEl.value;
-  if (!wrap || !group || !props.items?.length) {
+
+  if (!wrap || !group || !orderedItems.value.length) {
     shouldScroll.value = false;
-    copies.value = 1;
-    shiftPx.value = 0;
     return;
   }
 
   const wrapW = wrap.clientWidth;
-  const groupW = group.scrollWidth;
+  const n = Math.max(1, orderedItems.value.length);
+  const packedW = Math.max(1, group.offsetWidth);
+  const oneSetW = packedW / Math.max(1, fillTimes.value);
+
+  if (!wrapW || oneSetW < 8) {
+    shouldScroll.value = false;
+    return;
+  }
+
+  // Repeat names until one group is at least as wide as the visible strip
+  const times = Math.max(1, Math.ceil(wrapW / oneSetW));
+  if (times !== fillTimes.value) {
+    fillTimes.value = times;
+    await nextTick();
+  }
+
+  const groupW = Math.max(1, (groupEl.value ?? group).offsetWidth);
   const speed = Math.max(10, props.design.scrollSpeed || 55);
-
-  // Avoid exploding DOM when width is not ready yet (groupW ≈ 0).
-  if (!wrapW || groupW < 8) {
-    shouldScroll.value = false;
-    copies.value = 1;
-    shiftPx.value = 0;
-    return;
-  }
-
-  if (!props.design.forceScroll && groupW <= wrapW + 4) {
-    shouldScroll.value = false;
-    copies.value = 1;
-    shiftPx.value = 0;
-    return;
-  }
-
-  const needed = Math.min(6, Math.max(2, Math.ceil((wrapW * 2) / groupW) + 1));
-  copies.value = needed;
-  shiftPx.value = groupW;
   durationSec.value = Math.max(8, groupW / speed);
-  shouldScroll.value = true;
-  await nextTick();
+  shouldScroll.value = n > 0;
 }
 
 let resizeObserver: ResizeObserver | null = null;
 
 onMounted(() => {
   prevScores.value = new Map(props.items.map((i) => [i.id, i.score]));
+  // Warm audio context when possible (OBS / click)
+  ensureAudio();
   void measure();
   if (wrapRef.value && typeof ResizeObserver !== "undefined") {
     resizeObserver = new ResizeObserver(() => {
@@ -217,6 +320,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   resizeObserver = null;
+  if (audioCtx) {
+    void audioCtx.close();
+    audioCtx = null;
+  }
 });
 
 watch(
@@ -227,6 +334,10 @@ watch(
   },
   { deep: true },
 );
+
+watch(orderedItems, () => {
+  void measure();
+});
 
 watch(
   () => props.design,
@@ -239,6 +350,7 @@ watch(
 
 <style scoped>
 .veto-ticker {
+  --vt-glow: color-mix(in srgb, var(--vt-accent, #ff2938) 65%, transparent);
   position: relative;
   width: 100%;
   pointer-events: none;
@@ -248,222 +360,218 @@ watch(
   pointer-events: auto;
 }
 
-/* ——— main bar: two clipped parts (title + names) ——— */
-.veto-ticker__bar {
-  --vt-glow: color-mix(in srgb, var(--vt-accent, #e10600) 70%, transparent);
-  /* same px slant so title-left and names-right stay parallel */
-  --vt-slant: 28px;
-  --vt-clip-title: polygon(var(--vt-slant) 0, 100% 0, 100% 100%, 0 100%);
-  /* left slant + right slant matching title’s left edge */
-  --vt-clip-names: polygon(
-    var(--vt-slant) 0,
-    100% 0,
-    calc(100% - var(--vt-slant)) 100%,
-    0 100%
+/*
+  Figma ZAT_Veto_Ticker 1 — 1920×96
+  bar 0,12 1920×74 | tip 0,14 112×66 | cards y=23 h=51 | title 1403,8 511×78
+*/
+.veto-ticker__frame {
+  --vt-title-box-h: calc(var(--vt-title-font, 30px) * 2.6);
+  --vt-title-box-w: max(
+    calc(var(--vt-title-font, 30px) * 13.5),
+    11rem
   );
-  --vt-border: 2px;
+  --vt-card-h: calc(var(--vt-font, 26px) * 2.05);
+  --vt-card-w: calc(var(--vt-font, 26px) * 10.1);
   position: relative;
-  display: flex;
-  align-items: stretch;
-  height: var(--vt-h, 64px);
-  margin-inline: 0.75rem;
-  color: var(--vt-name, #ffffff);
-  /* CSS gap cannot be negative — overlap via child margin instead */
-  gap: 0;
-  background: transparent;
+  width: 100%;
+  height: max(var(--vt-h, 96px), calc(var(--vt-title-box-h) + 12px));
   overflow: visible;
 }
 
-/* ——— title block ———
-   Red triangle after the slant was from the outer shell fill
-   (padding + accent background). Outline now follows the clip only. */
-.veto-ticker__title {
-  position: relative;
-  z-index: 3;
-  flex: 0 0 auto;
-  align-self: stretch;
-  min-width: 10rem;
-  padding: 0;
-  background: transparent;
-  color: var(--vt-title-color, #ffffff);
-  /* red stroke along clipped edge — no solid red fill behind the slant */
-  filter:
-    drop-shadow(0 0 0.6px var(--vt-accent, #e10600))
-    drop-shadow(0 1px 0 var(--vt-accent, #e10600))
-    drop-shadow(0 -1px 0 var(--vt-accent, #e10600))
-    drop-shadow(1px 0 0 var(--vt-accent, #e10600))
-    drop-shadow(-1px 0 0 var(--vt-accent, #e10600));
+.veto-ticker__bar-bg {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  top: calc(100% * 12 / 96);
+  width: 100%;
+  height: calc(100% * 74 / 96);
+  object-fit: fill;
+  pointer-events: none;
+  filter: drop-shadow(
+    0 calc(100% * 8 / 96) calc(100% * 18 / 96)
+      color-mix(in srgb, var(--vt-accent, #ff2938) 30%, transparent)
+  );
 }
 
-.veto-ticker__title-inner {
+.veto-ticker__tip {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  top: calc(100% * 14 / 96);
+  width: calc(100% * 112 / 1920);
+  height: calc(100% * 66 / 96);
+  object-fit: fill;
+  pointer-events: none;
+  filter: drop-shadow(0 0 14px var(--vt-glow));
+}
+
+.veto-ticker__title {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  left: auto;
+  top: 50%;
+  translate: 0 -50%;
+  width: var(--vt-title-box-w);
+  height: var(--vt-title-box-h);
   display: flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none;
+}
+
+.veto-ticker__title-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
-  min-width: 100%;
-  box-sizing: border-box;
-  padding: 0 1.5rem 0 2.25rem;
-  background: linear-gradient(
-    155deg,
-    color-mix(in srgb, var(--vt-accent, #e10600) 55%, #1a0000) 0%,
-    #0a0a0a 45%,
-    color-mix(in srgb, var(--vt-accent, #e10600) 40%, #000) 100%
-  );
-  clip-path: var(--vt-clip-title);
+  object-fit: fill;
+  pointer-events: none;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--vt-accent, #ff2938) 38%, transparent));
 }
 
 .veto-ticker__title-text {
   position: relative;
   z-index: 1;
-  font-size: var(--vt-title-font, 20px);
+  padding-inline: 12% 8%;
+  font-size: var(--vt-title-font, 30px);
   font-weight: 800;
+  line-height: 1.25;
   white-space: nowrap;
-  text-shadow: 0 0 10px
-    color-mix(in srgb, var(--vt-accent, #e10600) 50%, transparent);
+  color: var(--vt-title-color, #ffffff);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
 }
 
-/* ——— names: tuck under title slant + a bit wider ——— */
-.veto-ticker__names {
-  position: relative;
-  z-index: 2;
-  flex: 1 1 auto;
-  min-width: 0;
-  align-self: stretch;
-  /* overlap title slant + widen names into that join */
-  margin-inline-start: calc(var(--vt-slant) * -1.35);
-  width: calc(100% + (var(--vt-slant) * 0.55));
-  padding: 0;
-  background: transparent;
-  /* top/bottom/left stroke only — right edge nests under title */
-  filter:
-    drop-shadow(0 1px 0 var(--vt-accent, #e10600))
-    drop-shadow(0 -1px 0 var(--vt-accent, #e10600))
-    drop-shadow(-1px 0 0 var(--vt-accent, #e10600));
-}
-
+/* cards band — height follows name font; width leaves room for title */
 .veto-ticker__track-wrap {
-  position: relative;
-  z-index: 2;
+  position: absolute;
+  z-index: 3;
+  left: calc(100% * 112 / 1920);
+  right: var(--vt-title-box-w);
+  top: 50%;
+  translate: 0 -50%;
+  width: auto;
+  height: calc(var(--vt-card-h) + 6px);
   overflow: hidden;
   display: flex;
   align-items: center;
-  height: 100%;
-  min-width: 0;
-  margin-block: 0;
-  background: #000;
-  clip-path: var(--vt-clip-names);
-}
-
-/* Elongated red blur sweeps along the bar (not per-card) */
-.veto-ticker__bar-glow {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.veto-ticker__bar-glow-blob {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 9rem;
-  height: 160%;
-  translate: -50% -50%;
-  border-radius: 40%;
-  background: radial-gradient(
-    ellipse at center,
-    color-mix(in srgb, var(--vt-accent, #e10600) 70%, #fff) 0%,
-    var(--vt-accent, #e10600) 28%,
-    color-mix(in srgb, var(--vt-accent, #e10600) 35%, transparent) 62%,
-    transparent 100%
-  );
-  filter: blur(16px);
-  opacity: 0.7;
-  animation: veto-bar-glow-sweep 5.5s linear infinite;
-  will-change: left;
-}
-
-.veto-ticker__track-wrap--static {
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .veto-ticker__track {
   position: relative;
   z-index: 1;
   display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  height: 100%;
   width: max-content;
+  will-change: transform;
 }
 
 .veto-ticker__track--scroll {
   animation-name: veto-marquee;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+  animation-fill-mode: none;
 }
 
 .veto-ticker__group {
   display: flex;
-  align-items: center;
-  gap: max(var(--vt-gap, 28px), 1.75rem);
-  padding-inline: 1.25rem;
+  flex: 0 0 auto;
+  flex-direction: row-reverse;
+  align-items: stretch;
+  height: 100%;
+  gap: var(--vt-gap, 0px);
   white-space: nowrap;
 }
 
-/* ——— item card: visibility via shadow only ——— */
 .veto-ticker__item {
-  --item-slant: 10px;
   position: relative;
   z-index: 2;
   display: inline-flex;
   align-items: stretch;
-  overflow: visible;
-  margin-block: 6px;
-  padding: 0;
-  font-size: var(--vt-font, 20px);
+  height: var(--vt-card-h);
+  width: var(--vt-card-w);
+  min-width: var(--vt-card-w);
+  flex: 0 0 auto;
+  font-size: var(--vt-font, 26px);
   font-weight: 700;
+  overflow: visible;
+}
+
+.veto-ticker__card-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 65%));
 }
 
 .veto-ticker__item-body {
   position: relative;
   z-index: 1;
-  display: inline-flex;
+  display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.32rem 0.7rem 0.32rem 0.9rem;
-  background: rgb(0 0 0 / 45%);
-  backdrop-filter: blur(2px);
-  clip-path: polygon(
-    var(--item-slant) 0,
-    100% 0,
-    calc(100% - var(--item-slant)) 100%,
-    0 100%
-  );
-  filter:
-    drop-shadow(0 1px 0 rgb(255 255 255 / 18%))
-    drop-shadow(0 3px 8px rgb(0 0 0 / 85%))
-    drop-shadow(0 0 12px rgb(0 0 0 / 55%));
+  gap: 0.45em;
+  width: 100%;
+  height: 100%;
+  /* number on left, name fills the rest */
+  padding: 0 1.35em 0 0.55em;
+  box-sizing: border-box;
+  overflow: visible;
 }
 
 .veto-ticker__name {
-  color: #ffffff;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--vt-name, #ffffff);
+  font-weight: 800;
+  font-size: 1em;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
 }
 
-.veto-ticker__score {
+/* Figma score plate — fixed on the left */
+.veto-ticker__score-wrap {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.7em;
-  height: 1.55em;
-  padding: 0.12em 0.35em;
-  border-radius: 4px;
-  border: 2px solid var(--vt-accent, #e10600);
-  background: linear-gradient(180deg, #222 0%, #050505 100%);
-  color: #ffffff;
+  height: 74.5%;
+  aspect-ratio: 48 / 38;
+  flex: 0 0 auto;
+  align-self: center;
+  order: 0;
+  overflow: hidden;
+  border-radius: var(--vt-score-radius, 999px);
+  background: var(--vt-score-bg, #0a0a0a);
+}
+
+.veto-ticker__score-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.veto-ticker__score {
+  position: relative;
+  z-index: 1;
+  color: var(--vt-score-color, #ffffff);
   font-weight: 800;
+  font-size: 1.2em;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
-  box-sizing: border-box;
+  line-height: 1.2;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
 }
 
 .veto-ticker__item--pulse .veto-ticker__score {
@@ -487,22 +595,22 @@ watch(
   align-items: center;
   gap: 0.45rem;
   padding: 0.28rem 0.75rem;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 82%);
-  border: 1px solid var(--vt-accent, #e10600);
+  border-radius: 6px;
+  background: rgb(12 13 16 / 88%);
+  border: 1px solid var(--vt-accent, #ff2938);
   box-shadow: 0 0 14px var(--vt-glow);
   animation: veto-score-pop 2.3s ease-out forwards;
   white-space: nowrap;
 }
 
 .veto-ticker__pop-name {
-  color: #fff;
-  font-size: calc(var(--vt-font, 20px) * 0.85);
+  color: #f9f9fa;
+  font-size: calc(var(--vt-font, 22px) * 0.85);
   font-weight: 700;
 }
 
 .veto-ticker__pop-delta {
-  font-size: calc(var(--vt-font, 20px) * 1.05);
+  font-size: calc(var(--vt-font, 22px) * 1.05);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
@@ -518,27 +626,22 @@ watch(
 .veto-ticker__empty {
   position: relative;
   z-index: 1;
-  padding-inline: 1.25rem;
-  font-size: calc(var(--vt-font, 20px) * 0.85);
-  opacity: 0.75;
+  padding-inline: 1rem;
+  font-size: calc(var(--vt-font, 22px) * 0.85);
+  opacity: 0.8;
   color: #ffffff;
 }
 
-@keyframes veto-bar-glow-sweep {
-  from {
-    left: -8%;
-  }
-  to {
-    left: 108%;
-  }
-}
-
+/*
+  Track = [group A][group A clone], LTR.
+  -50% → 0 = left-to-right motion; a full group always sits in view.
+*/
 @keyframes veto-marquee {
   from {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(-50%, 0, 0);
   }
   to {
-    transform: translate3d(var(--veto-shift, 0px), 0, 0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
@@ -547,7 +650,7 @@ watch(
     transform: scale(1);
   }
   30% {
-    transform: scale(1.4);
+    transform: scale(1.35);
   }
   100% {
     transform: scale(1);
@@ -576,12 +679,6 @@ watch(
 @media (prefers-reduced-motion: reduce) {
   .veto-ticker__track--scroll {
     animation: none;
-  }
-
-  .veto-ticker__bar-glow-blob {
-    animation: none;
-    left: 50%;
-    opacity: 0.35;
   }
 
   .veto-ticker__item--pulse .veto-ticker__score,

@@ -78,8 +78,15 @@
         <template #name-cell="{ row }">
           <span
             class="block truncate text-sm font-medium text-gray-900 dark:text-gray-100"
+            :class="{ 'opacity-45': row.original.visible === false }"
           >
             {{ row.original.name }}
+            <span
+              v-if="row.original.visible === false"
+              class="ms-1 text-xs font-normal text-gray-400"
+            >
+              (مخفي)
+            </span>
           </span>
         </template>
 
@@ -124,6 +131,24 @@
               :disabled="isRowLocked(row.original.id)"
               aria-label="زيادة"
               @click="emit('adjust-request', row.original, 1)"
+            />
+          </div>
+        </template>
+
+        <template #visible-cell="{ row }">
+          <div class="flex items-center justify-center">
+            <USwitch
+              :model-value="row.original.visible !== false"
+              size="md"
+              :disabled="isRowLocked(row.original.id)"
+              :aria-label="
+                row.original.visible !== false
+                  ? 'إخفاء من الشريط'
+                  : 'إظهار في الشريط'
+              "
+              @update:model-value="
+                emit('visibility-change', row.original, Boolean($event))
+              "
             />
           </div>
         </template>
@@ -189,6 +214,7 @@ const emit = defineEmits<{
   "add-click": [];
   "edit-click": [item: VetoEntry];
   "adjust-request": [item: VetoEntry, direction: 1 | -1];
+  "visibility-change": [item: VetoEntry, visible: boolean];
   remove: [item: VetoEntry];
 }>();
 
@@ -260,6 +286,12 @@ const cols: TableColumn<VetoEntry>[] = [
     meta: { class: { th: "text-center", td: "text-center" } },
   },
   {
+    id: "visible",
+    accessorKey: "visible",
+    header: "الظهور",
+    meta: { class: { th: "text-center", td: "text-center" } },
+  },
+  {
     id: "actions",
     header: "الإجراءات",
     meta: { class: { th: "text-end", td: "text-end" } },
@@ -278,8 +310,14 @@ const totalAll = computed(() => props.items.length);
 
 const filteredItems = computed(() => {
   const q = search.value.trim().toLowerCase();
-  if (!q) return props.items;
-  return props.items.filter((item) => item.name.toLowerCase().includes(q));
+  const list = q
+    ? props.items.filter((item) => item.name.toLowerCase().includes(q))
+    : [...props.items];
+  return list.sort((a, b) => {
+    const ds = Number(b.score) - Number(a.score);
+    if (ds !== 0) return ds;
+    return String(a.name).localeCompare(String(b.name), "ar");
+  });
 });
 
 const filteredTotal = computed(() => filteredItems.value.length);
@@ -309,17 +347,22 @@ watch(filteredTotal, () => {
 
 .veto-table :deep(th:nth-child(1)),
 .veto-table :deep(td:nth-child(1)) {
-  width: 50%;
+  width: 40%;
 }
 
 .veto-table :deep(th:nth-child(2)),
 .veto-table :deep(td:nth-child(2)) {
-  width: 25%;
+  width: 22%;
 }
 
 .veto-table :deep(th:nth-child(3)),
 .veto-table :deep(td:nth-child(3)) {
-  width: 25%;
+  width: 14%;
+}
+
+.veto-table :deep(th:nth-child(4)),
+.veto-table :deep(td:nth-child(4)) {
+  width: 24%;
 }
 
 .veto-table :deep(tbody tr) {

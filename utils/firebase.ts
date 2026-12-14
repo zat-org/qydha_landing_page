@@ -59,6 +59,8 @@ export type VetoEntry = {
   name: string;
   score: number;
   createdAt: number;
+  /** When false, name is hidden from the OBS ticker. Default true. */
+  visible: boolean;
 };
 
 export function mapVetoEntry(
@@ -70,6 +72,7 @@ export function mapVetoEntry(
     name: String(data.name ?? ""),
     score: Number(data.score ?? 0),
     createdAt: Number(data.createdAt ?? 0),
+    visible: data.visible === false ? false : true,
   };
 }
 

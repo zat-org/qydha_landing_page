@@ -36,7 +36,7 @@ export function useVetoEntries() {
   );
 
   const scoredItems = computed(() =>
-    items.value.filter((item) => item.score >= 1),
+    items.value.filter((item) => item.score >= 1 && item.visible !== false),
   );
 
   function applySnapshotDocs(
@@ -78,7 +78,7 @@ export function useVetoEntries() {
     try {
       const db = getVetoFirestore();
       const createdAt = Date.now();
-      const payload = { name: trimmed, score: 0, createdAt };
+      const payload = { name: trimmed, score: 0, createdAt, visible: true };
       const ref = await addDoc(collection(db, VETO_COLLECTION), payload);
       const item: VetoEntry = { id: ref.id, ...payload };
       if (!items.value.some((row) => row.id === item.id)) {
@@ -124,14 +124,15 @@ export function useVetoEntries() {
 
   async function updateEntry(
     id: string,
-    patch: { name?: string; score?: number },
+    patch: { name?: string; score?: number; visible?: boolean },
   ) {
-    const body: { name?: string; score?: number } = {};
+    const body: { name?: string; score?: number; visible?: boolean } = {};
     if (typeof patch.name === "string") body.name = patch.name.trim();
     if (typeof patch.score === "number" && Number.isFinite(patch.score)) {
       body.score = Math.max(0, Math.floor(patch.score));
     }
-    if (!("name" in body) && !("score" in body)) return;
+    if (typeof patch.visible === "boolean") body.visible = patch.visible;
+    if (!("name" in body) && !("score" in body) && !("visible" in body)) return;
 
     busyId.value = id;
     busyAction.value = "update";
@@ -145,6 +146,7 @@ export function useVetoEntries() {
         name: body.name ?? current?.name ?? "",
         score: body.score ?? current?.score ?? 0,
         createdAt: current?.createdAt ?? 0,
+        visible: body.visible ?? current?.visible ?? true,
       };
       items.value = items.value.map((row) => (row.id === id ? item : row));
       return item;
@@ -155,6 +157,10 @@ export function useVetoEntries() {
       busyId.value = null;
       busyAction.value = null;
     }
+  }
+
+  async function setVisible(id: string, visible: boolean) {
+    return updateEntry(id, { visible });
   }
 
   async function remove(id: string) {
@@ -226,6 +232,7 @@ export function useVetoEntries() {
     addName,
     changeScore,
     updateEntry,
+    setVisible,
     remove,
     startPolling,
   };

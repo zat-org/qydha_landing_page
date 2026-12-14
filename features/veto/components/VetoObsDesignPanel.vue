@@ -51,8 +51,8 @@
         <input
           v-model.number="model.barHeight"
           type="range"
-          min="36"
-          max="120"
+          min="48"
+          max="140"
           class="veto-range w-full"
           @input="touch"
         />
@@ -95,8 +95,19 @@
         <input
           v-model.number="model.itemGap"
           type="range"
-          min="8"
+          min="0"
           max="80"
+          class="veto-range w-full"
+          @input="touch"
+        />
+      </UFormField>
+
+      <UFormField :label="`استدارة الرقم (${model.scoreRadius}px)`">
+        <input
+          v-model.number="model.scoreRadius"
+          type="range"
+          min="0"
+          max="999"
           class="veto-range w-full"
           @input="touch"
         />

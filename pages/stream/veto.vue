@@ -41,6 +41,7 @@
       @add-click="openAdd"
       @edit-click="openEdit"
       @adjust-request="openScoreDelta"
+      @visibility-change="onVisibilityChange"
       @remove="onRemove"
     />
 
@@ -124,6 +125,7 @@ const {
   addName,
   changeScore,
   updateEntry,
+  setVisible,
   remove,
   startPolling,
 } = useVetoEntries();
@@ -249,6 +251,18 @@ async function onScoreDeltaSubmit(id: string, delta: number) {
   } catch {
     toast.add({ title: "تعذر تحديث النقاط", color: "error" });
     scoreDeltaModalRef.value?.finish(false);
+  }
+}
+
+async function onVisibilityChange(item: VetoEntry, visible: boolean) {
+  try {
+    await setVisible(item.id, visible);
+    toast.add({
+      title: visible ? `ظهر «${item.name}» في الشريط` : `أُخفي «${item.name}» من الشريط`,
+      color: "success",
+    });
+  } catch {
+    toast.add({ title: "تعذر تحديث الظهور", color: "error" });
   }
 }
 
