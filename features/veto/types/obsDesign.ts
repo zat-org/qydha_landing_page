@@ -46,7 +46,7 @@ export const DEFAULT_VETO_OBS_DESIGN: VetoObsDesign = {
   scoreRadius: 999,
   riseSpread: 42,
   riseDelay: 160,
-  riseDuration: 2600,
+  riseDuration: 4200,
   forceScroll: false,
   showZeroScores: false,
   soundMode: "each",
@@ -104,7 +104,7 @@ export function normalizeVetoObsDesign(
   d.scoreRadius = clamp(Number(d.scoreRadius), 0, 999);
   d.riseSpread = clamp(Number(d.riseSpread), 0, 80);
   d.riseDelay = clamp(Number(d.riseDelay), 0, 800);
-  d.riseDuration = clamp(Number(d.riseDuration), 1200, 5000);
+  d.riseDuration = clamp(Number(d.riseDuration), 1200, 6000);
   d.forceScroll = Boolean(d.forceScroll);
   d.showZeroScores =
     typeof raw.showZeroScores === "boolean"

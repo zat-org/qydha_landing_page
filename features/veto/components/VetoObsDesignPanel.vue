@@ -157,7 +157,7 @@
           v-model.number="model.riseDuration"
           type="range"
           min="1200"
-          max="5000"
+          max="6000"
           step="100"
           class="veto-range w-full"
           @input="touch"

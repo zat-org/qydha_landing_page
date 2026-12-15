@@ -450,7 +450,7 @@ function nextLaneX(index: number, total: number) {
 }
 
 function riseStyle(pop: ScorePop) {
-  const duration = Math.max(1200, props.design.riseDuration || 2600);
+  const duration = Math.max(1200, props.design.riseDuration || 4200);
   return {
     "--rise-x": `${pop.x}vw`,
     "--rise-delay": `${pop.delay}ms`,
@@ -559,7 +559,7 @@ function pushScoreBurst(
 
   const stagger = Math.max(0, props.design.riseDelay || 0);
   const soundStep = Math.max(SOUND_GAP_MS, stagger);
-  const duration = Math.max(1200, props.design.riseDuration || 2600);
+  const duration = Math.max(1200, props.design.riseDuration || 4200);
   const mode = props.design.soundMode === "batch" ? "batch" : "each";
 
   if (!props.preview) {
@@ -1130,8 +1130,8 @@ defineExpose({ demoRise });
   z-index: 1;
   width: max-content;
   transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 0, 0);
-  animation: veto-name-rise var(--rise-dur, 2600ms) var(--rise-delay, 0ms)
-    cubic-bezier(0.33, 0.05, 0.67, 1) both;
+  animation: veto-name-rise var(--rise-dur, 4200ms) var(--rise-delay, 0ms)
+    linear both;
   will-change: transform, opacity;
 }
 
@@ -1147,9 +1147,11 @@ defineExpose({ demoRise });
   width: var(--vt-card-w, 264px);
   font-size: var(--vt-font, 26px);
   font-weight: 700;
-  transform-origin: 50% 85%;
-  animation: veto-name-swing var(--rise-dur, 2600ms) var(--rise-delay, 0ms)
-    ease-in-out both;
+  /* Long string: rotation alone makes the ~220px arc */
+  transform-origin: 50% -1350%;
+  animation: veto-name-swing var(--rise-dur, 4200ms) var(--rise-delay, 0ms)
+    linear both;
+  will-change: transform;
 }
 
 .veto-ticker__rise-bg {
@@ -1259,41 +1261,74 @@ defineExpose({ demoRise });
 }
 
 
+/* Drift up: slow takeoff, even climb, fade only near the top. No scale. */
 @keyframes veto-name-rise {
   0% {
     opacity: 0;
-    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 10px, 0) scale(0.94);
+    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 8px, 0);
+    animation-timing-function: cubic-bezier(0.2, 0.75, 0.2, 1);
   }
-  8% {
+  12% {
     opacity: 1;
-    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 0, 0) scale(1);
+    transform: translate3d(
+        calc(-50% + var(--rise-x, 0vw)),
+        calc(var(--rise-end) * -0.05),
+        0
+      );
+    animation-timing-function: cubic-bezier(0.4, 0.05, 0.6, 0.95);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(
+        calc(-50% + var(--rise-x, 0vw)),
+        calc(var(--rise-end) * -0.78),
+        0
+      );
+    animation-timing-function: ease;
   }
   100% {
     opacity: 0;
     transform: translate3d(
         calc(-50% + var(--rise-x, 0vw)),
-        calc(-1 * var(--rise-end)),
+        calc(var(--rise-end) * -1),
         0
-      )
-      scale(0.97);
+      );
   }
 }
 
+/*
+  Real pendulum: rotate on a long string (arc, not a slide).
+  Even beat, sine ease (slow at peaks, fast through the middle),
+  amplitude damps 16° → 0 (~220px → 0).
+*/
 @keyframes veto-name-swing {
   0% {
     transform: rotate(0deg);
+    animation-timing-function: cubic-bezier(0.15, 0.8, 0.22, 1);
   }
-  16% {
-    transform: rotate(calc(var(--swing, 1) * -6deg));
+  14% {
+    transform: rotate(calc(var(--swing, 1) * -16deg));
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  38% {
-    transform: rotate(calc(var(--swing, 1) * 5deg));
+  28% {
+    transform: rotate(calc(var(--swing, 1) * 11deg));
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  60% {
-    transform: rotate(calc(var(--swing, 1) * -3.5deg));
+  42% {
+    transform: rotate(calc(var(--swing, 1) * -7.2deg));
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
-  80% {
-    transform: rotate(calc(var(--swing, 1) * 2deg));
+  56% {
+    transform: rotate(calc(var(--swing, 1) * 4.4deg));
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  70% {
+    transform: rotate(calc(var(--swing, 1) * -2.6deg));
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  84% {
+    transform: rotate(calc(var(--swing, 1) * 1.2deg));
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   100% {
     transform: rotate(0deg);
