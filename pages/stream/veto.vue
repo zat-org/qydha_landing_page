@@ -83,6 +83,12 @@
       :entry="editingEntry"
       @submit="onEditSubmit"
     />
+
+    <VetoActionLogModal
+      v-model:open="logOpen"
+      :entries="actionLog"
+      :pending="logPending"
+    />
   </div>
 </template>
 
@@ -92,6 +98,7 @@ import VetoAddModal from "~/features/veto/components/VetoAddModal.vue";
 import VetoEditModal from "~/features/veto/components/VetoEditModal.vue";
 import VetoManageList from "~/features/veto/components/VetoManageList.vue";
 import VetoObsDesignModal from "~/features/veto/components/VetoObsDesignModal.vue";
+import VetoActionLogModal from "~/features/veto/components/VetoActionLogModal.vue";
 import type { VetoEntry } from "~/composables/useVetoEntries";
 import type { VetoObsDesign } from "~/features/veto/types/obsDesign";
 
@@ -112,6 +119,7 @@ const editModalRef = ref<InstanceType<typeof VetoEditModal> | null>(null);
 const addOpen = ref(false);
 const editOpen = ref(false);
 const designOpen = ref(false);
+const logOpen = ref(false);
 const editingEntry = ref<VetoEntry | null>(null);
 
 const {
@@ -201,6 +209,12 @@ function setAllVisible(visible: boolean) {
   for (const row of items.value) {
     patchDraft(row.id, { visible });
   }
+  appendActionLog({
+    type: "visible-all",
+    name: "",
+    message: visible ? "أُظهر الجميع في الشريط" : "أُخفي الجميع من الشريط",
+    to: visible ? "ظاهر" : "مخفي",
+  });
 }
 
 watch(items, (list) => {
@@ -229,6 +243,13 @@ const {
   markDirty: obsMarkDirty,
   patch: patchObsDesign,
 } = useVetoObsSettings();
+
+const {
+  entries: actionLog,
+  pending: logPending,
+  append: appendActionLog,
+  refresh: refreshActionLog,
+} = useVetoActionLog();
 
 const obsPath = "/obs/veto";
 
@@ -273,6 +294,14 @@ const settingsMenuItems = computed<DropdownMenuItem[][]>(() => [
       icon: "i-heroicons-clipboard-document",
       onSelect: () => {
         void copyObsLink();
+      },
+    },
+    {
+      label: "سجل التغييرات",
+      icon: "i-heroicons-clock",
+      onSelect: () => {
+        logOpen.value = true;
+        void refreshActionLog();
       },
     },
   ],
@@ -322,8 +351,8 @@ void refreshObsSettings()
   .then(() => takeSnapshot())
   .catch(() => {});
 
-watch([addOpen, editOpen, designOpen], ([a, e, d]) => {
-  pollingPaused.value = a || e || d;
+watch([addOpen, editOpen, designOpen, logOpen], ([a, e, d, l]) => {
+  pollingPaused.value = a || e || d || l;
 });
 
 function openAdd() {
@@ -383,6 +412,12 @@ async function onDesignCloseRequest() {
 async function onAdd(name: string) {
   try {
     await addName(name);
+    appendActionLog({
+      type: "add",
+      name,
+      message: `أُضيف «${name}» بنقاط 0`,
+      to: "0",
+    });
     toast.add({ title: "تمت الإضافة", color: "success" });
     addModalRef.value?.finish(true);
   } catch {
@@ -394,11 +429,28 @@ async function onAdd(name: string) {
 function onScoreAdjust(item: VetoEntry, direction: 1 | -1) {
   if (busyId.value || savingObsData.value) return;
   if (direction < 0 && item.score <= 0) return;
-  patchDraft(item.id, { score: Math.max(0, item.score + direction) });
+  const next = Math.max(0, item.score + direction);
+  patchDraft(item.id, { score: next });
+  appendActionLog({
+    type: "score",
+    name: item.name,
+    message: `«${item.name}»: النقاط من ${item.score} إلى ${next}`,
+    from: String(item.score),
+    to: String(next),
+  });
 }
 
 function onVisibilityChange(item: VetoEntry, visible: boolean) {
   patchDraft(item.id, { visible });
+  appendActionLog({
+    type: "visible",
+    name: item.name,
+    message: visible
+      ? `أُظهر «${item.name}» في الشريط`
+      : `أُخفي «${item.name}» من الشريط`,
+    from: visible ? "مخفي" : "ظاهر",
+    to: visible ? "ظاهر" : "مخفي",
+  });
 }
 
 async function onEditSubmit(
@@ -418,7 +470,27 @@ async function onEditSubmit(
     return;
   }
 
+  const live = items.value.find((row) => row.id === id);
+  const shown = displayItems.value.find((row) => row.id === id);
+  const prevName = shown?.name ?? live?.name ?? "";
+  const prevScore = shown?.score ?? live?.score ?? 0;
   patchDraft(id, { name: patch.name, score: patch.score });
+  const bits: string[] = [];
+  if (prevName !== patch.name) {
+    bits.push(`الاسم من «${prevName}» إلى «${patch.name}»`);
+  }
+  if (prevScore !== patch.score) {
+    bits.push(`النقاط من ${prevScore} إلى ${patch.score}`);
+  }
+  appendActionLog({
+    type: "edit",
+    name: patch.name,
+    message: bits.length
+      ? `تعديل «${patch.name}»: ${bits.join(" — ")}`
+      : `تعديل «${patch.name}»`,
+    from: `${prevName} / ${prevScore}`,
+    to: `${patch.name} / ${patch.score}`,
+  });
   toast.add({
     title: "حُفظ محلياً",
     description: "اضغط «تحديث OBS» لإرسال التعديل إلى الشريط",
@@ -439,6 +511,12 @@ async function saveObsData() {
   try {
     await commitPatches(patches);
     drafts.value = {};
+    appendActionLog({
+      type: "obs-save",
+      name: "",
+      message: `أُرسل إلى OBS (${patches.length} تغيير)`,
+      to: String(patches.length),
+    });
     toast.add({ title: "تم تحديث OBS", color: "success" });
   } catch {
     toast.add({ title: "تعذر تحديث OBS", color: "error" });
@@ -459,6 +537,11 @@ async function onRemove(item: VetoEntry) {
 
   try {
     await remove(item.id);
+    appendActionLog({
+      type: "delete",
+      name: item.name,
+      message: `حُذف «${item.name}»`,
+    });
     toast.add({ title: "تم الحذف", color: "success" });
   } catch {
     toast.add({ title: "تعذر الحذف", color: "error" });

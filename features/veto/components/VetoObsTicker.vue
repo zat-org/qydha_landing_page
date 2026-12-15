@@ -449,12 +449,16 @@ function nextLaneX(index: number, total: number) {
   return ((index / Math.max(1, total - 1)) - 0.5) * spread;
 }
 
+const RISE_HOLD_MS = 1000;
+
 function riseStyle(pop: ScorePop) {
   const duration = Math.max(1200, props.design.riseDuration || 4200);
   return {
     "--rise-x": `${pop.x}vw`,
     "--rise-delay": `${pop.delay}ms`,
     "--rise-dur": `${duration}ms`,
+    "--rise-hold": `${RISE_HOLD_MS}ms`,
+    "--rise-total": `${duration + RISE_HOLD_MS}ms`,
     "--swing": String(pop.swing),
   } as Record<string, string>;
 }
@@ -601,7 +605,7 @@ function pushScoreBurst(
 
     window.setTimeout(() => {
       scorePops.value = scorePops.value.filter((p) => p.key !== key);
-    }, duration + pop.delay + 80);
+    }, duration + RISE_HOLD_MS + pop.delay + 80);
   });
 }
 
@@ -1129,9 +1133,15 @@ defineExpose({ demoRise });
   bottom: var(--vt-h, 96px);
   z-index: 1;
   width: max-content;
-  transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 0, 0);
-  animation: veto-name-rise var(--rise-dur, 4200ms) var(--rise-delay, 0ms)
-    linear both;
+  opacity: 0;
+  transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 10px, 0);
+  /* Appear at bottom-center → pause ~1s (swinging) → climb */
+  animation-name: veto-name-appear, veto-name-rise;
+  animation-duration: 0.45s, var(--rise-dur, 4200ms);
+  animation-delay: var(--rise-delay, 0ms),
+    calc(var(--rise-delay, 0ms) + var(--rise-hold, 1000ms));
+  animation-timing-function: ease-out, cubic-bezier(0.33, 0.08, 0.6, 0.96);
+  animation-fill-mode: both, forwards;
   will-change: transform, opacity;
 }
 
@@ -1149,7 +1159,7 @@ defineExpose({ demoRise });
   font-weight: 700;
   /* Long string: rotation alone makes the ~220px arc */
   transform-origin: 50% -1350%;
-  animation: veto-name-swing var(--rise-dur, 4200ms) var(--rise-delay, 0ms)
+  animation: veto-name-swing var(--rise-total, 5200ms) var(--rise-delay, 0ms)
     linear both;
   will-change: transform;
 }
@@ -1261,30 +1271,30 @@ defineExpose({ demoRise });
 }
 
 
-/* Drift up: slow takeoff, even climb, fade only near the top. No scale. */
+@keyframes veto-name-appear {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 0, 0);
+  }
+}
+
+/* Starts after the 1s bottom pause — swing keeps going the whole time */
 @keyframes veto-name-rise {
   0% {
-    opacity: 0;
-    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 8px, 0);
-    animation-timing-function: cubic-bezier(0.2, 0.75, 0.2, 1);
+    opacity: 1;
+    transform: translate3d(calc(-50% + var(--rise-x, 0vw)), 0, 0);
   }
-  12% {
+  82% {
     opacity: 1;
     transform: translate3d(
         calc(-50% + var(--rise-x, 0vw)),
-        calc(var(--rise-end) * -0.05),
+        calc(var(--rise-end) * -0.82),
         0
       );
-    animation-timing-function: cubic-bezier(0.4, 0.05, 0.6, 0.95);
-  }
-  78% {
-    opacity: 1;
-    transform: translate3d(
-        calc(-50% + var(--rise-x, 0vw)),
-        calc(var(--rise-end) * -0.78),
-        0
-      );
-    animation-timing-function: ease;
   }
   100% {
     opacity: 0;

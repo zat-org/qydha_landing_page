@@ -53,6 +53,7 @@ export function getVetoFirestore(): Firestore {
 export const VETO_COLLECTION = "fatwatEntries";
 export const VETO_SETTINGS_COLLECTION = "fatwatSettings";
 export const VETO_OBS_SETTINGS_DOC = "obs";
+export const VETO_LOG_COLLECTION = "fatwatActionLogs";
 
 export type VetoEntry = {
   id: string;
