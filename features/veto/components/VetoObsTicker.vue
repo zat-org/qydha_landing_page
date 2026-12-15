@@ -117,7 +117,9 @@
               height="52"
             />
             <span class="veto-ticker__rise-body" dir="ltr">
-              <span class="veto-ticker__rise-score">{{ pop.score }}</span>
+              <span class="veto-ticker__rise-score">{{
+                formatRiseDelta(pop.delta)
+              }}</span>
               <span class="veto-ticker__rise-name">{{ pop.name }}</span>
             </span>
           </span>
@@ -165,6 +167,7 @@ const scorePops = ref<ScorePop[]>([]);
 const pulsingIds = ref<Set<string>>(new Set());
 const enteringIds = ref<Set<string>>(new Set());
 const prevScores = ref<Map<string, number>>(new Map());
+const prevItems = ref<Map<string, TickerItem>>(new Map());
 let popSeq = 0;
 let laneSeq = 0;
 let audioCtx: AudioContext | null = null;
@@ -278,12 +281,19 @@ function riseStyle(pop: ScorePop) {
   } as Record<string, string>;
 }
 
+function formatRiseDelta(delta: number) {
+  const n = Math.trunc(delta);
+  if (n > 0) return `+${n}`;
+  return String(n);
+}
+
 function pushScoreBurst(
   entries: Array<{
     id: string;
     name: string;
     score: number;
     delta: number;
+    silent?: boolean;
   }>,
 ) {
   if (!entries.length) return;
@@ -292,7 +302,7 @@ function pushScoreBurst(
   const duration = Math.max(1200, props.design.riseDuration || 2600);
 
   entries.forEach((entry, index) => {
-    if (!props.preview) playScoreSound(entry.delta);
+    if (!props.preview && !entry.silent) playScoreSound(entry.delta);
     const key = `${entry.id}-${++popSeq}`;
     const pop: ScorePop = {
       key,
@@ -323,17 +333,21 @@ function pushScoreBurst(
 
 function syncScoreChanges(next: TickerItem[]) {
   const map = prevScores.value;
+  const known = prevItems.value;
 
   if (map.size === 0) {
     prevScores.value = new Map(next.map((i) => [i.id, i.score]));
+    prevItems.value = new Map(next.map((i) => [i.id, { ...i }]));
     return;
   }
 
+  const nextIds = new Set(next.map((i) => i.id));
   const burst: Array<{
     id: string;
     name: string;
     score: number;
     delta: number;
+    silent?: boolean;
   }> = [];
 
   for (const item of next) {
@@ -356,9 +370,24 @@ function syncScoreChanges(next: TickerItem[]) {
     }
   }
 
+  // Score hit 0 / left the bar — rise with red highlight, no sound
+  for (const [id, score] of map) {
+    if (!nextIds.has(id) && Number(score) >= 1) {
+      const last = known.get(id) ?? { id, name: "", score };
+      burst.push({
+        id: last.id,
+        name: last.name,
+        score: 0,
+        delta: -Math.max(1, Number(score)),
+        silent: true,
+      });
+    }
+  }
+
   pushScoreBurst(burst);
 
   prevScores.value = new Map(next.map((i) => [i.id, i.score]));
+  prevItems.value = new Map(next.map((i) => [i.id, { ...i }]));
 }
 
 const rootStyle = computed(() => {
@@ -442,6 +471,7 @@ let resizeObserver: ResizeObserver | null = null;
 
 onMounted(() => {
   prevScores.value = new Map(props.items.map((i) => [i.id, i.score]));
+  prevItems.value = new Map(props.items.map((i) => [i.id, { ...i }]));
   // Warm audio context when possible (OBS / click)
   ensureAudio();
   void measure();
@@ -829,11 +859,12 @@ defineExpose({ demoRise });
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.6em;
+  min-width: 1.85em;
   color: var(--rise-ink, var(--vt-score-color, #ffffff));
-  font-weight: 800;
-  font-size: 1.1em;
+  font-weight: 900;
+  font-size: 1.15em;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
   text-shadow:
     0 1px 1px rgb(0 0 0 / 80%),
     0 0 10px var(--rise-glow, transparent);
