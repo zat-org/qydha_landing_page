@@ -69,8 +69,17 @@
       role="alert"
     >
       <UIcon
-        name="i-heroicons-exclamation-circle"
-        class="mb-4 h-16 w-16 text-red-500"
+        :name="
+          isPendingStatisticsError
+            ? 'i-heroicons-clock'
+            : 'i-heroicons-exclamation-circle'
+        "
+        class="mb-4 h-16 w-16"
+        :class="
+          isPendingStatisticsError
+            ? 'text-amber-500'
+            : 'text-red-500'
+        "
       />
       <p class="max-w-md text-center text-lg text-gray-600 dark:text-gray-400">
         {{ rangeErrorMessage }}
@@ -79,9 +88,10 @@
         class="mt-4"
         color="primary"
         variant="soft"
+        :loading="isFetching"
         @click="refreshRange"
       >
-        إعادة المحاولة
+        {{ isPendingStatisticsError ? "تحديث بعد اكتمال الحساب" : "إعادة المحاولة" }}
       </UButton>
     </div>
 
@@ -97,6 +107,13 @@
       class="space-y-8"
       :class="{ 'opacity-60 transition-opacity': isFetching }"
     >
+      <p
+        class="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+      >
+        <span class="font-medium text-gray-900 dark:text-white">الفترة المعروضة:</span>
+        {{ resolvedRangeLabel }}
+      </p>
+
       <section class="space-y-3">
         <div class="flex items-center gap-2">
           <UIcon name="i-heroicons-users" class="h-5 w-5 text-primary" />
@@ -179,6 +196,7 @@ import { useDailyStatistics } from "~/composables/statistics";
 import {
   addCalendarDays,
   clampYmd,
+  formatYmdDisplay,
   isReportingJanuaryFirst,
   localDateToYmd,
   yesterdayReportingYmd,
@@ -192,6 +210,8 @@ type DateRangeModel = {
 
 const UNAVAILABLE_MESSAGE = "إحصائيات التطبيق غير متاحة حاليًا";
 const NOT_FOUND_MESSAGE = "لا توجد إحصائيات لهذه الفترة";
+const PENDING_MESSAGE =
+  "إحصائيات هذه الفترة لم تُحسب بعد. حدّث الصفحة بعد اكتمال التحديث اليومي.";
 const GENERIC_ERROR_MESSAGE = "حدث خطأ أثناء تحميل الإحصائيات";
 
 type Metric = {
@@ -344,23 +364,38 @@ function formatCount(value: number) {
 type ApiErr = {
   statusCode?: number;
   data?: {
-    code?: string;
+    code?: string | number;
     message?: string;
     errors?: Record<string, string[] | string>;
   };
   message?: string;
 } | null;
 
-function isUnavailableError(err: ApiErr) {
+function errorCode(err: ApiErr) {
+  return err?.data?.code;
+}
+
+function isPendingStatisticsErrorCode(err: ApiErr) {
   if (!err) return false;
-  return (
-    err.statusCode === 503 || err.data?.code === "StatisticsUnavailable"
-  );
+  const code = errorCode(err);
+  return code === "StatisticsPending" || code === 4043 || code === "4043";
 }
 
 function isNotFoundError(err: ApiErr) {
   if (!err) return false;
-  return err.statusCode === 404 || err.data?.code === "StatisticsNotFound";
+  const code = errorCode(err);
+  return code === "StatisticsNotFound" || code === 4042 || code === "4042";
+}
+
+function isUnavailableError(err: ApiErr) {
+  if (!err) return false;
+  const code = errorCode(err);
+  return (
+    err.statusCode === 503 ||
+    code === "StatisticsUnavailable" ||
+    code === 5001 ||
+    code === "5001"
+  );
 }
 
 function formatValidationErrors(err: ApiErr) {
@@ -376,6 +411,9 @@ function formatValidationErrors(err: ApiErr) {
 
 function resolveErrorMessage(err: ApiErr) {
   if (!err) return GENERIC_ERROR_MESSAGE;
+  if (isPendingStatisticsErrorCode(err)) {
+    return err.data?.message || err.message || PENDING_MESSAGE;
+  }
   if (isNotFoundError(err)) {
     return err.data?.message || err.message || NOT_FOUND_MESSAGE;
   }
@@ -390,12 +428,27 @@ function resolveErrorMessage(err: ApiErr) {
       GENERIC_ERROR_MESSAGE
     );
   }
+  // Generic 404 without a known statistics code
+  if (err.statusCode === 404) {
+    return err.data?.message || err.message || NOT_FOUND_MESSAGE;
+  }
   return err.data?.message || err.message || GENERIC_ERROR_MESSAGE;
 }
 
 const rangeErrorMessage = computed(() =>
   resolveErrorMessage(rangeError.value as ApiErr),
 );
+
+const isPendingStatisticsError = computed(() =>
+  isPendingStatisticsErrorCode(rangeError.value as ApiErr),
+);
+
+const resolvedRangeLabel = computed(() => {
+  const data = rangeData.value;
+  if (!data?.from || !data?.to) return "";
+  if (data.from === data.to) return formatYmdDisplay(data.from);
+  return `من ${formatYmdDisplay(data.from)} إلى ${formatYmdDisplay(data.to)}`;
+});
 
 function metricsFrom<T extends Record<string, unknown>>(
   stats: T,
@@ -423,7 +476,7 @@ const rangeUserMetrics = computed(() =>
         },
         {
           key: "uniqueActiveUsers",
-          label: "المستخدمين النشطين",
+          label: "المستخدمين النشطين للفترة",
           icon: "i-heroicons-user-group",
         },
       ])

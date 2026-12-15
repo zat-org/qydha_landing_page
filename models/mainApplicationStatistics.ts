@@ -8,10 +8,16 @@ export type StatisticsRangePreset =
   | "lifeTime"
   | "custom";
 
-/** Response from `GET /statistcs/range`. */
+/**
+ * Response from `GET /statistcs/range`.
+ * Rolling presets are anchored to the latest calculated day — always display
+ * the returned `from`/`to` instead of deriving dates from "today".
+ */
 export type DailyStatistics = {
   preset: StatisticsRangePreset;
+  /** Inclusive start date (YYYY-MM-DD) in the reporting timezone. */
   from: string;
+  /** Inclusive end date (YYYY-MM-DD) in the reporting timezone. */
   to: string;
   /** Reporting timezone for day boundaries; typically `Etc/GMT-3`. */
   timeZone: string;
@@ -33,9 +39,13 @@ export type DailyStatistics = {
    * Distinct GA4 `activeUsers` for the entire resolved period (one combined
    * iOS/Android filter, no date dimension). Not realtime, not limited to
    * registered backend users, and not a sum of daily active-user counts.
+   * Fetched fresh on every successful range request after daily rows exist.
    */
   uniqueActiveUsers: number;
-  /** UTC timestamp of the completed daily refresh for the requested rows. */
+  /**
+   * Oldest `daily_statistics` update timestamp among the selected rows
+   * (UTC). Not the GA4 request time.
+   */
   dailyStatisticsUpdatedAt: string;
 };
 
