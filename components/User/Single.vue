@@ -1,189 +1,242 @@
 <template>
-  <UCard>
-
-    <div class="flex flex-col gap-6">
-      <!-- Loading & Error States -->
-      <div v-if="isLoading" class="flex flex-col gap-6">
-        <div class="flex flex-col items-center gap-4 p-4">
-          <USkeleton class="rounded-full" :ui="{ rounded: 'rounded-full' }" style="width:150px;height:150px" />
-          <USkeleton class="h-6 w-48" />
-          <USkeleton class="h-4 w-32" />
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <USkeleton class="h-24" />
-          <USkeleton class="h-24" />
-          <USkeleton class="h-24" />
+  <AppDetailPage
+    :title="pageTitle"
+    :back-to="backTo"
+  >
+    <!-- Loading -->
+    <div v-if="isLoading" class="flex flex-col gap-6">
+      <div class="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+        <USkeleton class="size-28 shrink-0 rounded-full" />
+        <div class="flex-1 w-full space-y-3">
+          <USkeleton class="h-8 w-48 mx-auto sm:mx-0" />
+          <USkeleton class="h-5 w-64 mx-auto sm:mx-0" />
+          <USkeleton class="h-5 w-56 mx-auto sm:mx-0" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <USkeleton class="h-16" />
+            <USkeleton class="h-16" />
+          </div>
         </div>
       </div>
+    </div>
 
-      <UAlert v-else-if="isError" color="error" variant="soft" title="حدث خطأ"
-        description="تعذر تحميل بيانات المستخدم. حاول لاحقا." />
+    <UAlert
+      v-else-if="isError"
+      color="error"
+      variant="soft"
+      title="حدث خطأ"
+      description="تعذر تحميل بيانات المستخدم. حاول لاحقا."
+    />
 
-      <!-- Profile Header + Summary -->
-      <div v-else class="flex flex-col gap-6">
-        <div class="flex flex-col items-center gap-4 p-4">
-          <div class="relative w-[150px] h-[150px] rounded-full overflow-hidden shadow-lg">
-            <img v-if="userData?.user.avatarUrl" class="w-full h-full object-cover" :src="userData?.user.avatarUrl" />
-            <UIcon v-else name="i-heroicons-user-circle" class="w-full h-full text-primary-500 dark:text-primary-400" />
-          </div>
+    <template v-else>
+      <!-- Identity -->
+      <section class="flex flex-col sm:flex-row gap-6 items-center sm:items-start">
+        <div class="relative size-28 sm:size-32 shrink-0 overflow-hidden rounded-full ring-2 ring-primary/30 bg-primary/5">
+          <img
+            v-if="userData?.user.avatarUrl"
+            class="size-full object-cover"
+            :src="userData.user.avatarUrl"
+            :alt="userData.user.username"
+          >
+          <UIcon
+            v-else
+            name="i-heroicons-user-circle"
+            class="size-full text-primary"
+          />
+        </div>
 
-          <div class="text-center">
-            <h2 class="text-2xl font-bold mb-2">{{ userData?.user.username }}</h2>
-            <div class="flex items-center justify-center gap-2 text-gray-600 dark:text-gray-300 mb-3">
-              <UIcon name="i-heroicons-phone" class="text-xl" />
-              <span dir="ltr">{{ userData?.user.phone }}</span>
-              <UTooltip text="نسخ رقم الجوال">
-                <UButton color="neutral" variant="ghost" icon="i-heroicons-clipboard"
-                  @click="copyToClipboard(userData?.user.phone || '')" />
-              </UTooltip>
-            </div>
-            <div v-if="userData?.user.email" class="flex items-center justify-center gap-2 text-gray-600 dark:text-gray-300 mb-3">
-              <UIcon name="i-heroicons-envelope" class="text-xl" />
-              <span dir="ltr">{{ userData?.user.email }}</span>
-              <UTooltip text="نسخ البريد الإلكتروني">
-                <UButton color="neutral" variant="ghost" icon="i-heroicons-clipboard"
-                  @click="copyToClipboard(userData?.user.email || '')" />
-              </UTooltip>
-            </div>
-            <div v-else class="flex items-center justify-center gap-2 text-gray-500 dark:text-gray-400 mb-3">
-              <UIcon name="i-heroicons-envelope" class="text-xl" />
-              <span class="text-sm italic">لا يوجد بريد إلكتروني</span>
-            </div>
-            <div class="flex items-center justify-center gap-2 text-gray-500">
-              <span class="text-xs">ID: {{ userData?.user.id }}</span>
-              <UTooltip text="نسخ المعرف">
-                <UButton color="neutral" variant="ghost" size="xs" icon="i-heroicons-clipboard"
-                  @click="copyToClipboard(userData?.user.id || '')" />
-              </UTooltip>
-            </div>
-            <!-- Created and Last Login -->
-            <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-600 dark:text-gray-300">
-              <div class="flex items-center justify-center sm:justify-end gap-2">
-                <UIcon name="i-heroicons-calendar" class="text-base" />
-                <span>تاريخ الإنشاء: {{ formattedCreatedOn }}</span>
-              </div>
-              <div class="flex items-center justify-center sm:justify-start gap-2">
-                <UIcon name="i-heroicons-clock" class="text-base" />
-                <span>آخر تسجيل دخول: {{ formattedLastLogin }}</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-col sm:flex-row items-center gap-3 w-full max-w-md">
-            <USelect :popper="{ placement: 'bottom' }" value-attribute="value" option-attribute="value"
-              v-if="canEditRoles" v-model="roles" multiple :items="rolesOption" class="w-full"
-              :disabled="rolesUpdating" />
-            <div v-else class="flex flex-wrap justify-center gap-2">
-              <UBadge v-for="role in userData?.user.roles" :key="role" :color="getRoleColor(role)" variant="soft">
-                {{ role }}
+        <div class="flex-1 min-w-0 w-full text-center sm:text-start space-y-4">
+          <div class="space-y-2">
+            <h2 class="text-2xl font-bold text-highlighted truncate">
+              {{ userData?.user.username }}
+            </h2>
+            <div class="flex flex-wrap justify-center sm:justify-start gap-2">
+              <UBadge
+                v-for="role in displayRoles"
+                :key="role"
+                :color="roleColor(role)"
+                variant="subtle"
+              >
+                {{ userApi.getUserRoleLabel(role) || role }}
               </UBadge>
+              <span
+                v-if="!displayRoles.length"
+                class="text-sm text-muted"
+              >
+                لا توجد أدوار
+              </span>
             </div>
           </div>
+
+          <div v-if="canEditRoles" class="max-w-md mx-auto sm:mx-0">
+            <p class="text-xs text-muted mb-1.5">تعديل الأدوار</p>
+            <USelect
+              v-model="editableRoles"
+              multiple
+              :items="rolesOption"
+              value-key="value"
+              label-key="label"
+              class="w-full"
+              :disabled="rolesUpdating"
+            />
+          </div>
         </div>
+      </section>
 
-        <!-- Summary Stats -->
+      <!-- Contact & meta -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div
+          v-for="fact in userFacts"
+          :key="fact.key"
+          class="flex items-start gap-3 rounded-lg border border-default bg-elevated/40 px-3 py-3"
+        >
+          <UIcon :name="fact.icon" class="size-5 mt-0.5 shrink-0 text-primary" />
+          <div class="min-w-0 flex-1">
+            <p class="text-xs text-muted mb-0.5">{{ fact.label }}</p>
+            <p
+              class="text-sm font-medium text-highlighted break-all"
+              :dir="fact.ltr ? 'ltr' : undefined"
+            >
+              {{ fact.value }}
+            </p>
+          </div>
+          <UTooltip v-if="fact.copyable" :text="`نسخ ${fact.label}`">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              icon="i-heroicons-clipboard"
+              @click="copyToClipboard(fact.raw || '')"
+            />
+          </UTooltip>
+        </div>
+      </section>
 
-      </div>
-
-      <!-- Tabs Section -->
-      <div v-if="!isLoading && !isError" class="w-full">
-        <UTabs :items="tabsItems" dir="rtl" class="bg-gray-50 dark:bg-gray-800 rounded-lg p-4">
+      <!-- Activity tables -->
+      <section>
+        <UTabs v-model="activeTab" :items="tabsItems" dir="rtl" class="w-full">
           <template #promo>
-            <div class="overflow-x-auto">
+            <div class="pt-4 overflow-x-auto">
               <template v-if="promoCount > 0">
-                <UTable ref="poromoTable" v-model:pagination="promoPagination" :pagination-options="{
-                  getPaginationRowModel: getPaginationRowModel()
-                }" :data="userData?.promoCodes" :columns="promocols" hover />
-                <UPagination :default-page="(promoTable?.tableApi?.getState().pagination.pageIndex || 0) + 1"
-                  :items-per-page="promoTable?.tableApi?.getState().pagination.pageSize"
-                  :total="promoTable?.tableApi?.getFilteredRowModel().rows.length"
-                  @update:page="(p) => promoTable?.tableApi?.setPageIndex(p - 1)" />
+                <UTable
+                  ref="poromoTable"
+                  v-model:pagination="promoPagination"
+                  :pagination-options="{ getPaginationRowModel: getPaginationRowModel() }"
+                  :data="userData?.promoCodes"
+                  :columns="promocols"
+                  hover
+                />
+                <div class="flex justify-center pt-3">
+                  <UPagination
+                    :default-page="(promoTable?.tableApi?.getState().pagination.pageIndex || 0) + 1"
+                    :items-per-page="promoTable?.tableApi?.getState().pagination.pageSize"
+                    :total="promoTable?.tableApi?.getFilteredRowModel().rows.length"
+                    @update:page="(p) => promoTable?.tableApi?.setPageIndex(p - 1)"
+                  />
+                </div>
               </template>
-              <div v-else class="flex items-center justify-center h-24 text-gray-500">لا توجد أكواد</div>
+              <AppEmptyState v-else message="لا توجد أكواد" />
             </div>
           </template>
+
           <template #purchase>
-            <div class="overflow-x-auto">
+            <div class="pt-4 overflow-x-auto">
               <template v-if="purchaseCount > 0">
-                <UTable ref="purchaseTable" :pagination-options="{
-                  getPaginationRowModel: getPaginationRowModel()
-                }" v-model:pagination="purchasePagination" :data="userData?.purchases" :columns="purchaseCols" hover />
-                <UPagination :default-page="(purchaseTable?.tableApi?.getState().pagination.pageIndex || 0) + 1"
-                  :items-per-page="purchaseTable?.tableApi?.getState().pagination.pageSize"
-                  :total="purchaseTable?.tableApi?.getFilteredRowModel().rows.length"
-                  @update:page="(p) => purchaseTable?.tableApi?.setPageIndex(p - 1)" />
+                <UTable
+                  ref="purchaseTable"
+                  v-model:pagination="purchasePagination"
+                  :pagination-options="{ getPaginationRowModel: getPaginationRowModel() }"
+                  :data="userData?.purchases"
+                  :columns="purchaseCols"
+                  hover
+                />
+                <div class="flex justify-center pt-3">
+                  <UPagination
+                    :default-page="(purchaseTable?.tableApi?.getState().pagination.pageIndex || 0) + 1"
+                    :items-per-page="purchaseTable?.tableApi?.getState().pagination.pageSize"
+                    :total="purchaseTable?.tableApi?.getFilteredRowModel().rows.length"
+                    @update:page="(p) => purchaseTable?.tableApi?.setPageIndex(p - 1)"
+                  />
+                </div>
               </template>
-              <div v-else class="flex items-center justify-center h-24 text-gray-500">لا توجد مشتريات</div>
+              <AppEmptyState v-else message="لا توجد مشتريات" />
             </div>
           </template>
+
           <template #influncer>
-            <div class="overflow-x-auto">
+            <div class="pt-4 overflow-x-auto">
               <template v-if="influncerCount > 0">
-                <UTable ref="influncersTable" v-model:pagination="influncerPagination" :data="userData?.influencerCodes"
-                  :columns="influncerCols" hover>
+                <UTable
+                  ref="influncersTable"
+                  v-model:pagination="influncerPagination"
+                  :data="userData?.influencerCodes"
+                  :columns="influncerCols"
+                  hover
+                >
                   <template #category-cell="{ row }">
                     <p>{{ row.original.categoryName }}</p>
                   </template>
                 </UTable>
-                <UPagination :default-page="(influncersTable?.tableApi?.getState().pagination.pageIndex || 0) + 1"
-                  :items-per-page="influncersTable?.tableApi?.getState().pagination.pageSize"
-                  :total="influncersTable?.tableApi?.getFilteredRowModel().rows.length"
-                  @update:page="(p) => influncersTable?.tableApi?.setPageIndex(p - 1)" />
+                <div class="flex justify-center pt-3">
+                  <UPagination
+                    :default-page="(influncersTable?.tableApi?.getState().pagination.pageIndex || 0) + 1"
+                    :items-per-page="influncersTable?.tableApi?.getState().pagination.pageSize"
+                    :total="influncersTable?.tableApi?.getFilteredRowModel().rows.length"
+                    @update:page="(p) => influncersTable?.tableApi?.setPageIndex(p - 1)"
+                  />
+                </div>
               </template>
-              <div v-else class="flex items-center justify-center h-24 text-gray-500">لا توجد أكواد للمؤثرين</div>
+              <AppEmptyState v-else message="لا توجد أكواد للمؤثرين" />
             </div>
           </template>
         </UTabs>
-      </div>
-    </div>
-
-    <template #footer>
-      <div class="flex justify-between items-center p-4">
-        <UButton color="error" variant="soft" icon="i-heroicons-arrow-left" @click="router.back()">
-          عودة
-        </UButton>
-
-        <!-- Organizer button - visible for organizers, admins, or staff -->
-        <UButton v-if="showOrganizerButton" color="primary" variant="outline" icon="i-heroicons-building-office"
-          :to="`/user/${userData?.user.id}/organizer`">
-          ملف المنظم
-        </UButton>
-      </div>
+      </section>
     </template>
-  </UCard>
+
+    <template #actions>
+      <UButton
+        v-if="showOrganizerButton"
+        color="primary"
+        variant="outline"
+        icon="i-heroicons-building-office"
+        :to="`/user/${userData?.user.id}/organizer`"
+      >
+        ملف المنظم
+      </UButton>
+    </template>
+  </AppDetailPage>
 </template>
 
 <script lang="ts" setup>
-import { useMyAuthStore } from '~/store/Auth';
+import { useMyAuthStore } from '~/store/Auth'
 import { getPaginationRowModel } from '@tanstack/vue-table'
+import type { AppColor } from '~/utils/ui'
 
-const router = useRouter()
 const props = defineProps<{ id: string }>()
 const userApi = useUsers()
-// const getRolesReq =userApi.getUsersRoles()
-
 
 const getREQ = await userApi.getSingleUser()
 const updateREQ = await userApi.updateUser()
 const toast = useToast()
 const userStore = useMyAuthStore()
 const { can } = usePermissions()
-const route = useRoute();
-if (route.path == "/me") {
+const route = useRoute()
+const isMePage = computed(() => route.path === '/me')
+const pageTitle = computed(() =>
+  isMePage.value ? 'الصفحة الشخصية' : 'ملف المستخدم',
+)
+const backTo = computed(() => (isMePage.value ? undefined : '/user'))
+
+if (isMePage.value) {
   await getREQ.fetchREQ('me')
 } else {
-
   await getREQ.fetchREQ(props.id)
 }
 
-if (getREQ.status.value == "error") {
+if (getREQ.status.value == 'error') {
   navigateTo('/user')
 }
 
-const userData = computed(() => {
-
-  return getREQ.data.value
-})
+const userData = computed(() => getREQ.data.value)
 
 const isLoading = computed(() => getREQ.status.value === 'pending' || getREQ.status.value === 'idle')
 const isError = computed(() => getREQ.status.value === 'error')
@@ -192,130 +245,214 @@ const promoCount = computed(() => userData.value?.promoCodes?.length || 0)
 const purchaseCount = computed(() => userData.value?.purchases?.length || 0)
 const influncerCount = computed(() => userData.value?.influencerCodes?.length || 0)
 
-// const formatDateTime = (iso?: string) => {
-//   if (!iso) return '—'
-//   const d = new Date(iso)
-//   if (Number.isNaN(d.getTime())) return '—'
-//   return d.toLocaleString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-// }
 const formattedCreatedOn = computed(() => formatDateTime(userData.value?.user.createdOn))
 const formattedLastLogin = computed(() => formatDateTime(userData.value?.user.lastLogin))
+const formattedExpireDate = computed(() => formatDateTime(userData.value?.user.expireDate))
 
-// Show organizer button if user is admin, staff, or if viewing own profile and has organized tournaments
-const showOrganizerButton = computed(() => {
-  // Show for admins and staff
-  if (can(PERMISSIONS.users.read)) {
-    return true
-  }
+const displayRoles = computed(() => userData.value?.user.roles ?? [])
 
-  // Show if it's the user's own profile (they can view their organizer info)
-  if (userStore.user?.user.id === props.id) {
-    return true
-  }
+const userFacts = computed(() => {
+  const user = userData.value?.user
+  if (!user) return []
 
-  return false
+  return [
+    {
+      key: 'phone',
+      label: 'الجوال',
+      icon: 'i-heroicons-phone',
+      value: user.phone || '—',
+      raw: user.phone,
+      copyable: !!user.phone,
+      ltr: true,
+    },
+    {
+      key: 'email',
+      label: 'البريد',
+      icon: 'i-heroicons-envelope',
+      value: user.email || 'لا يوجد بريد',
+      raw: user.email || '',
+      copyable: !!user.email,
+      ltr: !!user.email,
+    },
+    {
+      key: 'id',
+      label: 'المعرّف',
+      icon: 'i-heroicons-finger-print',
+      value: user.id,
+      raw: user.id,
+      copyable: true,
+      ltr: true,
+    },
+    {
+      key: 'created',
+      label: 'تاريخ الإنشاء',
+      icon: 'i-heroicons-calendar',
+      value: formattedCreatedOn.value,
+      copyable: false,
+      ltr: false,
+    },
+    {
+      key: 'login',
+      label: 'آخر تسجيل دخول',
+      icon: 'i-heroicons-clock',
+      value: formattedLastLogin.value,
+      copyable: false,
+      ltr: false,
+    },
+    {
+      key: 'expire',
+      label: 'انتهاء الاشتراك',
+      icon: 'i-heroicons-calendar-days',
+      value: formattedExpireDate.value,
+      copyable: false,
+      ltr: false,
+    },
+  ]
 })
 
-const roles = ref<string[]>(userData.value?.user.roles!)
+const activeTab = ref('promo')
+
+const showOrganizerButton = computed(() => {
+  if (can(PERMISSIONS.users.read)) return true
+  if (userStore.user?.user.id === props.id) return true
+  return false
+})
 
 const rolesUpdating = computed(() => updateREQ.status.value === 'pending')
 const canEditRoles = computed(() => can(PERMISSIONS.users.assignRoles))
 
-const rolesOption = [
-  { label: 'ادمن', value: 'SuperAdmin', disabled: true },
-  { label: 'استف', value: 'StaffAdmin', disabled: false },
-  { label: 'استريمر', value: 'Streamer', disabled: false },
-  { label: 'منظم بطوله ', value: 'Organizer', disabled: false},
-  { label: 'مستخدم ', value: 'User', disabled: true },
-]
+const actorRoles = computed(() => userStore.roles ?? [])
+const isSuperAdminActor = computed(() => actorRoles.value.includes('SuperAdmin'))
 
-const getRoleColor = (role: string): 'error' | 'success' | 'primary' | 'secondary' | 'warning' | 'neutral' => {
+const rolesOption = computed(() => {
+  if (isSuperAdminActor.value) {
+    return [
+      { label: 'استريمر', value: 'Streamer' },
+      { label: 'منظم بطوله', value: 'Organizer' },
+      { label: 'استاف', value: 'StaffAdmin' },
+    ]
+  }
+
+  return [
+    { label: 'استريمر', value: 'Streamer' },
+    { label: 'منظم بطوله', value: 'Organizer' },
+  ]
+})
+
+const assignableRoleValues = computed(() => rolesOption.value.map((option) => option.value))
+
+const editableRoles = ref<string[]>(
+  (userData.value?.user.roles ?? []).filter((role) =>
+    assignableRoleValues.value.includes(role),
+  ),
+)
+
+const roleColor = (role: string): AppColor => {
   switch (role) {
-    case 'SuperAdmin': return 'primary'
-    case 'StaffAdmin': return 'success'
-    case 'Streamer': return 'warning'
-    default: return 'neutral'
+    case 'SuperAdmin':
+      return 'primary'
+    case 'StaffAdmin':
+      return 'success'
+    case 'Streamer':
+      return 'warning'
+    case 'Organizer':
+      return 'info'
+    default:
+      return 'neutral'
   }
 }
 
-watch(roles, async (newValue, oldValue) => {
-  await updateREQ.fetchREQ(userData.value?.user.id!, newValue)
-  if (updateREQ.status.value == "success") {
+watch(editableRoles, async (newAssignableRoles) => {
+  const userId = userData.value?.user.id
+  if (!userId) return
+
+  const currentRoles = userData.value?.user.roles ?? []
+  const preservedRoles = currentRoles.filter(
+    (role) => !assignableRoleValues.value.includes(role),
+  )
+  const nextRoles = [...preservedRoles, ...newAssignableRoles]
+
+  await updateREQ.fetchREQ(userId, nextRoles)
+  if (updateREQ.status.value == 'success') {
     toast.add({
-      title: "تم تحديث الصلاحيات بنجاح",
-      color: 'success'
+      title: 'تم تحديث الصلاحيات بنجاح',
+      color: 'success',
     })
+    await getREQ.fetchREQ(isMePage.value ? 'me' : props.id)
   }
 })
 
 const tabsItems = computed(() => [
-  { slot: 'promo', label: `الاكواد (${promoCount.value})` },
-  { slot: 'purchase', label: `المشتريات (${purchaseCount.value})` },
-  { slot: 'influncer', label: `اكواد المؤثريين (${influncerCount.value})` },
+  { slot: 'promo', label: `الأكواد (${promoCount.value})`, value: 'promo' },
+  { slot: 'purchase', label: `المشتريات (${purchaseCount.value})`, value: 'purchase' },
+  { slot: 'influncer', label: `أكواد المؤثرين (${influncerCount.value})`, value: 'influncer' },
 ])
+
 const promoTable = useTemplateRef('poromoTable')
 const promocols = [
-  { accessorKey: 'code', header: 'الاسم ' },
-  { accessorKey: 'numberOfDays', header: 'عدد الايام' },
+  { accessorKey: 'code', header: 'الاسم' },
+  { accessorKey: 'numberOfDays', header: 'عدد الأيام' },
   {
-    accessorKey: 'usedAt', header: 'استخدم في ',
+    accessorKey: 'usedAt',
+    header: 'استخدم في',
     cell: ({ row }: { row: any }) => {
-      return row.original!.usedAt ? new Date(row.original.usedAt).toLocaleDateString('ar-EG', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'لم يستخدم'
-    }
+      return row.original!.usedAt
+        ? new Date(row.original.usedAt).toLocaleDateString('ar-EG', { day: 'numeric', month: 'numeric', year: 'numeric' })
+        : 'لم يستخدم'
+    },
   },
 ]
 const promoPagination = ref({
   pageIndex: 0,
-  pageSize: 5
+  pageSize: 5,
 })
 
-
 const purchaseTable = useTemplateRef('purchaseTable')
-
 const purchaseCols = [
   { accessorKey: 'productSku', header: 'النوع' },
-  { accessorKey: 'numberOfDays', header: 'عدد الايام' },
+  { accessorKey: 'numberOfDays', header: 'عدد الأيام' },
   {
-    accessorKey: 'purchaseDate', header: 'تاريخ الشراء',
+    accessorKey: 'purchaseDate',
+    header: 'تاريخ الشراء',
     cell: ({ row }: { row: any }) => {
-      return row.original!.purchaseDate ? new Date(row.original.purchaseDate).toLocaleDateString('ar-EG', { day: 'numeric', month: 'numeric', year: 'numeric' }) : 'لم يشتري'
-    }
+      return row.original!.purchaseDate
+        ? new Date(row.original.purchaseDate).toLocaleDateString('ar-EG', { day: 'numeric', month: 'numeric', year: 'numeric' })
+        : 'لم يشتري'
+    },
   },
-
 ]
 const purchasePagination = ref({
   pageIndex: 0,
-  pageSize: 5
+  pageSize: 5,
 })
 
 const influncersTable = useTemplateRef('influncersTable')
-
 const influncerCols = [
   { accessorKey: 'influencerCodeName', header: 'الكود' },
-  { accessorKey: 'numberOfDays', header: 'عدد الايام' },
-  { accessorKey: 'category.name', header: ' النوع' },
+  { accessorKey: 'numberOfDays', header: 'عدد الأيام' },
+  { accessorKey: 'category.name', header: 'النوع' },
   {
-    accessorKey: 'usedAt', header: 'استخدم في',
+    accessorKey: 'usedAt',
+    header: 'استخدم في',
     cell: ({ row }: { row: any }) => {
-      return row.original!.usedAt ? new Date(row.original.usedAt).toLocaleDateString() : 'لم يستخدم'
-    }
+      return row.original!.usedAt
+        ? new Date(row.original.usedAt).toLocaleDateString('ar-EG', { day: 'numeric', month: 'numeric', year: 'numeric' })
+        : 'لم يستخدم'
+    },
   },
-
 ]
-
 const influncerPagination = ref({
   pageIndex: 0,
-  pageSize: 5
+  pageSize: 5,
 })
+
 const copyToClipboard = async (text: string) => {
   if (!text) return
   try {
     await navigator.clipboard.writeText(text)
     toast.add({ title: 'تم النسخ', color: 'success' })
-  } catch (e) {
+  } catch {
     toast.add({ title: 'تعذر النسخ', color: 'error' })
   }
 }
 </script>
-
-<style></style>
