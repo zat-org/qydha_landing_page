@@ -37,9 +37,8 @@
             @pointerdown.stop
           >
             <VDatePicker
-              v-model="internalRange"
+              v-model.range="internalRange"
               v-bind="$attrs"
-              is-range
               dir="ltr"
               :is-dark="isDark"
               mode="date"
