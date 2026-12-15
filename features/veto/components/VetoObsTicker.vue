@@ -58,9 +58,11 @@
               v-for="(item, idx) in loopItems"
               :key="`${loop}-${idx}-${item.id}`"
               class="veto-ticker__item"
+              :data-veto-id="item.id"
               :class="{
-                'veto-ticker__item--pulse': pulsingIds.has(item.id),
                 'veto-ticker__item--enter': enteringIds.has(item.id),
+                'veto-ticker__item--flash-up': flashDirs.get(item.id) === 1,
+                'veto-ticker__item--flash-down': flashDirs.get(item.id) === -1,
               }"
             >
               <img
@@ -88,7 +90,7 @@
             </span>
           </div>
         </div>
-        <div v-else class="veto-ticker__empty">لا أسماء بنقاط حالياً</div>
+        <div v-else class="veto-ticker__empty">لا يوجد فيتو</div>
       </div>
     </div>
 
@@ -136,7 +138,9 @@ import type { VetoEntry } from "~/composables/useVetoEntries";
 const props = withDefaults(
   defineProps<{
     design: VetoObsDesign;
-    items: Pick<VetoEntry, "id" | "name" | "score">[];
+    items: Array<
+      Pick<VetoEntry, "id" | "name" | "score"> & { visible?: boolean }
+    >;
     preview?: boolean;
   }>(),
   { preview: false },
@@ -153,7 +157,9 @@ type ScorePop = {
   swing: 1 | -1;
 };
 
-type TickerItem = Pick<VetoEntry, "id" | "name" | "score">;
+type TickerItem = Pick<VetoEntry, "id" | "name" | "score"> & {
+  visible?: boolean;
+};
 
 const wrapRef = ref<HTMLElement | null>(null);
 const groupEl = ref<HTMLElement | null>(null);
@@ -164,18 +170,39 @@ const copies = ref(2);
 const fillTimes = ref(1);
 const durationSec = ref(20);
 const scorePops = ref<ScorePop[]>([]);
-const pulsingIds = ref<Set<string>>(new Set());
+/** Queued until the card scrolls into the visible wrap */
+const pendingFlash = ref<Map<string, 1 | -1>>(new Map());
+/** Active highlight while the card is on screen */
+const flashDirs = ref<Map<string, 1 | -1>>(new Map());
+const flashTimers = new Map<string, number>();
+const FLASH_HOLD_MS = 2000;
+let flashRaf = 0;
 const enteringIds = ref<Set<string>>(new Set());
-const prevScores = ref<Map<string, number>>(new Map());
 const prevItems = ref<Map<string, TickerItem>>(new Map());
 let popSeq = 0;
 let laneSeq = 0;
 let audioCtx: AudioContext | null = null;
+let masterGain: GainNode | null = null;
+let soundBuffers: { up: AudioBuffer; down: AudioBuffer } | null = null;
+let soundBakePromise: Promise<void> | null = null;
+const soundQueue: Array<{ dir: 1 | -1; playAt: number }> = [];
+let audioUnlockTimer: number | null = null;
+const audioUnlockHandlers: Array<[string, EventListener]> = [];
 const LANE_WEIGHTS = [0, 0.36, -0.36, 0.68, -0.68, 0.18, -0.18];
 
-/** Highest score first (numeric), then name */
+function scoreQualifies(score: number) {
+  const n = Number(score);
+  if (n >= 1) return true;
+  return props.design.showZeroScores === true && n >= 0;
+}
+
+function onBar(item: Pick<TickerItem, "score" | "visible">) {
+  return scoreQualifies(item.score) && item.visible !== false;
+}
+
+/** Highest score first (numeric), then name — only names on the bar */
 const orderedItems = computed(() => {
-  return [...props.items].sort((a, b) => {
+  return props.items.filter(onBar).sort((a, b) => {
     const ds = Number(b.score) - Number(a.score);
     if (ds !== 0) return ds;
     return String(a.name).localeCompare(String(b.name), "ar");
@@ -203,51 +230,202 @@ function ensureAudio() {
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
       .webkitAudioContext;
   if (!AC) return null;
-  if (!audioCtx) audioCtx = new AC();
-  if (audioCtx.state === "suspended") void audioCtx.resume();
+  if (!audioCtx) {
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 1;
+    masterGain.connect(audioCtx.destination);
+  }
   return audioCtx;
 }
 
-/** Short synth blip — up = bright, down = low */
-function playScoreSound(delta: number) {
-  if (!delta || props.preview) return;
-  const ctx = ensureAudio();
-  if (!ctx) return;
-
-  const t0 = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  if (delta > 0) {
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(520, t0);
-    osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.12);
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
-    osc.start(t0);
-    osc.stop(t0 + 0.3);
-  } else {
-    // Two muted square beeps (different from the bright up-chirp)
-    osc.disconnect();
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(900, t0);
-    osc.type = "square";
-    osc.connect(filter);
-    filter.connect(gain);
-    osc.frequency.setValueAtTime(220, t0);
-    osc.frequency.setValueAtTime(165, t0 + 0.11);
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.04, t0 + 0.1);
-    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.12);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
-    osc.start(t0);
-    osc.stop(t0 + 0.3);
+/** Bake up/down blips once into AudioBuffers (stay in memory). */
+async function bakeSoundBuffers(ctx: AudioContext) {
+  if (soundBuffers) return;
+  if (soundBakePromise) {
+    await soundBakePromise;
+    return;
   }
+
+  soundBakePromise = (async () => {
+    const sr = ctx.sampleRate;
+    const Offline =
+      window.OfflineAudioContext ||
+      (
+        window as unknown as {
+          webkitOfflineAudioContext?: typeof OfflineAudioContext;
+        }
+      ).webkitOfflineAudioContext;
+    if (!Offline) {
+      soundBuffers = {
+        up: synthesizeToneBuffer(ctx, 1),
+        down: synthesizeToneBuffer(ctx, -1),
+      };
+      return;
+    }
+
+    async function renderDir(dir: 1 | -1) {
+      const offline = new Offline(1, Math.ceil(sr * 0.32), sr);
+      const t0 = 0;
+      const osc = offline.createOscillator();
+      const gain = offline.createGain();
+      if (dir > 0) {
+        osc.type = "triangle";
+        osc.connect(gain);
+        gain.connect(offline.destination);
+        osc.frequency.setValueAtTime(520, t0);
+        osc.frequency.exponentialRampToValueAtTime(880, t0 + 0.12);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+      } else {
+        const filter = offline.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(900, t0);
+        osc.type = "square";
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(offline.destination);
+        osc.frequency.setValueAtTime(220, t0);
+        osc.frequency.setValueAtTime(165, t0 + 0.11);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.04, t0 + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+      }
+      osc.start(t0);
+      osc.stop(t0 + 0.3);
+      return offline.startRendering();
+    }
+
+    const [up, down] = await Promise.all([renderDir(1), renderDir(-1)]);
+    soundBuffers = { up, down };
+  })();
+
+  try {
+    await soundBakePromise;
+  } finally {
+    soundBakePromise = null;
+  }
+}
+
+/** Fallback PCM if OfflineAudioContext is missing. */
+function synthesizeToneBuffer(ctx: AudioContext, dir: 1 | -1) {
+  const sr = ctx.sampleRate;
+  const dur = 0.28;
+  const len = Math.max(1, Math.floor(sr * dur));
+  const buf = ctx.createBuffer(1, len, sr);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    let amp = 1;
+    if (t < 0.02) amp = t / 0.02;
+    else if (t > dur - 0.08) amp = Math.max(0, (dur - t) / 0.08);
+    if (dir > 0) {
+      const f = 520 + Math.min(1, t / 0.12) * 360;
+      data[i] = Math.sin(2 * Math.PI * f * t) * amp * 0.22;
+    } else {
+      const f = t < 0.11 ? 220 : 165;
+      data[i] = (Math.sin(2 * Math.PI * f * t) > 0 ? 1 : -1) * amp * 0.1;
+    }
+  }
+  return buf;
+}
+
+async function unlockAudio() {
+  const ctx = ensureAudio();
+  if (!ctx) return false;
+  try {
+    if (ctx.state === "suspended") await ctx.resume();
+  } catch {
+    return false;
+  }
+  await bakeSoundBuffers(ctx);
+  if (!soundBuffers || !masterGain) return false;
+
+  // Silent one-sample tick — keeps OBS / Chromium audio path awake
+  try {
+    const silent = ctx.createBuffer(1, 1, ctx.sampleRate);
+    const tick = ctx.createBufferSource();
+    tick.buffer = silent;
+    tick.connect(masterGain);
+    tick.start(0);
+  } catch {
+    /* ignore */
+  }
+
+  flushSoundQueue();
+  return ctx.state === "running" && !!soundBuffers;
+}
+
+function flushSoundQueue() {
+  if (!audioCtx || !soundBuffers || audioCtx.state !== "running") return;
+  const now = performance.now();
+  const pending = soundQueue.splice(0, soundQueue.length);
+  for (const item of pending) {
+    startBufferedSound(item.dir, Math.max(0, item.playAt - now));
+  }
+}
+
+function startBufferedSound(dir: 1 | -1, delayMs: number) {
+  const ctx = audioCtx;
+  const buffers = soundBuffers;
+  const gain = masterGain;
+  if (!ctx || !buffers || !gain || ctx.state !== "running") return false;
+  const src = ctx.createBufferSource();
+  src.buffer = dir > 0 ? buffers.up : buffers.down;
+  src.connect(gain);
+  const when = ctx.currentTime + Math.max(0, delayMs) / 1000;
+  try {
+    src.start(when);
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** Gap so consecutive beeps stay audible (~one blip length). */
+const SOUND_GAP_MS = 320;
+
+/**
+ * Play cached up/down blip. Queues in memory if AudioContext is still locked
+ * (common on first OBS load), then flushes once audio unlocks.
+ */
+function playScoreSound(delta: number, delayMs = 0) {
+  if (!delta || props.preview) return;
+  const dir: 1 | -1 = delta > 0 ? 1 : -1;
+  const playAt = performance.now() + Math.max(0, delayMs);
+
+  void (async () => {
+    const ready = await unlockAudio();
+    if (
+      ready &&
+      startBufferedSound(dir, Math.max(0, playAt - performance.now()))
+    ) {
+      return;
+    }
+    soundQueue.push({ dir, playAt });
+    // Cap queue so a long lock does not explode memory
+    if (soundQueue.length > 40) soundQueue.splice(0, soundQueue.length - 40);
+  })();
+}
+
+function bindAudioUnlock() {
+  if (!import.meta.client) return;
+  const unlock = () => {
+    void unlockAudio();
+  };
+  for (const type of ["pointerdown", "keydown", "touchstart"] as const) {
+    window.addEventListener(type, unlock, { passive: true });
+    audioUnlockHandlers.push([type, unlock]);
+  }
+  document.addEventListener("visibilitychange", unlock);
+  audioUnlockHandlers.push(["visibilitychange", unlock as EventListener]);
+  // OBS browser sources often stay suspended until a delayed resume succeeds
+  audioUnlockTimer = window.setInterval(() => {
+    void unlockAudio();
+  }, 2500);
 }
 
 function markEntering(id: string) {
@@ -287,6 +465,86 @@ function formatRiseDelta(delta: number) {
   return String(n);
 }
 
+function clearPendingFlash(id: string) {
+  if (!pendingFlash.value.has(id)) return;
+  const next = new Map(pendingFlash.value);
+  next.delete(id);
+  pendingFlash.value = next;
+}
+
+function clearFlash(id: string) {
+  const timer = flashTimers.get(id);
+  if (timer) {
+    window.clearTimeout(timer);
+    flashTimers.delete(id);
+  }
+  if (!flashDirs.value.has(id)) return;
+  const next = new Map(flashDirs.value);
+  next.delete(id);
+  flashDirs.value = next;
+}
+
+function dismissFlash(id: string) {
+  clearFlash(id);
+  clearPendingFlash(id);
+}
+
+function isCardOnScreen(id: string) {
+  const wrap = wrapRef.value;
+  if (!wrap || !import.meta.client) return false;
+  const root = wrap.getBoundingClientRect();
+  if (root.width < 2) return false;
+  const nodes = wrap.querySelectorAll(`[data-veto-id="${CSS.escape(id)}"]`);
+  for (const node of nodes) {
+    const r = (node as HTMLElement).getBoundingClientRect();
+    if (r.right > root.left + 2 && r.left < root.right - 2) return true;
+  }
+  return false;
+}
+
+function startFlash(id: string, dir: 1 | -1) {
+  clearFlash(id);
+  clearPendingFlash(id);
+  const next = new Map(flashDirs.value);
+  next.set(id, dir);
+  flashDirs.value = next;
+  const timer = window.setTimeout(() => {
+    clearFlash(id);
+  }, FLASH_HOLD_MS);
+  flashTimers.set(id, timer);
+  ensureFlashLoop();
+}
+
+/** Queue highlight; only shows once the card is visible in the scrolling wrap. */
+function flashBar(id: string, dir: 1 | -1) {
+  clearFlash(id);
+  const next = new Map(pendingFlash.value);
+  next.set(id, dir);
+  pendingFlash.value = next;
+  ensureFlashLoop();
+}
+
+function tickFlashVisibility() {
+  flashRaf = 0;
+  for (const id of [...pendingFlash.value.keys()]) {
+    const dir = pendingFlash.value.get(id);
+    if (dir && isCardOnScreen(id)) startFlash(id, dir);
+  }
+  for (const id of [...flashDirs.value.keys()]) {
+    if (!isCardOnScreen(id)) clearFlash(id);
+  }
+  if (pendingFlash.value.size || flashDirs.value.size) {
+    flashRaf = requestAnimationFrame(tickFlashVisibility);
+  }
+}
+
+function ensureFlashLoop() {
+  if (!import.meta.client) return;
+  if (flashRaf) return;
+  if (!pendingFlash.value.size && !flashDirs.value.size) return;
+  flashRaf = requestAnimationFrame(tickFlashVisibility);
+}
+
 function pushScoreBurst(
   entries: Array<{
     id: string;
@@ -294,15 +552,36 @@ function pushScoreBurst(
     score: number;
     delta: number;
     silent?: boolean;
+    flashBar?: boolean;
   }>,
 ) {
   if (!entries.length) return;
 
   const stagger = Math.max(0, props.design.riseDelay || 0);
+  const soundStep = Math.max(SOUND_GAP_MS, stagger);
   const duration = Math.max(1200, props.design.riseDuration || 2600);
+  const mode = props.design.soundMode === "batch" ? "batch" : "each";
 
+  if (!props.preview) {
+    const audible = entries.filter((e) => !e.silent && e.delta);
+    if (mode === "batch") {
+      let at = 0;
+      if (audible.some((e) => e.delta > 0)) {
+        playScoreSound(1, at);
+        at += SOUND_GAP_MS;
+      }
+      if (audible.some((e) => e.delta < 0)) {
+        playScoreSound(-1, at);
+      }
+    }
+  }
+
+  let eachSoundIndex = 0;
   entries.forEach((entry, index) => {
-    if (!props.preview && !entry.silent) playScoreSound(entry.delta);
+    if (!props.preview && !entry.silent && mode === "each" && entry.delta) {
+      playScoreSound(entry.delta, eachSoundIndex * soundStep);
+      eachSoundIndex += 1;
+    }
     const key = `${entry.id}-${++popSeq}`;
     const pop: ScorePop = {
       key,
@@ -316,77 +595,89 @@ function pushScoreBurst(
     };
     scorePops.value = [...scorePops.value, pop];
 
-    const pulsing = new Set(pulsingIds.value);
-    pulsing.add(entry.id);
-    pulsingIds.value = pulsing;
+    if (entry.flashBar && entry.delta) {
+      flashBar(entry.id, entry.delta > 0 ? 1 : -1);
+    }
 
     window.setTimeout(() => {
       scorePops.value = scorePops.value.filter((p) => p.key !== key);
     }, duration + pop.delay + 80);
-    window.setTimeout(() => {
-      const cleared = new Set(pulsingIds.value);
-      cleared.delete(entry.id);
-      pulsingIds.value = cleared;
-    }, 1100 + pop.delay);
   });
 }
 
 function syncScoreChanges(next: TickerItem[]) {
-  const map = prevScores.value;
   const known = prevItems.value;
 
-  if (map.size === 0) {
-    prevScores.value = new Map(next.map((i) => [i.id, i.score]));
+  if (known.size === 0) {
     prevItems.value = new Map(next.map((i) => [i.id, { ...i }]));
     return;
   }
 
-  const nextIds = new Set(next.map((i) => i.id));
+  const nextById = new Map(next.map((i) => [i.id, i]));
   const burst: Array<{
     id: string;
     name: string;
     score: number;
     delta: number;
     silent?: boolean;
+    flashBar?: boolean;
   }> = [];
 
-  for (const item of next) {
-    const prev = map.get(item.id);
-    if (prev === undefined) {
-      markEntering(item.id);
-      burst.push({
-        id: item.id,
-        name: item.name,
-        score: item.score,
-        delta: Math.max(1, item.score),
-      });
-    } else if (prev !== item.score) {
-      burst.push({
-        id: item.id,
-        name: item.name,
-        score: item.score,
-        delta: item.score - prev,
-      });
-    }
-  }
+  const ids = new Set([...known.keys(), ...nextById.keys()]);
 
-  // Score hit 0 / left the bar — rise with red highlight, no sound
-  for (const [id, score] of map) {
-    if (!nextIds.has(id) && Number(score) >= 1) {
-      const last = known.get(id) ?? { id, name: "", score };
+  for (const id of ids) {
+    const prev = known.get(id);
+    const cur = nextById.get(id);
+    const was = prev ? onBar(prev) : false;
+    const now = cur ? onBar(cur) : false;
+
+    if (!was && now && cur) {
+      // Score brought them onto the bar — rise. Visibility-only show — silent.
+      const fromScore = !prev || !scoreQualifies(prev.score);
+      if (fromScore) {
+        markEntering(cur.id);
+        const delta = Number(cur.score) - Number(prev?.score ?? 0);
+        burst.push({
+          id: cur.id,
+          name: cur.name,
+          score: cur.score,
+          delta: delta === 0 ? Math.max(1, Number(cur.score) || 1) : delta,
+          flashBar: true,
+        });
+      }
+      continue;
+    }
+
+    if (was && now && prev && cur && Number(prev.score) !== Number(cur.score)) {
+      const delta = Number(cur.score) - Number(prev.score);
       burst.push({
-        id: last.id,
-        name: last.name,
-        score: 0,
-        delta: -Math.max(1, Number(score)),
-        silent: true,
+        id: cur.id,
+        name: cur.name,
+        score: cur.score,
+        delta,
+        flashBar: true,
       });
+      continue;
+    }
+
+    if (was && !now && prev) {
+      dismissFlash(prev.id);
+      // Score dropped off (e.g. to 0 while zeros are hidden) → decrease rise + sound.
+      // Visibility-only hide → no rise/sound.
+      const scoreDroppedOff =
+        scoreQualifies(prev.score) && !scoreQualifies(cur?.score ?? -1);
+      if (scoreDroppedOff) {
+        burst.push({
+          id: prev.id,
+          name: prev.name,
+          score: cur?.score ?? 0,
+          delta: -Math.max(1, Number(prev.score) - Number(cur?.score ?? 0)),
+        });
+      }
     }
   }
 
   pushScoreBurst(burst);
-
-  prevScores.value = new Map(next.map((i) => [i.id, i.score]));
   prevItems.value = new Map(next.map((i) => [i.id, { ...i }]));
 }
 
@@ -470,10 +761,9 @@ async function measure() {
 let resizeObserver: ResizeObserver | null = null;
 
 onMounted(() => {
-  prevScores.value = new Map(props.items.map((i) => [i.id, i.score]));
   prevItems.value = new Map(props.items.map((i) => [i.id, { ...i }]));
-  // Warm audio context when possible (OBS / click)
-  ensureAudio();
+  bindAudioUnlock();
+  void unlockAudio();
   void measure();
   if (wrapRef.value && typeof ResizeObserver !== "undefined") {
     resizeObserver = new ResizeObserver(() => {
@@ -486,6 +776,27 @@ onMounted(() => {
 onBeforeUnmount(() => {
   resizeObserver?.disconnect();
   resizeObserver = null;
+  if (flashRaf) {
+    cancelAnimationFrame(flashRaf);
+    flashRaf = 0;
+  }
+  for (const id of [...flashTimers.keys()]) clearFlash(id);
+  pendingFlash.value = new Map();
+  if (audioUnlockTimer) {
+    window.clearInterval(audioUnlockTimer);
+    audioUnlockTimer = null;
+  }
+  for (const [type, handler] of audioUnlockHandlers) {
+    if (type === "visibilitychange") {
+      document.removeEventListener(type, handler);
+    } else {
+      window.removeEventListener(type, handler);
+    }
+  }
+  audioUnlockHandlers.length = 0;
+  soundQueue.length = 0;
+  soundBuffers = null;
+  masterGain = null;
   if (audioCtx) {
     void audioCtx.close();
     audioCtx = null;
@@ -501,7 +812,11 @@ watch(
   { deep: true },
 );
 
-watch(orderedItems, () => {
+watch(orderedItems, (items) => {
+  const onBarIds = new Set(items.map((i) => i.id));
+  for (const id of [...flashDirs.value.keys(), ...pendingFlash.value.keys()]) {
+    if (!onBarIds.has(id)) dismissFlash(id);
+  }
   void measure();
 });
 
@@ -688,6 +1003,7 @@ defineExpose({ demoRise });
   font-size: var(--vt-font, 26px);
   font-weight: 700;
   overflow: visible;
+  transition: filter 0.7s ease;
 }
 
 .veto-ticker__item--enter {
@@ -766,10 +1082,27 @@ defineExpose({ demoRise });
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+  transition: color 0.55s ease;
 }
 
-.veto-ticker__item--pulse .veto-ticker__score {
-  animation: veto-score-pulse 1.1s ease-out;
+.veto-ticker__item--flash-up {
+  filter: drop-shadow(0 0 10px rgb(74 222 128 / 35%))
+    drop-shadow(0 0 3px rgb(74 222 128 / 28%));
+}
+
+.veto-ticker__item--flash-down {
+  filter: drop-shadow(0 0 10px rgb(248 113 113 / 35%))
+    drop-shadow(0 0 3px rgb(248 113 113 / 28%));
+}
+
+.veto-ticker__item--flash-up .veto-ticker__score {
+  color: #86efac;
+  animation: veto-score-pulse 1.1s ease-in-out;
+}
+
+.veto-ticker__item--flash-down .veto-ticker__score {
+  color: #fca5a5;
+  animation: veto-score-pulse 1.1s ease-in-out;
 }
 
 .veto-ticker__fx {
@@ -917,13 +1250,14 @@ defineExpose({ demoRise });
   0% {
     transform: scale(1);
   }
-  30% {
-    transform: scale(1.35);
+  40% {
+    transform: scale(1.08);
   }
   100% {
     transform: scale(1);
   }
 }
+
 
 @keyframes veto-name-rise {
   0% {
@@ -971,7 +1305,10 @@ defineExpose({ demoRise });
     animation: none;
   }
 
-  .veto-ticker__item--pulse .veto-ticker__score,
+  .veto-ticker__item--flash-up,
+  .veto-ticker__item--flash-down,
+  .veto-ticker__item--flash-up .veto-ticker__score,
+  .veto-ticker__item--flash-down .veto-ticker__score,
   .veto-ticker__item--enter,
   .veto-ticker__rise,
   .veto-ticker__rise-card {

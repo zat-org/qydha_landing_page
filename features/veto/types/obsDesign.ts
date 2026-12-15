@@ -22,6 +22,10 @@ export type VetoObsDesign = {
   riseDuration: number;
   /** Force continuous scroll in preview even if names fit. */
   forceScroll: boolean;
+  /** OBS ticker: include names with score 0. */
+  showZeroScores: boolean;
+  /** OBS: play a sound per change, or one up / one down per burst. */
+  soundMode: "each" | "batch";
 };
 
 export const DEFAULT_VETO_OBS_DESIGN: VetoObsDesign = {
@@ -44,6 +48,8 @@ export const DEFAULT_VETO_OBS_DESIGN: VetoObsDesign = {
   riseDelay: 160,
   riseDuration: 2600,
   forceScroll: false,
+  showZeroScores: false,
+  soundMode: "each",
 };
 
 /** Legacy default title before the veto rename. */
@@ -100,6 +106,11 @@ export function normalizeVetoObsDesign(
   d.riseDelay = clamp(Number(d.riseDelay), 0, 800);
   d.riseDuration = clamp(Number(d.riseDuration), 1200, 5000);
   d.forceScroll = Boolean(d.forceScroll);
+  d.showZeroScores =
+    typeof raw.showZeroScores === "boolean"
+      ? raw.showZeroScores
+      : DEFAULT_VETO_OBS_DESIGN.showZeroScores;
+  d.soundMode = raw.soundMode === "batch" ? "batch" : "each";
   d.barBgStart = asColor(d.barBgStart, DEFAULT_VETO_OBS_DESIGN.barBgStart);
   d.barBgEnd = asColor(d.barBgEnd, DEFAULT_VETO_OBS_DESIGN.barBgEnd);
   d.titleBg = asColor(d.titleBg, DEFAULT_VETO_OBS_DESIGN.titleBg);

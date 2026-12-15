@@ -1,118 +1,146 @@
 <template>
-  <div class="flex flex-col gap-4 py-2">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <UBadge color="primary" size="lg" variant="soft" class="w-fit">
-        العدد: {{ participantsCount }} مشتركين · {{ totalCount }} فرق
+  <div dir="rtl" class="flex flex-col gap-3 py-2 sm:gap-4">
+    <div
+      class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3"
+    >
+      <UBadge color="primary" size="lg" variant="soft" class="w-fit max-w-full">
+        <span class="truncate">
+          العدد: {{ participantsCount }} مشتركين · {{ totalCount }} فرق
+        </span>
       </UBadge>
       <AppPagination
         v-model:page="params.pageNumber"
         :total="totalCount"
         :items-per-page="params.pageSize"
-        wrapper-class=""
+        wrapper-class="w-full sm:w-auto"
       />
     </div>
 
     <div
       v-if="canMutate && selectedIds.length"
-      class="flex flex-wrap items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3"
+      class="flex flex-col gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3 sm:flex-row sm:flex-wrap sm:items-center"
     >
       <span class="text-sm font-medium">{{ selectedIds.length }} محدد</span>
-      <UButton
-        v-if="activeTab === 'consideration'"
-        size="sm"
-        color="primary"
-        variant="soft"
-        :loading="patching"
-        @click="openConsiderModal(selectedRows)"
-      >
-        موافقة أولية للمحدد
-      </UButton>
-      <UButton
-        v-if="activeTab === 'consideration'"
-        size="sm"
-        color="info"
-        variant="soft"
-        :loading="patching"
-        @click="run('move-to-waiting-list', selectedIds)"
-      >
-        نقل للانتظار
-      </UButton>
-      <UButton
-        v-if="activeTab === 'approval'"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        :loading="patching"
-        @click="run('revert-consideration', selectedIds)"
-      >
-        تراجع عن الموافقة
-      </UButton>
-      <UButton
-        v-if="activeTab === 'canceled'"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        :loading="patching"
-        @click="run('revert-cancel', selectedIds)"
-      >
-        إرجاع الإلغاء
-      </UButton>
-      <UButton
-        v-if="activeTab === 'waitingList'"
-        size="sm"
-        color="neutral"
-        variant="soft"
-        :loading="patching"
-        @click="run('revert-waiting-list', selectedIds)"
-      >
-        إرجاع من قائمة الانتظار
-      </UButton>
-      <UButton
-        v-if="activeTab === 'consideration' || activeTab === 'approval'"
-        size="sm"
-        color="error"
-        variant="soft"
-        :loading="patching"
-        @click="run('cancel', selectedIds)"
-      >
-        إلغاء المحدد
-      </UButton>
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          v-if="activeTab === 'consideration'"
+          size="sm"
+          color="primary"
+          variant="soft"
+          :loading="patching"
+          @click="openConsiderModal(selectedRows)"
+        >
+          موافقة أولية للمحدد
+        </UButton>
+        <UButton
+          v-if="activeTab === 'consideration'"
+          size="sm"
+          color="info"
+          variant="soft"
+          :loading="patching"
+          @click="run('move-to-waiting-list', selectedIds)"
+        >
+          نقل للانتظار
+        </UButton>
+        <UButton
+          v-if="activeTab === 'approval'"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          :loading="patching"
+          @click="run('revert-consideration', selectedIds)"
+        >
+          تراجع عن الموافقة
+        </UButton>
+        <UButton
+          v-if="activeTab === 'canceled'"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          :loading="patching"
+          @click="run('revert-cancel', selectedIds)"
+        >
+          إرجاع الإلغاء
+        </UButton>
+        <UButton
+          v-if="activeTab === 'waitingList'"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          :loading="patching"
+          @click="run('revert-waiting-list', selectedIds)"
+        >
+          إرجاع من قائمة الانتظار
+        </UButton>
+        <UButton
+          v-if="activeTab === 'consideration' || activeTab === 'approval'"
+          size="sm"
+          color="error"
+          variant="soft"
+          :loading="patching"
+          @click="run('cancel', selectedIds)"
+        >
+          إلغاء المحدد
+        </UButton>
+      </div>
     </div>
 
     <div
-      class="flex flex-col gap-3 rounded-xl border border-gray-200/80 bg-white/60 p-3 dark:border-gray-800 dark:bg-gray-900/40 sm:flex-row sm:flex-wrap sm:items-end"
+      class="flex flex-col gap-3 rounded-xl border border-gray-200/80 bg-white/60 p-3 dark:border-gray-800 dark:bg-gray-900/40"
     >
-      <UFormField class="min-w-0 flex-1" label="بحث">
-        <UInput placeholder="اسم الفريق أو المستخدم" @input="debouncedSearch" />
-      </UFormField>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:items-end">
+        <UFormField class="min-w-0 sm:col-span-2 lg:col-span-1" label="بحث">
+          <UInput
+            class="w-full"
+            placeholder="اسم الفريق أو المستخدم"
+            @input="debouncedSearch"
+          />
+        </UFormField>
 
-      <UFormField
-        v-if="activeTab === 'all'"
-        class="min-w-0 flex-1"
-        label="تصفية حسب الحالة"
-      >
-        <USelect
-          v-model="statusFilter"
-          class="w-full"
-          :items="statusFilterOptions"
-          value-key="value"
-          label-key="label"
-        />
-      </UFormField>
+        <UFormField
+          v-if="activeTab === 'all'"
+          class="min-w-0"
+          label="الحالة"
+        >
+          <USelect
+            v-model="statusFilter"
+            class="w-full"
+            :items="statusFilterOptions"
+            value-key="value"
+            label-key="label"
+          />
+        </UFormField>
 
-      <UFormField
-        v-if="activeTab === 'approval' || activeTab === 'accepted'"
-        class="min-w-0 flex-1"
-        label="تصفية حسب المكان المعيّن"
+        <UFormField
+          v-if="activeTab === 'approval' || activeTab === 'accepted'"
+          class="min-w-0"
+          label="المكان"
+        >
+          <USelect
+            v-model="assignedPlaceFilter"
+            class="w-full"
+            :items="assignedPlaceFilterOptions"
+            value-key="value"
+            label-key="label"
+          />
+        </UFormField>
+      </div>
+
+      <div
+        v-if="showPlayedCountFilters"
+        class="flex flex-wrap items-center gap-1.5"
       >
-        <USelect
-          v-model="assignedPlaceFilter"
-          class="w-full"
-          :items="assignedPlaceFilterOptions"
-          value-key="value"
-          label-key="label"
+        <span class="me-1 text-xs text-gray-500 dark:text-gray-400">بطولات</span>
+        <UButton
+          v-for="chip in playedCountChips"
+          :key="chip.id"
+          size="xs"
+          :color="playedCountChip === chip.id ? 'primary' : 'neutral'"
+          :variant="playedCountChip === chip.id ? 'soft' : 'ghost'"
+          :label="chip.label"
+          @click="setPlayedCountChip(chip.id)"
         />
-      </UFormField>
+      </div>
     </div>
 
     <AppLoadingState v-if="pending" size="sm" text="" />
@@ -124,50 +152,57 @@
       class="rounded-xl border border-dashed border-gray-300 dark:border-gray-700"
     />
 
-    <div
-      v-else
-      class="overflow-x-auto rounded-xl border border-gray-200/80 dark:border-gray-800"
-    >
+    <div v-else class="flex flex-col gap-2">
       <div
-        class="grid min-w-[520px] grid-cols-[auto_auto_1fr_auto] items-center gap-x-3 border-b border-gray-200/80 bg-gray-50/80 px-3 py-2 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-900/40 dark:text-gray-400"
-        :class="{ 'sm:grid-cols-[auto_auto_1fr_auto]': true }"
+        class="hidden items-center gap-3 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 md:grid"
+        :class="headerGridClass"
       >
         <span v-if="canMutate" class="w-8" />
         <span class="w-8" />
         <span>الفريق</span>
-        <span v-if="canMutate">إجراءات</span>
+        <span class="text-center">بطولات</span>
+        <span v-if="canMutate" class="text-end">إجراءات</span>
       </div>
 
-      <div class="divide-y divide-gray-200/80 dark:divide-gray-800">
-        <div v-for="item in items" :key="item.joinRequestId">
+      <div class="flex flex-col gap-2 md:gap-0 md:divide-y md:divide-gray-200/80 md:overflow-hidden md:rounded-xl md:border md:border-gray-200/80 dark:md:divide-gray-800 dark:md:border-gray-800">
+        <div
+          v-for="item in items"
+          :key="item.joinRequestId"
+          class="rounded-xl border border-gray-200/80 bg-white/70 dark:border-gray-800 dark:bg-gray-900/30 md:rounded-none md:border-0 md:bg-transparent"
+        >
           <div
-            class="grid min-w-[520px] grid-cols-[auto_auto_1fr_auto] items-center gap-x-3 px-3 py-2.5"
+            class="grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-3 p-3 md:items-center"
+            :class="rowGridClass"
           >
             <UCheckbox
               v-if="canMutate"
-              class="w-8"
+              class="order-1 w-8 shrink-0 self-center"
               :model-value="selectedIds.includes(item.joinRequestId)"
               @update:model-value="
                 toggleSelect(item.joinRequestId, $event === true)
               "
             />
-            <span v-else class="w-8" />
 
             <UButton
               color="neutral"
               variant="ghost"
               size="xs"
-              class="w-8"
+              class="order-2 w-8 shrink-0 self-center"
               :icon="
                 expandedIds.has(item.joinRequestId)
                   ? 'i-heroicons-chevron-down'
                   : 'i-heroicons-chevron-left'
               "
+              :aria-label="
+                expandedIds.has(item.joinRequestId)
+                  ? 'طي التفاصيل'
+                  : 'عرض التفاصيل'
+              "
               @click="toggleExpand(item.joinRequestId)"
             />
 
-            <div class="min-w-0">
-              <div class="flex min-w-0 items-center gap-2">
+            <div class="order-3 min-w-0">
+              <div class="flex min-w-0 flex-wrap items-center gap-2">
                 <p class="truncate font-medium text-gray-900 dark:text-white">
                   {{ item.teamName || "—" }}
                 </p>
@@ -183,19 +218,40 @@
               </div>
               <p
                 v-if="!expandedIds.has(item.joinRequestId)"
-                class="truncate text-xs text-gray-500 dark:text-gray-400"
+                class="mt-0.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400"
               >
                 <span>مفضل: {{ preferredPlaceRowLabel(item) }}</span>
                 <span class="mx-1 opacity-40">·</span>
                 <span>معيّن: {{ assignedPlaceRowLabel(item) }}</span>
                 <span class="mx-1 opacity-40">·</span>
-                {{ item.creatorUsername }} · {{ item.teammateUsername }}
+                <span dir="ltr" class="inline-block">
+                  {{ item.creatorUsername }}
+                </span>
+                ·
+                <span dir="ltr" class="inline-block">
+                  {{ item.teammateUsername }}
+                </span>
               </p>
             </div>
 
             <div
+              class="order-4 col-span-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-2 dark:border-gray-800 md:col-span-1 md:justify-center md:border-0 md:pt-0"
+            >
+              <span class="text-xs text-gray-500 md:hidden">بطولات</span>
+              <UBadge
+                color="neutral"
+                variant="soft"
+                size="sm"
+                class="tabular-nums"
+                :title="playedCountTooltip(item)"
+              >
+                {{ teamPlayedCount(item) }}
+              </UBadge>
+            </div>
+
+            <div
               v-if="canMutate"
-              class="flex flex-wrap items-center justify-end gap-1"
+              class="order-5 col-span-3 flex flex-wrap items-center gap-1 md:col-span-1 md:justify-end"
             >
               <UButton
                 v-if="
@@ -206,6 +262,7 @@
                 size="xs"
                 color="primary"
                 variant="soft"
+                class="flex-1 sm:flex-none"
                 :disabled="patching"
                 @click="openConsiderModal([item])"
               >
@@ -221,6 +278,7 @@
                   variant="ghost"
                   icon="i-heroicons-ellipsis-vertical"
                   :disabled="patching"
+                  aria-label="المزيد من الإجراءات"
                 />
               </UDropdownMenu>
             </div>
@@ -230,30 +288,44 @@
             v-if="expandedIds.has(item.joinRequestId)"
             class="border-t border-gray-100 bg-gray-50/60 px-3 py-3 text-sm dark:border-gray-800 dark:bg-gray-900/30"
           >
-            <dl class="grid gap-2 sm:grid-cols-2">
+            <dl class="grid gap-3 sm:grid-cols-2">
               <div>
                 <dt class="text-xs text-gray-500">المالك</dt>
-                <dd dir="ltr" class="font-medium">
-                  {{ item.creatorUsername || "—" }}
+                <dd class="font-medium">
+                  <span dir="ltr" class="inline-block">
+                    {{ item.creatorUsername || "—" }}
+                  </span>
                   <span v-if="item.creatorAge != null" class="text-gray-500">
                     ({{ item.creatorAge }})
+                  </span>
+                  <span class="ms-2 text-xs text-gray-500">
+                    بطولات: {{ creatorPlayedCount(item) }}
                   </span>
                 </dd>
               </div>
               <div>
                 <dt class="text-xs text-gray-500">الزميل</dt>
-                <dd dir="ltr" class="font-medium">
-                  {{ item.teammateUsername || "—" }}
+                <dd class="font-medium">
+                  <span dir="ltr" class="inline-block">
+                    {{ item.teammateUsername || "—" }}
+                  </span>
                   <span v-if="item.teammateAge != null" class="text-gray-500">
                     ({{ item.teammateAge }})
+                  </span>
+                  <span class="ms-2 text-xs text-gray-500">
+                    بطولات: {{ teammatePlayedCount(item) }}
                   </span>
                 </dd>
               </div>
               <div>
-                <dt class="text-xs text-gray-500">مكان مفضل</dt>
-                <dd>
-                  {{ preferredPlaceRowLabel(item) }}
+                <dt class="text-xs text-gray-500">بطولات الفريق</dt>
+                <dd class="font-medium tabular-nums">
+                  {{ teamPlayedCount(item) }}
                 </dd>
+              </div>
+              <div>
+                <dt class="text-xs text-gray-500">مكان مفضل</dt>
+                <dd>{{ preferredPlaceRowLabel(item) }}</dd>
               </div>
               <div>
                 <dt class="text-xs text-gray-500">مكان معيّن</dt>
@@ -343,8 +415,39 @@ const assignedPlaceFilter = ref<string>("all");
 const statusFilter = ref<string>("all");
 const expandedIds = ref(new Set<string>());
 
+type PlayedCountChipId = "all" | "new" | "few" | "many";
+
+const playedCountChips: { id: PlayedCountChipId; label: string }[] = [
+  { id: "all", label: "الكل" },
+  { id: "new", label: "جدد" },
+  { id: "few", label: "قليل" },
+  { id: "many", label: "كثير" },
+];
+
+const playedCountChip = ref<PlayedCountChipId>("all");
+
 const considerModalOpen = ref(false);
 const considerModalRows = ref<TeamJoinRequestListItem[]>([]);
+
+const showPlayedCountFilters = computed(
+  () =>
+    props.activeTab === "all" ||
+    props.activeTab === "consideration" ||
+    props.activeTab === "approval" ||
+    props.activeTab === "waitingList",
+);
+
+const headerGridClass = computed(() =>
+  props.canMutate
+    ? "grid-cols-[auto_auto_minmax(0,1fr)_6.5rem_auto]"
+    : "grid-cols-[auto_minmax(0,1fr)_6.5rem]",
+);
+
+const rowGridClass = computed(() =>
+  props.canMutate
+    ? "md:grid-cols-[auto_auto_minmax(0,1fr)_6.5rem_auto]"
+    : "md:grid-cols-[auto_auto_minmax(0,1fr)_6.5rem]",
+);
 
 const assignedPlaceFilterOptions = computed(() => [
   { label: "كل الأماكن المعيّنة", value: "all" },
@@ -370,11 +473,54 @@ function statesForCurrentFilters(): TeamJoinRequestWorkflowState[] | undefined {
   return JOIN_REQUEST_TAB_STATES[props.activeTab];
 }
 
+function setPlayedCountChip(id: PlayedCountChipId) {
+  playedCountChip.value = id;
+  if (id === "all") {
+    params.value.minTeamPlayedTournamentsCount = null;
+    params.value.maxTeamPlayedTournamentsCount = null;
+  } else if (id === "new") {
+    params.value.minTeamPlayedTournamentsCount = 0;
+    params.value.maxTeamPlayedTournamentsCount = 0;
+  } else if (id === "few") {
+    params.value.minTeamPlayedTournamentsCount = 1;
+    params.value.maxTeamPlayedTournamentsCount = 2;
+  } else {
+    params.value.minTeamPlayedTournamentsCount = 3;
+    params.value.maxTeamPlayedTournamentsCount = null;
+  }
+  params.value.pageNumber = 1;
+}
+
+function clearPlayedCountFilter() {
+  playedCountChip.value = "all";
+  params.value.minTeamPlayedTournamentsCount = null;
+  params.value.maxTeamPlayedTournamentsCount = null;
+  params.value.pageNumber = 1;
+}
+
+function teamPlayedCount(item: TeamJoinRequestListItem): number {
+  return item.teamPlayedTournamentsCount ?? 0;
+}
+
+function creatorPlayedCount(item: TeamJoinRequestListItem): number {
+  return item.creatorPlayedTournamentsCount ?? 0;
+}
+
+function teammatePlayedCount(item: TeamJoinRequestListItem): number {
+  return item.teammatePlayedTournamentsCount ?? 0;
+}
+
+function playedCountTooltip(item: TeamJoinRequestListItem): string {
+  return `المالك: ${creatorPlayedCount(item)} · الزميل: ${teammatePlayedCount(item)}`;
+}
+
 const params = ref<GetTeamJoinRequestsParams>({
   pageNumber: 1,
   pageSize: 10,
   searchToken: null,
   getOnlyStates: statesForCurrentFilters(),
+  minTeamPlayedTournamentsCount: null,
+  maxTeamPlayedTournamentsCount: null,
 });
 
 watch(
@@ -387,6 +533,7 @@ watch(
     params.value.selectedQualificationsPlaceId = undefined;
     params.value.assignedPlaceId = undefined;
     params.value.useAssignedPlaceNullFilter = false;
+    clearPlayedCountFilter();
     assignedPlaceFilter.value = "all";
     selectedIds.value = [];
     expandedIds.value = new Set();

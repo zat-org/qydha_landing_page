@@ -1,6 +1,6 @@
 <template>
   <div class="veto-obs-page">
-    <VetoObsTicker :design="design" :items="scoredItems" />
+    <VetoObsTicker :design="design" :items="items" />
   </div>
 </template>
 
@@ -13,7 +13,7 @@ definePageMeta({
 });
 
 const { design, startListening: listenObsSettings } = useVetoObsSettings();
-const { scoredItems, startPolling } = useVetoEntries();
+const { items, startPolling } = useVetoEntries();
 
 useHead({
   title: () => `${design.value.title} | OBS`,

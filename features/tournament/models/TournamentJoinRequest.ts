@@ -123,18 +123,10 @@ export interface GetTeamJoinRequestsParams {
   assignedPlaceId?: string | null;
   /** When true, filter assignedPlaceId=null (empty query value). */
   useAssignedPlaceNullFilter?: boolean;
+  /** Inclusive filter on teamPlayedTournamentsCount (creator + teammate sum). */
+  minTeamPlayedTournamentsCount?: number | null;
+  maxTeamPlayedTournamentsCount?: number | null;
 }
-
-
-
-
-
-
-
-
-
-
-
 
 export interface TeamJoinRequestListItem {
   joinRequestId: string;
@@ -155,6 +147,12 @@ export interface TeamJoinRequestListItem {
   teammateUsername: string;
   teammateName: string | null;
   teammateAge: number | null;
+  /** Distinct other owner tournaments where creator was on a non-withdrawn team. */
+  creatorPlayedTournamentsCount: number;
+  /** Same count for the teammate. */
+  teammatePlayedTournamentsCount: number;
+  /** Sum of creator and teammate played-tournament counts. */
+  teamPlayedTournamentsCount: number;
   /** Legacy fields — may be absent on newer API payloads */
   requesterUserId?: string;
   creatorBirthDate?: string | null;

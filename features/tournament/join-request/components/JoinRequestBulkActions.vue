@@ -7,65 +7,52 @@
         : 'flex flex-col gap-3 rounded-xl border border-gray-200/80 bg-white/60 p-3 dark:border-gray-800 dark:bg-gray-900/40'
     "
   >
-    <UFormField
-      v-if="showRandom && !compact"
-      label="مكان الاعتماد"
-      class="max-w-md"
-    >
-      <USelect
-        v-model="targetPlaceId"
-        :items="placeOptions"
-        value-key="value"
-        label-key="label"
-        placeholder="اختر مكان التصفيات"
-        class="w-full"
-      />
-    </UFormField>
-
-    <p v-if="showRandom && !compact" class="text-xs text-gray-500 dark:text-gray-400">
-      الاختيار العشوائي: عدد للموافقة عليه + مكان واحد نسحب منه فقط — ليس من
-      كل الطلبات. «موافقة على كل الأماكن» يوزّع النظام على جميع الأماكن.
-    </p>
-    <p
-      v-else-if="!compact"
-      class="text-xs text-gray-500 dark:text-gray-400"
-    >
-      «موافقة أولية على كل الأماكن» يوزّع النظام تلقائياً دون تحديد مكان.
-    </p>
-
     <div
       :class="
         compact
           ? 'contents'
-          : 'flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end'
+          : 'flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'
       "
     >
       <UButton
         color="primary"
         :variant="'soft'"
         :size="compact ? 'sm' : 'md'"
-        label="موافقة أولية على كل الأماكن"
+        class="w-full sm:w-auto"
+        label="ملء الشواغر"
         icon="i-mdi-check-all"
         :loading="patching"
         :disabled="patching"
         @click="runAllApplicable"
       />
-      <UFieldGroup v-if="showRandom" class="min-w-0 flex-1 sm:max-w-md">
-        <UInput
-          v-model.number="randomCount"
-          type="number"
-          :min="1"
-          placeholder="عدد الفرق"
-          class="min-w-24"
+      <template v-if="showRandom && !compact">
+        <USelect
+          v-model="targetPlaceId"
+          :items="placeOptions"
+          value-key="value"
+          label-key="label"
+          placeholder="المكان"
+          class="w-full sm:max-w-xs"
         />
-        <UButton
-          color="primary"
-          label="اختيار عشوائي"
-          :loading="patching"
-          :disabled="!canRunRandom"
-          @click="runRandom"
-        />
-      </UFieldGroup>
+        <UFieldGroup class="min-w-0 w-full sm:max-w-xs">
+          <UInput
+            v-model.number="randomCount"
+            dir="ltr"
+            type="number"
+            :min="1"
+            placeholder="العدد"
+            class="min-w-20"
+          />
+          <UButton
+            color="neutral"
+            variant="outline"
+            label="لمكان محدد"
+            :loading="patching"
+            :disabled="!canRunRandom"
+            @click="runRandom"
+          />
+        </UFieldGroup>
+      </template>
     </div>
   </div>
 </template>
@@ -83,7 +70,7 @@ const props = withDefaults(
     tournamentId: string;
     places: GetTournamentPlace[];
     canMutate: boolean;
-    /** Hide random consider (e.g. dashboard summary). */
+    /** Hide place-targeted consider (e.g. dashboard summary). */
     showRandom?: boolean;
     /** Inline toolbar: button only, no wrapper copy. */
     compact?: boolean;

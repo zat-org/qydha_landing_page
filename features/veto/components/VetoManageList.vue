@@ -96,7 +96,7 @@
         </template>
 
         <template #score-cell="{ row }">
-          <div class="relative flex items-center justify-center gap-1.5">
+          <div class="relative flex items-center justify-start gap-1.5">
             <UButton
               icon="i-heroicons-minus"
               color="neutral"
@@ -140,8 +140,23 @@
           </div>
         </template>
 
+        <template #visible-header>
+          <div class="flex items-center justify-start gap-2">
+            <span>الظهور</span>
+            <USwitch
+              :model-value="allVisible"
+              size="sm"
+              :disabled="tableLocked || !items.length"
+              :aria-label="
+                allVisible ? 'إخفاء الكل من الشريط' : 'إظهار الكل في الشريط'
+              "
+              @update:model-value="onBulkVisibility($event)"
+            />
+          </div>
+        </template>
+
         <template #visible-cell="{ row }">
-          <div class="flex items-center justify-center">
+          <div class="flex items-center justify-start">
             <USwitch
               :model-value="row.original.visible !== false"
               size="md"
@@ -159,7 +174,7 @@
         </template>
 
         <template #actions-cell="{ row }">
-          <div class="flex items-center justify-end gap-1">
+          <div class="flex items-center justify-start gap-1">
             <UButton
               icon="i-heroicons-pencil-square"
               color="neutral"
@@ -221,8 +236,21 @@ const emit = defineEmits<{
   "edit-click": [item: VetoEntry];
   "adjust-request": [item: VetoEntry, direction: 1 | -1];
   "visibility-change": [item: VetoEntry, visible: boolean];
+  "show-all": [];
+  "hide-all": [];
   remove: [item: VetoEntry];
 }>();
+
+const allVisible = computed(
+  () =>
+    props.items.length > 0 &&
+    props.items.every((item) => item.visible !== false),
+);
+
+function onBulkVisibility(visible: boolean | unknown) {
+  if (Boolean(visible)) emit("show-all");
+  else emit("hide-all");
+}
 
 const search = ref("");
 const page = ref(1);
@@ -298,48 +326,41 @@ const cols: TableColumn<VetoEntry>[] = [
   {
     accessorKey: "name",
     header: "الاسم",
+    meta: { class: { th: "text-start", td: "text-start" } },
   },
   {
     accessorKey: "score",
     header: "النقاط",
-    meta: { class: { th: "text-center", td: "text-center" } },
+    meta: { class: { th: "text-start", td: "text-start" } },
   },
   {
     id: "visible",
     accessorKey: "visible",
-    header: "الظهور",
-    meta: { class: { th: "text-center", td: "text-center" } },
+    header: "",
+    meta: { class: { th: "text-start", td: "text-start" } },
   },
   {
     id: "actions",
     header: "الإجراءات",
-    meta: { class: { th: "text-end", td: "text-end" } },
+    meta: { class: { th: "text-start", td: "text-start" } },
   },
 ];
 
 const tableUi = {
   base: "table-fixed",
   thead: "[&>tr]:bg-gray-50 dark:[&>tr]:bg-gray-900/50",
-  th: "px-3 py-2 text-xs font-semibold",
-  td: "px-3 py-1.5",
+  th: "px-3 py-2 text-start text-xs font-semibold align-middle",
+  td: "px-3 py-1.5 text-start align-middle",
   tr: "h-10",
 };
 
 const totalAll = computed(() => props.items.length);
 
+/** Preserve parent order (frozen until تحديث OBS); only apply search. */
 const filteredItems = computed(() => {
   const q = search.value.trim().toLowerCase();
-  const list = q
-    ? props.items.filter((item) => item.name.toLowerCase().includes(q))
-    : [...props.items];
-  return list.sort((a, b) => {
-    const aHidden = a.visible === false ? 1 : 0;
-    const bHidden = b.visible === false ? 1 : 0;
-    if (aHidden !== bHidden) return aHidden - bHidden;
-    const ds = Number(b.score) - Number(a.score);
-    if (ds !== 0) return ds;
-    return String(a.name).localeCompare(String(b.name), "ar");
-  });
+  if (!q) return props.items;
+  return props.items.filter((item) => item.name.toLowerCase().includes(q));
 });
 
 const filteredTotal = computed(() => filteredItems.value.length);

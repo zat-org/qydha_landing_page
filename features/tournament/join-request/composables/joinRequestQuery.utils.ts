@@ -30,6 +30,15 @@ export function buildTeamJoinRequestsQuery(
     qs.set("assignedPlaceId", p.assignedPlaceId);
   }
 
+  const minCount = p.minTeamPlayedTournamentsCount;
+  const maxCount = p.maxTeamPlayedTournamentsCount;
+  if (minCount != null && minCount >= 0) {
+    qs.set("minTeamPlayedTournamentsCount", String(minCount));
+  }
+  if (maxCount != null && maxCount >= 0) {
+    qs.set("maxTeamPlayedTournamentsCount", String(maxCount));
+  }
+
   return qs.toString();
 }
 

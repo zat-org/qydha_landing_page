@@ -26,28 +26,18 @@
           :loading="savingObsData"
           @click="saveObsData"
         />
-        <UButton
-          label="تصميم OBS"
-          icon="i-heroicons-paint-brush"
-          color="error"
-          variant="soft"
-          @click="openDesignModal"
-        />
-        <UButton
-          label="نسخ رابط OBS"
-          icon="i-heroicons-clipboard-document"
-          color="neutral"
-          variant="soft"
-          @click="copyObsLink"
-        />
-        <UButton
-          label="فتح OBS"
-          icon="i-heroicons-arrow-top-right-on-square"
-          color="primary"
-          variant="soft"
-          :to="obsPath"
-          target="_blank"
-        />
+        <UDropdownMenu
+          :items="settingsMenuItems"
+          :popper="{ placement: 'bottom-end' }"
+        >
+          <UButton
+            label="إعدادات OBS"
+            icon="i-heroicons-cog-6-tooth"
+            color="neutral"
+            variant="soft"
+            trailing-icon="i-heroicons-chevron-down"
+          />
+        </UDropdownMenu>
       </template>
     </AppPageHeader>
 
@@ -63,6 +53,8 @@
       @edit-click="openEdit"
       @adjust-request="onScoreAdjust"
       @visibility-change="onVisibilityChange"
+      @show-all="setAllVisible(true)"
+      @hide-all="setAllVisible(false)"
       @remove="onRemove"
     />
 
@@ -95,11 +87,13 @@
 </template>
 
 <script lang="ts" setup>
+import type { DropdownMenuItem } from "@nuxt/ui";
 import VetoAddModal from "~/features/veto/components/VetoAddModal.vue";
 import VetoEditModal from "~/features/veto/components/VetoEditModal.vue";
 import VetoManageList from "~/features/veto/components/VetoManageList.vue";
 import VetoObsDesignModal from "~/features/veto/components/VetoObsDesignModal.vue";
 import type { VetoEntry } from "~/composables/useVetoEntries";
+import type { VetoObsDesign } from "~/features/veto/types/obsDesign";
 
 definePageMeta({
   middleware: ["auth", "permission"],
@@ -142,17 +136,35 @@ type VetoDraft = {
 
 const drafts = ref<Record<string, VetoDraft>>({});
 const savingObsData = ref(false);
+const savingPrefs = ref(false);
 
 function liveVisible(row?: VetoEntry) {
   return row?.visible !== false;
 }
 
-const displayItems = computed(() =>
-  items.value.map((row) => {
+function compareLiveOrder(a: VetoEntry, b: VetoEntry) {
+  const aHidden = a.visible === false ? 1 : 0;
+  const bHidden = b.visible === false ? 1 : 0;
+  if (aHidden !== bHidden) return aHidden - bHidden;
+  const ds = Number(b.score) - Number(a.score);
+  if (ds !== 0) return ds;
+  return String(a.name).localeCompare(String(b.name), "ar");
+}
+
+/** Draft values, ordered by live Firestore fields until تحديث OBS. */
+const displayItems = computed(() => {
+  const overlaid = items.value.map((row) => {
     const d = drafts.value[row.id];
     return d ? { ...row, ...d } : row;
-  }),
-);
+  });
+
+  const liveById = new Map(items.value.map((row) => [row.id, row]));
+  return overlaid.sort((a, b) => {
+    const la = liveById.get(a.id) ?? a;
+    const lb = liveById.get(b.id) ?? b;
+    return compareLiveOrder(la, lb);
+  });
+});
 
 const dirtyIds = computed(() => Object.keys(drafts.value));
 const pendingObsCount = computed(() => dirtyIds.value.length);
@@ -184,6 +196,13 @@ function patchDraft(id: string, patch: VetoDraft) {
   drafts.value = copy;
 }
 
+function setAllVisible(visible: boolean) {
+  if (savingObsData.value) return;
+  for (const row of items.value) {
+    patchDraft(row.id, { visible });
+  }
+}
+
 watch(items, (list) => {
   const ids = new Set(list.map((row) => row.id));
   const copy = { ...drafts.value };
@@ -208,21 +227,95 @@ const {
   takeSnapshot,
   discardChanges,
   markDirty: obsMarkDirty,
+  patch: patchObsDesign,
 } = useVetoObsSettings();
 
 const obsPath = "/obs/veto";
 
 const SAMPLE_PREVIEW = [
-  { id: "sample-1", name: "سام", score: 2 },
-  { id: "sample-2", name: "جوانب", score: 2 },
-  { id: "sample-3", name: "ابو علياء", score: 2 },
-  { id: "sample-4", name: "أسود", score: 1 },
-  { id: "sample-5", name: "المبيد", score: 1 },
+  { id: "sample-1", name: "سام", score: 2, visible: true },
+  { id: "sample-2", name: "جوانب", score: 2, visible: true },
+  { id: "sample-3", name: "ابو علياء", score: 2, visible: true },
+  { id: "sample-4", name: "أسود", score: 1, visible: true },
+  { id: "sample-5", name: "المبيد", score: 1, visible: true },
 ];
 
 const previewItems = computed(() =>
   scoredItems.value.length ? scoredItems.value : SAMPLE_PREVIEW,
 );
+
+async function persistDesignPrefs(partial: Partial<VetoObsDesign>) {
+  if (savingPrefs.value) return;
+  savingPrefs.value = true;
+  try {
+    patchObsDesign(partial);
+    await saveObsSettings();
+    takeSnapshot();
+    toast.add({ title: "تم حفظ الإعداد", color: "success" });
+  } catch {
+    toast.add({ title: "تعذر حفظ الإعداد", color: "error" });
+  } finally {
+    savingPrefs.value = false;
+  }
+}
+
+const settingsMenuItems = computed<DropdownMenuItem[][]>(() => [
+  [
+    {
+      label: "تصميم OBS",
+      icon: "i-heroicons-paint-brush",
+      onSelect: () => {
+        void openDesignModal();
+      },
+    },
+    {
+      label: "نسخ رابط OBS",
+      icon: "i-heroicons-clipboard-document",
+      onSelect: () => {
+        void copyObsLink();
+      },
+    },
+  ],
+  [
+    {
+      label: obsDesign.value.showZeroScores
+        ? "إخفاء النقاط 0 من شريط OBS"
+        : "إظهار النقاط 0 في شريط OBS",
+      icon: obsDesign.value.showZeroScores
+        ? "i-heroicons-eye-slash"
+        : "i-heroicons-eye",
+      onSelect: () => {
+        void persistDesignPrefs({
+          showZeroScores: !obsDesign.value.showZeroScores,
+        });
+      },
+    },
+  ],
+  [
+    {
+      label: "صوت لكل تغيير",
+      icon:
+        obsDesign.value.soundMode === "each"
+          ? "i-heroicons-check"
+          : "i-heroicons-speaker-wave",
+      onSelect: () => {
+        if (obsDesign.value.soundMode === "each") return;
+        void persistDesignPrefs({ soundMode: "each" });
+      },
+    },
+    {
+      label: "صوت واحد لكل عملية زيادة/إنقاص",
+      icon:
+        obsDesign.value.soundMode === "batch"
+          ? "i-heroicons-check"
+          : "i-heroicons-speaker-x-mark",
+      onSelect: () => {
+        if (obsDesign.value.soundMode === "batch") return;
+        void persistDesignPrefs({ soundMode: "batch" });
+      },
+    },
+  ],
+]);
 
 startPolling();
 void refreshObsSettings()
@@ -388,4 +481,25 @@ async function copyObsLink() {
     });
   }
 }
+
+function onSaveShortcut(e: KeyboardEvent) {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "s") return;
+  e.preventDefault();
+  if (e.repeat) return;
+
+  if (designOpen.value) {
+    if (obsDirty.value && !obsSaving.value) void onSaveDesign();
+    return;
+  }
+
+  if (pendingObsCount.value && !savingObsData.value) void saveObsData();
+}
+
+onMounted(() => {
+  window.addEventListener("keydown", onSaveShortcut);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onSaveShortcut);
+});
 </script>

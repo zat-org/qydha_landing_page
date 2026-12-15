@@ -3,41 +3,44 @@
     dir="rtl"
     class="w-full min-w-0"
     :ui="{
-      root: 'w-full min-w-0',
+      root: 'w-full min-w-0 overflow-hidden',
       header: 'p-3 sm:p-4 md:p-5',
       body: 'p-3 pt-0 sm:p-4 sm:pt-0 md:p-5 md:pt-0',
     }"
   >
     <template #header>
-      <div
-        class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4"
-      >
-        <h1
-          class="min-w-0 break-words text-lg font-bold leading-snug sm:text-xl md:text-2xl"
+      <div class="flex flex-col gap-3">
+        <div
+          class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
         >
-          طلبات انضمام الفرق
-        </h1>
-        <div class="flex flex-wrap items-center gap-2">
-          <template v-if="canMutate">
+          <h1
+            class="min-w-0 break-words text-lg font-bold leading-snug sm:text-xl md:text-2xl"
+          >
+            طلبات انضمام الفرق
+          </h1>
+          <div class="flex flex-wrap items-center gap-2">
+            <template v-if="canMutate && activeTab === 'consideration'">
+              <UButton
+                size="sm"
+                color="primary"
+                variant="soft"
+                icon="i-mdi-check-all"
+                label="ملء الشواغر"
+                :loading="allApplicablePatching"
+                :disabled="allApplicablePatching"
+                @click="runAllApplicable"
+              />
+              <UButton
+                size="sm"
+                color="neutral"
+                variant="outline"
+                icon="i-mdi-map-marker-outline"
+                label="لمكان محدد"
+                @click="() => { randomModalOpen = true }"
+              />
+            </template>
             <UButton
-              size="sm"
-              color="primary"
-              variant="soft"
-              icon="i-mdi-check-all"
-              label="موافقة على كل الأماكن"
-              :loading="allApplicablePatching"
-              :disabled="allApplicablePatching"
-              @click="runAllApplicable"
-            />
-            <UButton
-              size="sm"
-              color="primary"
-              variant="outline"
-              icon="i-mdi-shuffle-variant"
-              label="اختيار عشوائي"
-              @click="() => { randomModalOpen = true }"
-            />
-            <UButton
+              v-if="canMutate && activeTab === 'approval'"
               size="sm"
               color="success"
               variant="soft"
@@ -47,14 +50,16 @@
               :disabled="finalApprovePatching"
               @click="() => { approveOpen = true }"
             />
-          </template>
-          <UButton
-            color="primary"
-            variant="ghost"
-            size="md"
-            icon="i-heroicons-arrow-path"
-            @click="() => void refreshAll()"
-          />
+            <UButton
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              class="shrink-0"
+              icon="i-heroicons-arrow-path"
+              aria-label="تحديث القائمة"
+              @click="() => void refreshAll()"
+            />
+          </div>
         </div>
       </div>
     </template>

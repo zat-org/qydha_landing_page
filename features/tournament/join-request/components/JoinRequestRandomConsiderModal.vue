@@ -1,28 +1,28 @@
 <template>
   <AppFormModal
     v-model:open="open"
-    title="الاختيار العشوائي"
-    submit-label="تنفيذ الموافقة"
+    title="تعبئة مكان"
+    submit-label="موافقة أولية"
     :loading="loading"
     :disabled="!canConfirm"
     @submit="onConfirm"
   >
     <template #body>
-      <div class="space-y-4">
-        <p class="text-sm text-gray-600 dark:text-gray-300">
-          حدّد عدد الطلبات التي تريد الموافقة عليها موافقةً أولية، واختر
-          <strong>المكان الذي نسحب منه</strong> فقط — لا يُختار من كل
-          الطلبات ولا من كل الأماكن.
+      <div dir="rtl" class="space-y-4">
+        <p class="text-xs text-gray-500 dark:text-gray-400">
+          الأقل بطولات أولاً
         </p>
-        <UFormField label="الموافقة على عدد عشوائي" required>
+        <UFormField label="العدد" required>
           <UInput
             v-model.number="randomCount"
+            dir="ltr"
             type="number"
             :min="1"
-            placeholder="عدد الطلبات"
+            class="w-full"
+            placeholder="8"
           />
         </UFormField>
-        <UFormField label="السحب من مكان التصفيات" required>
+        <UFormField label="المكان" required>
           <USelect
             v-model="targetPlaceId"
             :items="placeOptions"

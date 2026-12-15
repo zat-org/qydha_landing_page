@@ -195,6 +195,33 @@
           @update:model-value="touch"
         />
       </UFormField>
+
+      <UFormField label="إظهار أصحاب النقاط 0 في شريط OBS">
+        <UCheckbox
+          v-model="model.showZeroScores"
+          label="عرض الأسماء ذات النقاط 0 على شريط OBS"
+          @update:model-value="touch"
+        />
+      </UFormField>
+
+      <UFormField label="وضع الصوت في OBS" class="sm:col-span-2">
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            label="صوت لكل تغيير"
+            size="sm"
+            :color="model.soundMode === 'each' ? 'primary' : 'neutral'"
+            :variant="model.soundMode === 'each' ? 'solid' : 'soft'"
+            @click="setSoundMode('each')"
+          />
+          <UButton
+            label="صوت واحد لكل عملية"
+            size="sm"
+            :color="model.soundMode === 'batch' ? 'primary' : 'neutral'"
+            :variant="model.soundMode === 'batch' ? 'solid' : 'soft'"
+            @click="setSoundMode('batch')"
+          />
+        </div>
+      </UFormField>
     </div>
 
     <p v-if="dirty" class="text-xs text-amber-600 dark:text-amber-400">
@@ -242,6 +269,11 @@ const colorFields = [
 
 function touch() {
   emit("dirty");
+}
+
+function setSoundMode(mode: "each" | "batch") {
+  model.value.soundMode = mode;
+  touch();
 }
 </script>
 
