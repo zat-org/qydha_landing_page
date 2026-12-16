@@ -87,7 +87,7 @@
               color="success"
               icon="i-heroicons-check"
               :loading="approveStatus == 'pending'"
-              @click="handleApprove"
+              @click="openApproveModal"
             >
               موافقة
             </UButton>
@@ -119,11 +119,21 @@
         </div>
       </template>
     </UCard>
+
+    <ApproveCreationRequestModal
+      v-model:open="approveModalOpen"
+      :add-players-by-qydha="data?.addPlayersByQydha ?? false"
+      :loading="approveStatus == 'pending'"
+      @confirm="handleApproveConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { TournamentRequestState } from "~/features/tournament/models/tournamentRequest";
+import {
+  TournamentRequestState,
+  type ApproveTournamentCreationRequestDto,
+} from "~/features/tournament/models/tournamentRequest";
 import { formatDateTime } from "~/utils/formatDate";
 import { useTournamentRequest } from "~/features/tournament/request/composables/TournamentRequest";
 import TournamentRequestDetailFinalSection from "~/features/tournament/request/components/Detail/FinalSection.vue";
@@ -131,6 +141,7 @@ import TournamentRequestDetailGeneralInfoSection from "~/features/tournament/req
 import TournamentRequestDetailJoinRequestSection from "~/features/tournament/request/components/Detail/JoinRequestSection.vue";
 import TournamentRequestDetailQualificationsSection from "~/features/tournament/request/components/Detail/QualificationsSection.vue";
 import TournamentRequestDetailRulesSection from "~/features/tournament/request/components/Detail/RulesSection.vue";
+import ApproveCreationRequestModal from "~/features/tournament/request/components/ApproveCreationRequestModal.vue";
 
 const props = defineProps<{ id: string }>();
 
@@ -158,9 +169,19 @@ const { fetchREQ: approveRequest, status: approveStatus } = AdminApproveRequest(
 const { fetchREQ: rejectRequest, status: rejectStatus } = AdminRejectRequest();
 const { fetchREQ: cancelRequest, status: cancelStatus } = OrganizerCancelRequest();
 
-const handleApprove = async () => {
+const approveModalOpen = ref(false);
+
+const openApproveModal = () => {
   if (!data.value) return;
-  await approveRequest(data.value.id);
+  approveModalOpen.value = true;
+};
+
+const handleApproveConfirm = async (body: ApproveTournamentCreationRequestDto) => {
+  if (!data.value) return;
+  await approveRequest(data.value.id, body);
+  if (approveStatus.value === "success") {
+    approveModalOpen.value = false;
+  }
 };
 
 const handleReject = async () => {

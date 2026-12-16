@@ -225,7 +225,6 @@ const formData = reactive<TournamentCreationRequest>({
   ],
   rules: [],
   allowedJoinRequestType: TournamentPlayerJoinRequestType.All,
-  minimumSubscriptionDays: 0,
   qualificationsStageInfo: null,
 });
 

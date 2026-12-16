@@ -90,47 +90,6 @@
             @blur="onFieldBlur?.('joinRequestMaxCount')"
           />
         </UFormField>
-
-        <UFormField
-          name="minimumSubscriptionDays"
-          :error="errors?.minimumSubscriptionDays"
-        >
-          <div
-            class="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white/60 p-4 dark:border-gray-700 dark:bg-gray-800/60"
-          >
-            <div class="flex items-center justify-between gap-4">
-              <div>
-                <p class="text-sm font-medium text-gray-900 dark:text-gray-100">
-                  اشتراك مدفوع
-                </p>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                  فعّل إذا كان الانضمام يتطلب حداً أدنى لأيام الاشتراك
-                </p>
-              </div>
-              <USwitch
-                v-model="isPaidSubscription"
-                :disabled="disabledFields?.minimumSubscriptionDays"
-                size="xl"
-              />
-            </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{
-                isPaidSubscription
-                  ? "مدفوع — أدخل عدد أيام الاشتراك المطلوبة"
-                  : "مجاني — لا يشترط أيام اشتراك"
-              }}
-            </p>
-            <AppNumberInput
-              v-if="isPaidSubscription"
-              v-model="model.minimumSubscriptionDays"
-              integer
-              :min="1"
-              placeholder="عدد أيام الاشتراك"
-              :disabled="disabledFields?.minimumSubscriptionDays"
-              @blur="onFieldBlur?.('minimumSubscriptionDays')"
-            />
-          </div>
-        </UFormField>
       </template>
     </UForm>
   </UCard>
@@ -145,28 +104,4 @@ const props = defineProps<{
 
 const { errors, onFieldBlur, disabledFields } = toRefs(props);
 const model = defineModel<any>({ required: true });
-
-const isPaidSubscription = ref((model.value.minimumSubscriptionDays ?? 0) > 0);
-
-watch(isPaidSubscription, (paid) => {
-  if (!paid) {
-    model.value.minimumSubscriptionDays = 0;
-    onFieldBlur.value?.("minimumSubscriptionDays");
-    return;
-  }
-  if ((model.value.minimumSubscriptionDays ?? 0) < 1) {
-    model.value.minimumSubscriptionDays = 1;
-  }
-  onFieldBlur.value?.("minimumSubscriptionDays");
-});
-
-watch(
-  () => model.value.minimumSubscriptionDays,
-  (days) => {
-    const paid = (days ?? 0) > 0;
-    if (isPaidSubscription.value !== paid) {
-      isPaidSubscription.value = paid;
-    }
-  },
-);
 </script>

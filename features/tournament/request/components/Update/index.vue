@@ -237,7 +237,6 @@ const formData = reactive<UpdateTournamentCreationRequest>({
   }],
   rules: [],
   allowedJoinRequestType: TournamentPlayerJoinRequestType.All,
-  minimumSubscriptionDays: 0,
   qualificationsStageInfo: null,
 });
 
@@ -265,7 +264,6 @@ const assignData = () => {
     formData.joinRequestMaxCount = data.joinRequestMaxCount;
     formData.joinRequestStartAt = data.joinRequestStartAt;
     formData.allowedJoinRequestType = data.allowedJoinRequestType ?? TournamentPlayerJoinRequestType.All;
-    formData.minimumSubscriptionDays = data.minimumSubscriptionDays;
     formData.qualificationsStageInfo = data.qualificationsStageInfo ?? null;
   }
 };

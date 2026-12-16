@@ -1,4 +1,5 @@
 import {
+  type ApproveTournamentCreationRequestDto,
   type DetailTournamentRequest,
   type GetTournamentRequestParams,
   type getTournamentRequestResponse,
@@ -115,10 +116,6 @@ export const useTournamentRequest = () => {
               _body.allowedJoinRequestType,
             );
           }
-          body.append(
-            "minimumSubscriptionDays",
-            String(_body.minimumSubscriptionDays),
-          );
         }
         if (_body.tournamentPrivatePassword) {
           body.append(
@@ -199,9 +196,10 @@ export const useTournamentRequest = () => {
 
   const AdminApproveRequest = () =>
     useTournamentMutation(
-      async (_id: string) => {
+      async (_id: string, body: ApproveTournamentCreationRequestDto = {}) => {
         await $api(`/tournaments/creation-requests/${_id}/approve`, {
           method: "post",
+          body,
         });
       },
       {
@@ -280,10 +278,6 @@ export const useTournamentRequest = () => {
               _body.allowedJoinRequestType,
             );
           }
-          body.append(
-            "minimumSubscriptionDays",
-            String(_body.minimumSubscriptionDays ?? 0),
-          );
         }
         if (_body.tournamentPrivatePassword) {
           body.append(

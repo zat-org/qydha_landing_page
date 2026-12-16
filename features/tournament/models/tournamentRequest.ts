@@ -54,7 +54,6 @@ export interface TournamentCreationRequest {
   prizes: TournamentPrize[];
   rules: string[];
   allowedJoinRequestType: TournamentPlayerJoinRequestType;
-  minimumSubscriptionDays: number;
   /** null = no qualifications stage */
   qualificationsStageInfo: QualificationsStageInfo | null;
 }
@@ -86,9 +85,13 @@ export interface UpdateTournamentCreationRequest {
   prizes: TournamentPrize[];
   rules: string[];
   allowedJoinRequestType: TournamentPlayerJoinRequestType;
-  minimumSubscriptionDays: number;
   /** null = no qualifications stage */
   qualificationsStageInfo: QualificationsStageInfo | null;
+}
+
+/** Body for POST /tournaments/creation-requests/{id}/approve */
+export interface ApproveTournamentCreationRequestDto {
+  minimumSubscriptionDays?: number;
 }
 
 export interface TournamentRequest {
@@ -146,6 +149,7 @@ export interface DetailTournamentRequest {
   joinRequestEndAt: string;
   joinRequestMaxCount: number;
   allowedJoinRequestType: TournamentPlayerJoinRequestType;
-  minimumSubscriptionDays: number;
+  /** Set by admin on approve when addPlayersByQydha; null while pending */
+  minimumSubscriptionDays: number | null;
   qualificationsStageInfo: QualificationsStageInfo | null;
 }

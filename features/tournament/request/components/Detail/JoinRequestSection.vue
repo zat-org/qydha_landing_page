@@ -29,7 +29,7 @@
         />
         <DetailFieldRow
           label="الحد الأدنى لأيام الاشتراك"
-          :value="(data.minimumSubscriptionDays ?? 0) === 0 ? 'مجاني' : data.minimumSubscriptionDays"
+          :value="minimumSubscriptionDaysLabel"
         />
       </template>
     </div>
@@ -43,7 +43,14 @@ import { formatDate } from "~/utils/formatDate";
 import DetailFieldRow from "./DetailFieldRow.vue";
 import DetailSectionCard from "./DetailSectionCard.vue";
 
-defineProps<{ data: DetailTournamentRequest }>();
+const props = defineProps<{ data: DetailTournamentRequest }>();
 
 const section = tournamentRequestSteps[1]!;
+
+const minimumSubscriptionDaysLabel = computed(() => {
+  const days = props.data.minimumSubscriptionDays;
+  if (days == null) return "لم يُحدد بعد";
+  if (days === 0) return "مجاني";
+  return String(days);
+});
 </script>

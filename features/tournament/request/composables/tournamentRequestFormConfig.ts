@@ -30,7 +30,6 @@ export const tournamentRequestStepFieldMap: Record<number, string[]> = {
     "joinRequestEndAt",
     "joinRequestMaxCount",
     "allowedJoinRequestType",
-    "minimumSubscriptionDays",
   ],
   2: ["qualificationsStageInfo"],
   3: [
@@ -238,13 +237,6 @@ export function createTournamentRequestSchema(options?: { requireLogo?: boolean 
       .min(1, "يجب ادخال عدد الطاولات"),
     rules: array().of(string()),
     allowedJoinRequestType: string().required("نوع طلبات الانضمام مطلوب"),
-    minimumSubscriptionDays: number()
-      .nullable()
-      .when("addPlayersByQydha", {
-        is: true,
-        then: (schema) => schema.min(0, "الحد الأدنى يجب أن يكون 0 أو أكثر"),
-        otherwise: (schema) => schema.nullable().notRequired(),
-      }),
     qualificationsStageInfo: object({
       places: array().of(qualificationPlaceSchema).min(1, "يجب إضافة مكان تصفيات واحد على الأقل"),
     })
