@@ -80,7 +80,7 @@ const presets = [
   { label: "شهر", value: 30 },
 ] as const;
 
-const minimumSubscriptionDays = ref<number | null>(null);
+const minimumSubscriptionDays = ref<number | null>(0);
 const error = ref<string | undefined>();
 
 const inputDisplay = computed(() =>
@@ -95,7 +95,7 @@ const isSubmitDisabled = computed(() => {
 
 watch(open, (isOpen) => {
   if (isOpen) {
-    minimumSubscriptionDays.value = null;
+    minimumSubscriptionDays.value = 0;
     error.value = undefined;
   }
 });

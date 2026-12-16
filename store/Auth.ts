@@ -96,13 +96,22 @@ export const useMyAuthStore = defineStore(
         storage: piniaPluginPersistedstate.cookies({
           maxAge: 60 * 60 * 24 * 2,
         }),
-        pick: ["user.jwtToken", "user.user.roles"],
+        pick: [
+          "user.jwtToken",
+          "user.user.roles",
+          "user.user.username",
+          "user.user.name",
+          "user.user.id",
+        ],
       },
       {
         storage: piniaPluginPersistedstate.localStorage(),
         pick: [
           "user.jwtToken",
           "user.user.roles",
+          "user.user.username",
+          "user.user.name",
+          "user.user.id",
           "user.boardsLinks",
         ],
       },

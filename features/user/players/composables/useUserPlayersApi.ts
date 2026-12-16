@@ -15,10 +15,11 @@ async function refreshMeUser() {
 export const useUserPlayersApi = () => {
   const { $api } = useNuxtApp();
 
-  const getMe = () => {
+  const getMe = (options?: { enabled?: MaybeRefOrGetter<boolean> }) => {
     return useAppQuery<IMeUser>({
       queryKey: () => appKeys.getMeUser,
       queryFn: () => $api("/users/me"),
+      enabled: options?.enabled ?? true,
     });
   };
 

@@ -12,7 +12,7 @@
     />
 
     <UNavigationMenu
-    dir="rtl" 
+      dir="rtl"
       :items="reversedLinks"
       class="hidden lg:flex"
       content-orientation="vertical"
@@ -27,18 +27,40 @@
     />
 
     <div class="flex items-center gap-2">
-      <UDropdownMenu
+      <div
         v-if="authstore.logedin"
-        :items="items"
-        :popper="{ placement: 'bottom-start' }"
+        class="flex items-center gap-2 min-w-0 max-w-[min(100vw-10rem,22rem)]"
       >
-        <UButton
-          color="neutral"
-          variant="ghost"
-          icon="i-heroicons-user"
-          class="hover:bg-amber-50 dark:hover:bg-amber-500/20 transition-colors duration-200"
-        />
-      </UDropdownMenu>
+        <div
+          v-if="displayName || showRoles"
+          class="flex flex-col items-end min-w-0 text-end"
+        >
+          <span
+            v-if="displayName"
+            class="truncate text-sm font-medium text-gray-800 dark:text-gray-100"
+          >
+            {{ displayName }}
+          </span>
+          <span
+            v-if="showRoles"
+            class="truncate text-xs text-gray-500 dark:text-gray-400"
+          >
+            {{ rolesText }}
+          </span>
+        </div>
+
+        <UDropdownMenu
+          :items="items"
+          :popper="{ placement: 'bottom-start' }"
+        >
+          <UButton
+            color="neutral"
+            variant="ghost"
+            icon="i-heroicons-user"
+            class="hover:bg-amber-50 dark:hover:bg-amber-500/20 transition-colors duration-200 shrink-0"
+          />
+        </UDropdownMenu>
+      </div>
 
       <ColorModeToggle
         class="hover:bg-amber-50 dark:hover:bg-amber-500/20 transition-colors duration-200"
@@ -50,13 +72,49 @@
 <script setup lang="ts">
 import { useMyAuthStore } from "~/store/Auth";
 import { clearAppQueries } from "~/composables/query/queryClient";
+import { useUserPlayersApi } from "~/features/user/players/composables/useUserPlayersApi";
 import SideBar from "./SideBar.vue";
 
 const userStore = useMyAuthStore();
-const { user } = storeToRefs(userStore);
+const { user, roles } = storeToRefs(userStore);
 const authstore = useMyAuthStore();
+const userApi = useUsers();
 
-const { links  ,reversedLinks} = useNavLinks();
+const { reversedLinks } = useNavLinks();
+
+const meReq = useUserPlayersApi().getMe({
+  enabled: computed(() => authstore.logedin),
+});
+
+watch(
+  () => meReq.data.value?.user,
+  (meUser) => {
+    if (!meUser || !user.value?.user) return;
+    if (meUser.username) user.value.user.username = meUser.username;
+    if (meUser.name != null) user.value.user.name = meUser.name;
+    if (meUser.id) user.value.user.id = meUser.id;
+  },
+  { immediate: true },
+);
+
+const displayName = computed(() => {
+  const meUser = meReq.data.value?.user;
+  return (
+    meUser?.username ||
+    meUser?.name ||
+    user.value?.user?.username ||
+    user.value?.user?.name ||
+    ""
+  );
+});
+
+const userRoles = computed(() => roles.value ?? []);
+const showRoles = computed(() => userRoles.value.length > 1);
+const rolesText = computed(() =>
+  userRoles.value
+    .map((role) => userApi.getUserRoleLabel(role) || role)
+    .join(" · "),
+);
 
 const onLogOut = () => {
   user.value = null;
