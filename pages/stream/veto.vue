@@ -48,7 +48,6 @@
       :page-size="20"
       :busy-id="busyId"
       :busy-action="busyAction"
-      :dirty-ids="dirtyIds"
       @add-click="openAdd"
       @edit-click="openEdit"
       @adjust-request="onScoreAdjust"

@@ -82,11 +82,6 @@
           >
             {{ row.original.name }}
             <span
-              v-if="isDirty(row.original.id)"
-              class="ms-1 inline-block size-1.5 shrink-0 rounded-full bg-amber-500 align-middle"
-              title="غير محفوظ"
-            />
-            <span
               v-if="row.original.visible === false"
               class="ms-1 text-xs font-normal text-gray-400"
             >
@@ -226,9 +221,8 @@ const props = withDefaults(
     pageSize?: number;
     busyId?: string | null;
     busyAction?: VetoBusyAction;
-    dirtyIds?: string[];
   }>(),
-  { pageSize: 20, busyId: null, busyAction: null, dirtyIds: () => [] },
+  { pageSize: 20, busyId: null, busyAction: null },
 );
 
 const emit = defineEmits<{
@@ -272,10 +266,6 @@ function isRowLocked(_id: string) {
     props.busyAction === "add" ||
     props.busyAction === "update"
   );
-}
-
-function isDirty(id: string) {
-  return props.dirtyIds.includes(id);
 }
 
 function isRowScoreLoading(id: string) {

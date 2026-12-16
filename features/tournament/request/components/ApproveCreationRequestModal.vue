@@ -19,11 +19,12 @@
       <div class="space-y-4">
         <template v-if="addPlayersByQydha">
           <div class="flex flex-wrap gap-2">
-            <UButton
+            <UBadge
               v-for="preset in presets"
               :key="preset.label"
-              size="sm"
-              :variant="minimumSubscriptionDays === preset.value ? 'solid' : 'outline'"
+              size="lg"
+              class="cursor-pointer select-none"
+              :variant="minimumSubscriptionDays === preset.value ? 'solid' : 'subtle'"
               :color="minimumSubscriptionDays === preset.value ? 'primary' : 'neutral'"
               :label="preset.label"
               @click="applyPreset(preset.value)"
