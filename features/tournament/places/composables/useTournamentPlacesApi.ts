@@ -17,10 +17,14 @@ async function refreshPlaceRelated(tour_id: string) {
 export const useTournamentPlacesApi = () => {
   const { $api } = useNuxtApp();
 
-  const getPlaces = (tour_id: string) => {
+  const getPlaces = (
+    tour_id: string,
+    options?: { enabled?: MaybeRefOrGetter<boolean> },
+  ) => {
     return useAppQuery<GetTournamentPlace[]>({
       queryKey: () => appKeys.tournaments.places(tour_id),
       queryFn: () => $api(`/tournaments/${tour_id}/places`),
+      enabled: () => toValue(options?.enabled ?? true),
     });
   };
 

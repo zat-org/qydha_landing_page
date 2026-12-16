@@ -351,8 +351,11 @@ const emit = defineEmits<{
     success: [];
 }>();
 
+const open = ref(false);
 const { getTable } = useTournamentTable();
-const getPlacesREQ = useTournamentPlacesApi().getPlaces(tour_id);
+const getPlacesREQ = useTournamentPlacesApi().getPlaces(tour_id, {
+    enabled: open,
+});
 
 const tablePlaceId = computed(() => {
     if (props.group.placeId) return props.group.placeId;
@@ -364,7 +367,12 @@ const tablePlaceId = computed(() => {
     );
 });
 
-const getTableREQ = getTable(tour_id, tablePlaceId);
+const tablesQueryEnabled = computed(
+    () => open.value && Boolean(tablePlaceId.value),
+);
+const getTableREQ = getTable(tour_id, tablePlaceId, {
+    enabled: tablesQueryEnabled,
+});
 
 const tables = computed<ITable[]>(() => {
     const list = getTableREQ.data.value ?? [];
@@ -483,13 +491,15 @@ const schema = object({
 });
 
 const form = useTemplateRef<HTMLFormElement>("form");
-const open = ref(false);
 
 watch(open, async (isOpen) => {
     if (!isOpen) return;
     tablesViewMode.value = "table";
     selectedTables.value = {};
     formState.value.usedTables = [];
+    if (!propsQueryEnabled.value) {
+        await getPlacesREQ.refresh();
+    }
     await getTableREQ.refresh();
     selectAllTables();
     const parsed = parseDuration(formState.value.defaultGameInterval);

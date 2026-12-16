@@ -69,7 +69,7 @@
       :items="tabItems"
       class="mb-2 w-full min-w-0 overflow-x-auto [-webkit-overflow-scrolling:touch] sm:overflow-x-visible"
       dir="rtl"
-      :unmount-on-hide="false"
+      :unmount-on-hide="true"
     >
       <template #all>
         <Suspense>
@@ -187,6 +187,7 @@ import { useSingleTournament } from "~/features/tournament/detail/composables/ap
 import { useTournamentJoinRequest } from "~/features/tournament/join-request/composables/TournamentJoinRequest";
 import { finalApproveJoinRequestsConfirm } from "~/features/tournament/detail/components/shared/phaseConfirmDialogs";
 import { useTournamentPlacesApi } from "~/features/tournament/places/composables/useTournamentPlacesApi";
+import { invalidateJoinRequestLists } from "~/features/tournament/shared/tournamentQueryInvalidation";
 import type { JoinRequestListTab } from "~/features/tournament/join-request/components/TeamJoinRequestsPanel.vue";
 
 const props = defineProps<{
@@ -321,7 +322,9 @@ async function onRandomConfirm(count: number, placeId: string) {
 }
 
 const refreshAll = async () => {
+  await invalidateJoinRequestLists(id);
   await nextTick();
+  // Only the active tab is mounted (`unmount-on-hide`); refresh that panel if present
   await Promise.all([
     getTourREQ.refresh() ?? Promise.resolve(),
     placesREQ.refresh?.() ?? Promise.resolve(),

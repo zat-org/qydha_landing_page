@@ -77,10 +77,22 @@ export interface PhaseAction {
 
 export type PhaseManageRoute = TournamentOutletView | "bracket" | null;
 
+/** Which lifecycle APIs to hit for the current phase (eager fetch avoided). */
+export interface PhaseLifecycleFetchNeeds {
+  places: boolean;
+  teamsCount: boolean;
+  joinSummary: boolean;
+  /** Qualification + all groups matches for places tree. */
+  groupMatches: boolean;
+  /** Final group detail + final group matches only. */
+  finalGroup: boolean;
+}
+
 export interface PhaseLifecycleConfig {
   inlineSummary: Component | null;
   manageRoute: PhaseManageRoute;
   manageLabel: string;
+  fetch: PhaseLifecycleFetchNeeds;
 }
 
 export interface PhaseStateConfig {

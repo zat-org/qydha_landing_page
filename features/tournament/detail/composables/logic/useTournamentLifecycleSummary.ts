@@ -1,15 +1,11 @@
 import { formatDateTime } from "~/utils/formatDate";
 import { GroupType, parseGroupMatchesPayload } from "~/features/tournament/models/group";
-import type { DetailGroup } from "~/features/tournament/models/group";
+import type { DetailGroup, GroupMatchesPayload } from "~/features/tournament/models/group";
 import type { DetailTournament } from "~/features/tournament/models/tournament";
 import { TournamentDetailedState } from "~/features/tournament/models/tournament";
 import type { GetTournamentPlace } from "~/features/tournament/models/place";
+import type { TournamentTeamJoinRequestsSummary } from "~/features/tournament/models/TournamentJoinRequest";
 import {
-  TeamJoinRequestWorkflowState,
-  type GetTeamJoinRequestsParams,
-} from "~/features/tournament/models/TournamentJoinRequest";
-import {
-  buildTeamJoinRequestsQuery,
   pagedListTotal,
   unwrapApiData,
 } from "~/features/tournament/join-request/composables/joinRequestQuery.utils";
@@ -17,6 +13,10 @@ import {
   getJoinRequestTargetPlaces,
   placeOptionLabel,
 } from "~/features/tournament/join-request/composables/joinRequestPlaces.utils";
+import { useAppQuery } from "~/composables/query/useAppQuery";
+import { appQueryClient, invalidateAppQueries } from "~/composables/query/queryClient";
+import { appKeys } from "~/composables/queryKeys";
+import { lifecycleFetchNeedsForState } from "./lifecycleFetchNeeds";
 import {
   aggregateMatches,
   buildFinalGroupSummary,
@@ -35,42 +35,65 @@ export function useTournamentLifecycleSummary(
 ) {
   const { $api } = useNuxtApp();
   const tournamentId = computed(() => tour.value?.tournament.id ?? "");
+  const detailedState = computed(
+    () => tour.value?.tournament.detailedState,
+  );
+  const fetchNeeds = computed(() =>
+    lifecycleFetchNeedsForState(detailedState.value),
+  );
 
-  /** Places from GET /places (Final + Qualification) for teams / groups summary. */
-  const teamsPlaces = ref<GetTournamentPlace[]>([]);
-  const totalTeams = ref(0);
-  const teamsPending = ref(false);
-  const finalGroupTeamsLinked = ref(0);
+  const needPlaces = computed(
+    () => Boolean(tournamentId.value) && fetchNeeds.value.places,
+  );
+  const needTeamsCount = computed(
+    () => Boolean(tournamentId.value) && fetchNeeds.value.teamsCount,
+  );
+  const needJoinSummary = computed(
+    () => Boolean(tournamentId.value) && fetchNeeds.value.joinSummary,
+  );
+  const needGroupMatches = computed(
+    () => Boolean(tournamentId.value) && fetchNeeds.value.groupMatches,
+  );
+  const needFinalGroup = computed(
+    () => Boolean(tournamentId.value) && fetchNeeds.value.finalGroup,
+  );
 
-  async function loadTeams() {
-    const id = tournamentId.value;
-    if (!id) {
-      totalTeams.value = 0;
-      teamsPlaces.value = [];
-      return;
-    }
+  // ── Places (teams / join / groups panels) ──
+  const placesQuery = useAppQuery<GetTournamentPlace[]>({
+    queryKey: () => appKeys.tournaments.places(tournamentId.value),
+    queryFn: () => $api(`/tournaments/${tournamentId.value}/places`),
+    enabled: needPlaces,
+  });
 
-    teamsPending.value = true;
-    try {
-      const [placesRes, teamsRes] = await Promise.all([
-        $api(`/tournaments/${id}/places`),
-        $api(`/tournaments/${id}/teams`, {
-          query: { PageNumber: 1, PageSize: 1, State: "All" },
-        }),
-      ]);
+  const allPlaces = computed(() => placesQuery.data.value ?? []);
 
-      const allPlaces = unwrapApiData<GetTournamentPlace[]>(placesRes) ?? [];
-      teamsPlaces.value = allPlaces.filter(
-        (p) => p.stageType === "Qualification" || p.stageType === "Final",
-      );
-      totalTeams.value = pagedListTotal(teamsRes);
-    } catch {
-      totalTeams.value = 0;
-      teamsPlaces.value = [];
-    } finally {
-      teamsPending.value = false;
-    }
-  }
+  const teamsPlaces = computed(() =>
+    allPlaces.value.filter(
+      (p) => p.stageType === "Qualification" || p.stageType === "Final",
+    ),
+  );
+
+  const joinRequestPlaces = computed(() => allPlaces.value);
+
+  // ── Teams total ──
+  const teamsCountQuery = useAppQuery<number>({
+    queryKey: () => appKeys.tournaments.teamsCount(tournamentId.value),
+    queryFn: async () => {
+      const res = await $api(`/tournaments/${tournamentId.value}/teams`, {
+        query: { PageNumber: 1, PageSize: 1, State: "All" },
+      });
+      return pagedListTotal(res);
+    },
+    unwrap: false,
+    enabled: needTeamsCount,
+  });
+
+  const totalTeams = computed(() => teamsCountQuery.data.value ?? 0);
+  const teamsPending = computed(
+    () =>
+      (needPlaces.value && placesQuery.pending.value) ||
+      (needTeamsCount.value && teamsCountQuery.pending.value),
+  );
 
   const expectedTeams = computed(
     () => tour.value?.tournament.expectedTeamsCount ?? 0,
@@ -89,13 +112,18 @@ export function useTournamentLifecycleSummary(
     return Math.max(0, totalTeams.value - assigned);
   });
 
+  // ── Group matches / final linked teams ──
   const matchMap = ref(new Map<string, ReturnType<typeof aggregateMatches>>());
+  const finalGroupTeamsLinked = ref(0);
   const matchesPending = ref(false);
 
   async function loadGroupMatches() {
     const id = tournamentId.value;
     const groups = tour.value?.tournament.groups ?? [];
-    if (!id || !groups.length) {
+    const wantsAll = needGroupMatches.value;
+    const wantsFinal = needFinalGroup.value;
+
+    if (!id || !groups.length || (!wantsAll && !wantsFinal)) {
       matchMap.value = new Map();
       finalGroupTeamsLinked.value = 0;
       return;
@@ -106,30 +134,55 @@ export function useTournamentLifecycleSummary(
       const finalGroup = groups.find(
         (g) => g.type === GroupType.Final || g.stageType === "Final",
       );
-      const detailPromises = finalGroup
-        ? [
-            $api<DetailGroup>(
-              `/tournaments/${id}/groups/${finalGroup.id}`,
-            ).catch(() => null),
-          ]
-        : [Promise.resolve(null)];
+      const groupsToLoad = wantsAll
+        ? groups
+        : finalGroup
+          ? [finalGroup]
+          : [];
+
+      const finalDetailPromise =
+        wantsFinal && finalGroup
+          ? appQueryClient
+              .fetchQuery({
+                queryKey: appKeys.tournaments.groupDetails(id, finalGroup.id),
+                queryFn: async () => {
+                  const res = await $api(
+                    `/tournaments/${id}/groups/${finalGroup.id}`,
+                  );
+                  return unwrapApiData<DetailGroup>(res) ?? (res as DetailGroup);
+                },
+              })
+              .catch(() => null)
+          : Promise.resolve(null);
 
       const [finalDetail, ...matchResults] = await Promise.all([
-        ...detailPromises,
-        ...groups.map((group) =>
-          $api(`/tournaments/${id}/groups/${group.id}/matches`).catch(
-            () => ({ matches: [], requesterMatchIds: [] }),
-          ),
+        finalDetailPromise,
+        ...groupsToLoad.map((group) =>
+          appQueryClient
+            .fetchQuery({
+              queryKey: appKeys.match("getGroupMatch", id, group.id),
+              queryFn: async () => {
+                const res = await $api(
+                  `/tournaments/${id}/groups/${group.id}/matches`,
+                );
+                return (
+                  unwrapApiData<GroupMatchesPayload>(res) ??
+                  (res as GroupMatchesPayload)
+                );
+              },
+            })
+            .catch(() => ({ matches: [], requesterMatchIds: [] })),
         ),
       ]);
 
-      const unwrappedFinal = unwrapApiData<DetailGroup>(finalDetail);
-      finalGroupTeamsLinked.value = unwrappedFinal?.teams?.length ?? 0;
+      if (wantsFinal) {
+        finalGroupTeamsLinked.value = finalDetail?.teams?.length ?? 0;
+      } else {
+        finalGroupTeamsLinked.value = 0;
+      }
 
-      const entries = groups.map((group, index) => {
-        const payload = parseGroupMatchesPayload(
-          unwrapApiData(matchResults[index]),
-        );
+      const entries = groupsToLoad.map((group, index) => {
+        const payload = parseGroupMatchesPayload(matchResults[index]);
         return [group.id, aggregateMatches(payload.matches)] as const;
       });
       matchMap.value = new Map(entries);
@@ -142,14 +195,16 @@ export function useTournamentLifecycleSummary(
   }
 
   watch(
-    () => tour.value?.tournament.groups?.map((g) => g.id).join(","),
+    [
+      () => tour.value?.tournament.groups?.map((g) => g.id).join(","),
+      needGroupMatches,
+      needFinalGroup,
+    ],
     () => {
       void loadGroupMatches();
     },
     { immediate: true },
   );
-
-  watch(tournamentId, () => void loadTeams(), { immediate: true });
 
   const placesTree = computed<PlaceTreeRow[]>(() =>
     buildPlacesTree(
@@ -174,13 +229,9 @@ export function useTournamentLifecycleSummary(
     ),
   );
 
-  const detailedState = computed(
-    () => tour.value?.tournament.detailedState,
-  );
-
+  // ── Join chips: /summary + places ──
   const joinSummary = ref<JoinRequestsSummary | null>(null);
   const joinPending = ref(false);
-  const joinRequestPlaces = ref<GetTournamentPlace[]>([]);
 
   const canMutateJoinRequests = computed(
     () =>
@@ -188,77 +239,41 @@ export function useTournamentLifecycleSummary(
       TournamentDetailedState.ManagingJoinRequests,
   );
 
-  async function fetchJoinRequestCount(
-    id: string,
-    query: Omit<GetTeamJoinRequestsParams, "pageNumber" | "pageSize">,
-  ) {
-    const qs = buildTeamJoinRequestsQuery({
-      pageNumber: 1,
-      pageSize: 1,
-      ...query,
-    });
-    const res = await $api(
-      `/tournaments/${id}/tournament-team-join-requests?${qs}`,
-    );
-    return pagedListTotal(res);
-  }
-
   async function loadJoinSummary() {
     const id = tournamentId.value;
     const t = tour.value?.tournament;
-    if (!id || !t) {
+    if (!id || !t || !needJoinSummary.value) {
       joinSummary.value = null;
-      joinRequestPlaces.value = [];
       return;
     }
 
     joinPending.value = true;
     try {
-      const placesRes = await $api(`/tournaments/${id}/places`);
-      const allPlaces = unwrapApiData<GetTournamentPlace[]>(placesRes) ?? [];
-      joinRequestPlaces.value = allPlaces;
-
-      const targetPlaces = getJoinRequestTargetPlaces(allPlaces);
-      const isManagingJoinRequests =
-        t.detailedState === TournamentDetailedState.ManagingJoinRequests;
-
-      const [
-        pending,
-        underReview,
-        accepted,
-        waitingList,
-        canceled,
-        noPreferenceWaiting,
-      ] = await Promise.all([
-        fetchJoinRequestCount(id, {
-          getOnlyStates: [
-            TeamJoinRequestWorkflowState.WaitingOrganizerConsideration,
-          ],
+      const [places, counts] = await Promise.all([
+        appQueryClient.ensureQueryData({
+          queryKey: appKeys.tournaments.places(id),
+          queryFn: async () => {
+            const res = await $api(`/tournaments/${id}/places`);
+            return unwrapApiData<GetTournamentPlace[]>(res) ?? [];
+          },
         }),
-        fetchJoinRequestCount(id, {
-          getOnlyStates: [
-            TeamJoinRequestWorkflowState.WaitingOrganizerApproval,
-          ],
-        }),
-        fetchJoinRequestCount(id, {
-          getOnlyStates: [TeamJoinRequestWorkflowState.ApprovedByOrganizer],
-        }),
-        fetchJoinRequestCount(id, {
-          getOnlyStates: [TeamJoinRequestWorkflowState.InWaitingList],
-        }),
-        fetchJoinRequestCount(id, {
-          getOnlyStates: [TeamJoinRequestWorkflowState.CanceledByOrganizer],
-        }),
-        fetchJoinRequestCount(id, {
-          getOnlyStates: [
-            TeamJoinRequestWorkflowState.WaitingOrganizerConsideration,
-          ],
-          useSelectedQualificationsPlaceIdFilter: true,
-          selectedQualificationsPlaceId: null,
+        appQueryClient.fetchQuery({
+          queryKey: appKeys.tournaments.joinRequestSummary(id),
+          queryFn: async () => {
+            const res = await $api(
+              `/tournaments/${id}/tournament-team-join-requests/summary`,
+            );
+            return (
+              unwrapApiData<TournamentTeamJoinRequestsSummary>(res) ??
+              (res as TournamentTeamJoinRequestsSummary)
+            );
+          },
         }),
       ]);
 
-      const total = pending + underReview + accepted + waitingList + canceled;
+      const targetPlaces = getJoinRequestTargetPlaces(places);
+      const isManagingJoinRequests =
+        t.detailedState === TournamentDetailedState.ManagingJoinRequests;
 
       const placeRows: JoinRequestPlaceSummaryRow[] = [
         ...targetPlaces.map((place) => {
@@ -283,7 +298,7 @@ export function useTournamentLifecycleSummary(
           label: "بدون تفضيل مكان",
           isNoPreference: true,
           capacity: null,
-          choseCount: noPreferenceWaiting,
+          choseCount: counts.noPreferenceWaiting,
           assignedCount: null,
           remaining: null,
         },
@@ -293,14 +308,14 @@ export function useTournamentLifecycleSummary(
       const end = formatDateTime(t.joinRequestEndAt);
 
       joinSummary.value = {
-        total,
+        total: counts.total,
         max: t.joinRequestMaxCount,
-        pending,
-        underReview,
-        accepted,
-        waitingList,
-        canceled,
-        noPreferenceWaiting,
+        pending: counts.pending,
+        underReview: counts.underReview,
+        accepted: counts.accepted,
+        waitingList: counts.waitingList,
+        canceled: counts.canceled,
+        noPreferenceWaiting: counts.noPreferenceWaiting,
         placeRows,
         joinWindow: `${start} – ${end}`,
         isManagingJoinRequests,
@@ -312,22 +327,42 @@ export function useTournamentLifecycleSummary(
     }
   }
 
-  watch(tournamentId, () => void loadJoinSummary(), { immediate: true });
+  watch(
+    [tournamentId, detailedState, needJoinSummary],
+    () => void loadJoinSummary(),
+    { immediate: true },
+  );
 
   const groupsHierarchyPending = computed(
     () => teamsPending.value || matchesPending.value,
   );
 
   async function refreshJoinSummary() {
+    if (!needJoinSummary.value && !needPlaces.value) return;
+    await Promise.all([
+      needPlaces.value ? placesQuery.refresh() : Promise.resolve(),
+      invalidateAppQueries(appKeys.tournamentJoinRequests),
+    ]);
     await loadJoinSummary();
   }
 
   async function refreshTeams() {
-    await loadTeams();
+    if (!needPlaces.value && !needTeamsCount.value) return;
+    await Promise.all([
+      needPlaces.value ? placesQuery.refresh() : Promise.resolve(),
+      needTeamsCount.value ? teamsCountQuery.refresh() : Promise.resolve(),
+    ]);
   }
 
   async function refresh() {
-    await Promise.all([loadTeams(), loadGroupMatches(), loadJoinSummary()]);
+    await Promise.all([
+      needPlaces.value ? placesQuery.refresh() : Promise.resolve(),
+      needTeamsCount.value ? teamsCountQuery.refresh() : Promise.resolve(),
+      needGroupMatches.value || needFinalGroup.value
+        ? loadGroupMatches()
+        : Promise.resolve(),
+      needJoinSummary.value ? refreshJoinSummary() : Promise.resolve(),
+    ]);
   }
 
   const tournament = computed(() => tour.value?.tournament ?? null);

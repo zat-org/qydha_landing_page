@@ -45,6 +45,9 @@ export const appKeys = {
     tables: (id: string, placeId: string) =>
       ["tournaments", id, "tables", placeId] as const,
     places: (id: string) => ["tournaments", id, "places"] as const,
+    /** Total teams count only (`PageSize=1` → `totalCount`). Under `teams` prefix so list invalidation covers it. */
+    teamsCount: (id: string) =>
+      ["tournaments", "teams", "count", id] as const,
     teams: (params?: unknown) =>
       ["tournaments", "teams", params ?? {}] as const,
     team: (tournamentId: string, teamId: string) =>
@@ -74,6 +77,9 @@ export const appKeys = {
       ["tournaments", "players", params ?? {}] as const,
     joinRequests: (params?: unknown) =>
       ["tournaments", "joinRequests", params ?? {}] as const,
+    /** Chip counts from GET .../tournament-team-join-requests/summary */
+    joinRequestSummary: (id: string) =>
+      ["tournaments", "joinRequests", "summary", id] as const,
     acceptedTeams: (params?: unknown) =>
       ["tournaments", "joinRequests", "acceptedTeams", params ?? {}] as const,
     acceptedSingles: (params?: unknown) =>

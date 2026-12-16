@@ -43,8 +43,8 @@ export function buildTeamJoinRequestsQuery(
 }
 
 /**
- * Dashboard join-summary counts use GET list with pageSize=1 and read totalCount only.
- * Per-place breakdown needs working filters documented in joinRequestSummary.api-brief.md.
+ * Read `totalCount` from a paged list envelope.
+ * Join chip counts use GET .../tournament-team-join-requests/summary (#106).
  */
 export function pagedListTotal(res: unknown): number {
   const body = res as {

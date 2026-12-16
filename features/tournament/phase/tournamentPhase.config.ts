@@ -22,37 +22,44 @@ import {
   revertQualificationTeamLinkingAction,
   startAction,
 } from "./phaseActions";
+import { LIFECYCLE_FETCH } from "~/features/tournament/detail/composables/logic/lifecycleFetchNeeds";
 
 const LIFECYCLE = {
   teams: {
     inlineSummary: TeamsLifecycleSummary,
     manageRoute: "team",
     manageLabel: "عرض كل الفرق",
+    fetch: LIFECYCLE_FETCH.teams,
   },
   joinRequests: {
     inlineSummary: JoinRequestsLifecycleSummary,
     manageRoute: "joinRequest",
     manageLabel: "إدارة الطلبات",
+    fetch: LIFECYCLE_FETCH.joinRequests,
   },
   groupsHierarchy: {
     inlineSummary: GroupsLifecycleSummary,
     manageRoute: "group",
     manageLabel: "إدارة المجموعات",
+    fetch: LIFECYCLE_FETCH.groupsHierarchy,
   },
   finalGroup: {
     inlineSummary: FinalGroupLifecycleSummary,
     manageRoute: "group",
     manageLabel: "إدارة المجموعات",
+    fetch: LIFECYCLE_FETCH.finalGroup,
   },
   bracket: {
     inlineSummary: null,
     manageRoute: "bracket",
     manageLabel: "عرض الخريطة",
+    fetch: LIFECYCLE_FETCH.bracket,
   },
   none: {
     inlineSummary: null,
     manageRoute: null,
     manageLabel: "",
+    fetch: LIFECYCLE_FETCH.none,
   },
 } satisfies Record<string, PhaseLifecycleConfig>;
 

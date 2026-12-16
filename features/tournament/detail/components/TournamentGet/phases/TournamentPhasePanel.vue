@@ -40,7 +40,7 @@
     />
 
     <CreateMatchDrawer
-      v-if="finalGroup"
+      v-if="finalGroup && showFinalMatchDrawer"
       ref="finalCreateMatchDrawer"
       :group="finalGroup"
       @success="onPhaseRefreshed"
@@ -89,6 +89,9 @@ const isRegenerateQual = computed(
 
 const finalGroup = computed(() => unref(props.summary.finalGroup));
 
+/** Mount drawer only when opening — avoids tables/places prefetch on detail. */
+const showFinalMatchDrawer = ref(false);
+
 const finalCreateMatchDrawer =
   useTemplateRef<InstanceType<typeof CreateMatchDrawer>>("finalCreateMatchDrawer");
 
@@ -109,15 +112,19 @@ const {
 
 watch(finalGenerateOpen, async (open) => {
   if (!open) return;
-  await nextTick();
-  if (finalCreateMatchDrawer.value) {
-    finalCreateMatchDrawer.value.open = true;
-  } else {
+  if (!finalGroup.value) {
     useToast().add({
       title: "المجموعة النهائية غير متاحة",
       description: "تأكد من إنشاء المجموعة النهائية ثم أعد المحاولة.",
       color: "warning",
     });
+    finalGenerateOpen.value = false;
+    return;
+  }
+  showFinalMatchDrawer.value = true;
+  await nextTick();
+  if (finalCreateMatchDrawer.value) {
+    finalCreateMatchDrawer.value.open = true;
   }
   finalGenerateOpen.value = false;
 });
@@ -125,7 +132,10 @@ watch(finalGenerateOpen, async (open) => {
 watch(
   () => finalCreateMatchDrawer.value?.open,
   (open) => {
-    if (open === false) finalGenerateOpen.value = false;
+    if (open === false) {
+      finalGenerateOpen.value = false;
+      showFinalMatchDrawer.value = false;
+    }
   },
 );
 

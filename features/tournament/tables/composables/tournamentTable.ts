@@ -46,7 +46,11 @@ export const useTournamentTable = () => {
     return { pending, status, error, fetchREQ };
   };
 
-  const getTable = (tour_id: string, place_id: MaybeRefOrGetter<string>) => {
+  const getTable = (
+    tour_id: string,
+    place_id: MaybeRefOrGetter<string>,
+    options?: { enabled?: MaybeRefOrGetter<boolean> },
+  ) => {
     return useAppQuery<ITable[]>({
       queryKey: () =>
         appKeys.tournaments.tables(tour_id, toValue(place_id) || "none"),
@@ -57,6 +61,7 @@ export const useTournamentTable = () => {
         }
         return $api(`/tournaments/${tour_id}/places/${pid}/tables`);
       },
+      enabled: () => toValue(options?.enabled ?? true),
     });
   };
 

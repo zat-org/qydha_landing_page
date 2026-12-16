@@ -172,6 +172,19 @@ export interface GetTeamJoinRequestsResponse {
   hasPervious?: boolean;
 }
 
+/** GET /tournaments/{id}/tournament-team-join-requests/summary — chip counts (#106). */
+export interface TournamentTeamJoinRequestsSummary {
+  pending: number;
+  underReview: number;
+  accepted: number;
+  waitingList: number;
+  canceled: number;
+  /** Subset of `pending` with no preferred place; not included again in `total`. */
+  noPreferenceWaiting: number;
+  /** Sum of the five state counts (excludes noPreferenceWaiting). */
+  total: number;
+}
+
 export type TeamJoinRequestUpdateSelectionType =
   | "SelectedIds"
   | "RandomRequests"

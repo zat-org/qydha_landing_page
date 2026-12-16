@@ -29,7 +29,7 @@ export const invalidateTournamentOverview = async (tournamentId: string) => {
   ]);
 };
 
-/** All teams lists (`/teams`, not-in-group teams). */
+/** All teams lists (`/teams`, not-in-group teams) + lifecycle teamsCount. */
 export const invalidateTournamentTeams = () =>
   invalidateAppQueries(appKeys.tournamentTeams);
 
