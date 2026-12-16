@@ -46,13 +46,13 @@ GET /tournaments/{tournamentId}/tournament-team-join-requests/summary
 
 | Field | Meaning |
 |---|---|
-| `pending` | `WaitingOrganizerConsideration` |
-| `underReview` | `WaitingOrganizerApproval` |
-| `accepted` | `ApprovedByOrganizer` |
-| `waitingList` | `InWaitingList` |
-| `canceled` | `CanceledByOrganizer` |
-| `noPreferenceWaiting` | Consideration + no preferred place (subset of pending; not in `total`) |
-| `total` | Sum of the five state counts |
+| `waitingOrganizerConsiderationCount` | `WaitingOrganizerConsideration` |
+| `waitingOrganizerApprovalCount` | `WaitingOrganizerApproval` |
+| `approvedByOrganizerCount` | `ApprovedByOrganizer` |
+| `inWaitingListCount` | `InWaitingList` |
+| `canceledByOrganizerCount` | `CanceledByOrganizer` |
+| `waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount` | Consideration + no preferred place (subset of consideration; not in `totalCount`) |
+| `totalCount` | Sum of the five state counts |
 
 **Frontend shipped**
 
@@ -71,13 +71,13 @@ Extend `GET /tournaments/{id}/dashboard` with **cheap** aggregates only (indexed
   "tournament": {
     "totalTeamsCount": 42,
     "joinRequestSummary": {
-      "pending": 8,
-      "underReview": 0,
-      "accepted": 0,
-      "waitingList": 0,
-      "canceled": 0,
-      "noPreferenceWaiting": 8,
-      "total": 8
+      "waitingOrganizerConsiderationCount": 8,
+      "waitingOrganizerApprovalCount": 0,
+      "approvedByOrganizerCount": 0,
+      "inWaitingListCount": 0,
+      "canceledByOrganizerCount": 0,
+      "waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount": 8,
+      "totalCount": 8
     },
     "places": [
       {

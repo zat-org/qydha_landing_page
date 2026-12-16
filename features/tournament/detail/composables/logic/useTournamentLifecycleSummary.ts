@@ -298,7 +298,8 @@ export function useTournamentLifecycleSummary(
           label: "بدون تفضيل مكان",
           isNoPreference: true,
           capacity: null,
-          choseCount: counts.noPreferenceWaiting,
+          choseCount:
+            counts.waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount,
           assignedCount: null,
           remaining: null,
         },
@@ -308,14 +309,15 @@ export function useTournamentLifecycleSummary(
       const end = formatDateTime(t.joinRequestEndAt);
 
       joinSummary.value = {
-        total: counts.total,
+        total: counts.totalCount,
         max: t.joinRequestMaxCount,
-        pending: counts.pending,
-        underReview: counts.underReview,
-        accepted: counts.accepted,
-        waitingList: counts.waitingList,
-        canceled: counts.canceled,
-        noPreferenceWaiting: counts.noPreferenceWaiting,
+        pending: counts.waitingOrganizerConsiderationCount,
+        underReview: counts.waitingOrganizerApprovalCount,
+        accepted: counts.approvedByOrganizerCount,
+        waitingList: counts.inWaitingListCount,
+        canceled: counts.canceledByOrganizerCount,
+        noPreferenceWaiting:
+          counts.waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount,
         placeRows,
         joinWindow: `${start} – ${end}`,
         isManagingJoinRequests,

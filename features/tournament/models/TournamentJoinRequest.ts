@@ -172,17 +172,21 @@ export interface GetTeamJoinRequestsResponse {
   hasPervious?: boolean;
 }
 
-/** GET /tournaments/{id}/tournament-team-join-requests/summary — chip counts (#106). */
+/**
+ * GET /tournaments/{id}/tournament-team-join-requests/summary — chip counts (#106).
+ * Names follow `TeamJoinRequestWorkflowState`. The no-place count is a subset of
+ * consideration and is not added again into `totalCount`.
+ */
 export interface TournamentTeamJoinRequestsSummary {
-  pending: number;
-  underReview: number;
-  accepted: number;
-  waitingList: number;
-  canceled: number;
-  /** Subset of `pending` with no preferred place; not included again in `total`. */
-  noPreferenceWaiting: number;
-  /** Sum of the five state counts (excludes noPreferenceWaiting). */
-  total: number;
+  waitingOrganizerConsiderationCount: number;
+  waitingOrganizerApprovalCount: number;
+  approvedByOrganizerCount: number;
+  inWaitingListCount: number;
+  canceledByOrganizerCount: number;
+  /** `WaitingOrganizerConsideration` with `selectedQualificationsPlaceId == null`. */
+  waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount: number;
+  /** Sum of the five state counts above. */
+  totalCount: number;
 }
 
 export type TeamJoinRequestUpdateSelectionType =

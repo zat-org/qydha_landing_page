@@ -2,11 +2,13 @@
 
 Frontend: `useTournamentLifecycleSummary` / `JoinRequestsLifecycleSummary.vue`
 
-## Current approach
+Shipped. Chips read `GET .../tournament-team-join-requests/summary` once. The view model still uses chip names (`pending`, `underReview`, …); `loadJoinSummary()` maps them from the state-based response fields below.
+
+## Previous approach (replaced)
 
 ### Global chips (6 calls)
 
-All chip totals still use the organizer list endpoint with `pageSize=1` and read **`totalCount`** only:
+Chip totals used the organizer list endpoint with `pageSize=1` and read **`totalCount`** only. Those calls are the equivalence check for `/summary`, not the dashboard path:
 
 ```
 GET /tournaments/{tournamentId}/tournament-team-join-requests
@@ -35,7 +37,7 @@ GET /tournaments/{tournamentId}/places
 | **اختاروا** (player preferred) | `selectedJoinRequestsCount` |
 | **معيّنة** (system assigned) | `assignedJoinRequestsCount` |
 
-Plus a virtual table row **بدون تفضيل مكان** (`isNoPreference`) whose **اختاروا** count comes from the no-preference join-request list call above (not from `/places`).
+Plus a virtual table row **بدون تفضيل مكان** (`isNoPreference`) whose **اختاروا** count is `waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount` from `/summary` (not from `/places`).
 
 ### Teams summary (same places API)
 
@@ -61,9 +63,9 @@ Tournament total teams still uses one `GET /teams?PageNumber=1&PageSize=1` for `
 
 ---
 
-## Optional improvement (recommended)
+## Shipped summary contract
 
-Single summary endpoint to replace the **6** remaining list calls for chips:
+One summary endpoint replaces the **6** list calls for chips:
 
 ```
 GET /tournaments/{tournamentId}/tournament-team-join-requests/summary
@@ -73,12 +75,13 @@ Example response:
 
 ```json
 {
-  "pending": 8,
-  "underReview": 0,
-  "accepted": 0,
-  "waitingList": 0,
-  "canceled": 0,
-  "noPreferenceWaiting": 8
+  "waitingOrganizerConsiderationCount": 8,
+  "waitingOrganizerApprovalCount": 0,
+  "approvedByOrganizerCount": 0,
+  "inWaitingListCount": 0,
+  "canceledByOrganizerCount": 0,
+  "waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount": 8,
+  "totalCount": 8
 }
 ```
 

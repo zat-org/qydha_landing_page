@@ -20,16 +20,18 @@ Backend: [QydhaBackend#106](https://github.com/zat-org/QydhaBackend/issues/106).
 
 ### Response envelope
 
+Response names follow `TeamJoinRequestStateEnum` (handover after #106). Chip labels in the UI are mapped from these fields in `loadJoinSummary()`.
+
 ```json
 {
   "data": {
-    "pending": 8,
-    "underReview": 0,
-    "accepted": 0,
-    "waitingList": 0,
-    "canceled": 0,
-    "noPreferenceWaiting": 8,
-    "total": 8
+    "waitingOrganizerConsiderationCount": 8,
+    "waitingOrganizerApprovalCount": 0,
+    "approvedByOrganizerCount": 0,
+    "inWaitingListCount": 0,
+    "canceledByOrganizerCount": 0,
+    "waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount": 8,
+    "totalCount": 8
   },
   "message": "Action Done Successfully."
 }
@@ -37,13 +39,13 @@ Backend: [QydhaBackend#106](https://github.com/zat-org/QydhaBackend/issues/106).
 
 | Field | Exact condition |
 |---|---|
-| `pending` | `WaitingOrganizerConsideration` |
-| `underReview` | `WaitingOrganizerApproval` |
-| `accepted` | `ApprovedByOrganizer` |
-| `waitingList` | `InWaitingList` |
-| `canceled` | `CanceledByOrganizer` |
-| `noPreferenceWaiting` | `WaitingOrganizerConsideration` and `SelectedQualificationsPlaceId == null` (subset of `pending`; **not** added into `total`) |
-| `total` | Sum of the five state counts |
+| `waitingOrganizerConsiderationCount` | `WaitingOrganizerConsideration` |
+| `waitingOrganizerApprovalCount` | `WaitingOrganizerApproval` |
+| `approvedByOrganizerCount` | `ApprovedByOrganizer` |
+| `inWaitingListCount` | `InWaitingList` |
+| `canceledByOrganizerCount` | `CanceledByOrganizer` |
+| `waitingOrganizerConsiderationWithoutSelectedQualificationsPlaceCount` | `WaitingOrganizerConsideration` and `SelectedQualificationsPlaceId == null` (subset of consideration; **not** added into `totalCount`) |
+| `totalCount` | Sum of the five state counts |
 
 Invitation / withdrawn / `ApprovedFromWaitingList` states are excluded. Empty sets return zeroes.
 
