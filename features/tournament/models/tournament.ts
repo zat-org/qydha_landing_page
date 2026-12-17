@@ -191,6 +191,16 @@ export interface TournamentStatistics {
   };
 }
 
+/** Operational dashboard metrics from GET /tournaments/{id}/statistics/general */
+export interface TournamentGeneralStatistics {
+  participantTeamsCount: number;
+  withdrawnTeamsBeforeFirstMatchCount: number;
+  absentTeamsCount: number;
+  /** Null when no completed non-forfeit match has valid start/end times. Never treat as 0. */
+  medianMatchDurationMinutes: number | null;
+  openRefereeChatEventsCount: number;
+}
+
 export enum TournamentState {
   Upcoming = "Upcoming",
   Running = "Running",

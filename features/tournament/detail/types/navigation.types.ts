@@ -5,6 +5,7 @@ export type TournamentOutletView = 'team' | 'joinRequest' | 'group';
 export type TournamentTabView =
   | 'bracket'
   | 'statistics'
+  | 'statisticsGeneral'
   | 'tables'
   | 'places'
   | 'moderator'

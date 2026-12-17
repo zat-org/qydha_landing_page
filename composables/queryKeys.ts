@@ -42,6 +42,8 @@ export const appKeys = {
     detail: (id: string) => ["tournaments", "detail", id] as const,
     statistics: (id: string) =>
       ["tournaments", "statistics", id] as const,
+    statisticsGeneral: (id: string) =>
+      ["tournaments", "statistics", "general", id] as const,
     tables: (id: string, placeId: string) =>
       ["tournaments", id, "tables", placeId] as const,
     places: (id: string) => ["tournaments", id, "places"] as const,

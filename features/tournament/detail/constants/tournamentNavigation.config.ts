@@ -23,6 +23,12 @@ export const TAB_VIEW_CONFIG = {
     pathSegment: "statistics",
     openInNewTab: true,
   },
+  statisticsGeneral: {
+    label: "إحصائيات عامة",
+    icon: "i-mdi-chart-box-outline",
+    pathSegment: "statistics/general",
+    openInNewTab: false,
+  },
   tables: {
     label: "الطاولات",
     icon: "i-mdi-table-chair",
@@ -57,4 +63,5 @@ export const SETTINGS_MENU_TAB_VIEWS = [
   "faqs",
   "bracket",
   "statistics",
+  "statisticsGeneral",
 ] as const satisfies readonly TournamentTabView[];
