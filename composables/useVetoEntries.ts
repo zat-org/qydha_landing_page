@@ -40,7 +40,7 @@ export function useVetoEntries() {
   );
 
   const scoredItems = computed(() =>
-    items.value.filter((item) => item.score >= 1 && item.visible !== false),
+    items.value.filter((item) => item.visible !== false),
   );
 
   function applySnapshotDocs(
@@ -108,8 +108,7 @@ export function useVetoEntries() {
         const snap = await tx.get(ref);
         if (!snap.exists()) throw new Error("Not found");
         const current = snap.data() as Record<string, unknown>;
-        const nextScore = Math.max(
-          0,
+        const nextScore = Math.trunc(
           Number(current.score ?? 0) + Math.trunc(delta),
         );
         tx.update(ref, { score: nextScore });
@@ -133,7 +132,7 @@ export function useVetoEntries() {
     const body: { name?: string; score?: number; visible?: boolean } = {};
     if (typeof patch.name === "string") body.name = patch.name.trim();
     if (typeof patch.score === "number" && Number.isFinite(patch.score)) {
-      body.score = Math.max(0, Math.floor(patch.score));
+      body.score = Math.trunc(patch.score);
     }
     if (typeof patch.visible === "boolean") body.visible = patch.visible;
     if (!("name" in body) && !("score" in body) && !("visible" in body)) return;
@@ -194,7 +193,7 @@ export function useVetoEntries() {
         const body: { score?: number; visible?: boolean; name?: string } = {};
         if (typeof p.name === "string") body.name = p.name.trim();
         if (typeof p.score === "number" && Number.isFinite(p.score)) {
-          body.score = Math.max(0, Math.floor(p.score));
+          body.score = Math.trunc(p.score);
         }
         if (typeof p.visible === "boolean") body.visible = p.visible;
         if (!Object.keys(body).length) continue;

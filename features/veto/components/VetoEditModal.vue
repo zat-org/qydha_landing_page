@@ -24,7 +24,6 @@
           <UInput
             v-model.number="score"
             type="number"
-            min="0"
             step="1"
             size="lg"
             :disabled="loading"
@@ -74,7 +73,7 @@ function onSubmit() {
   loading.value = true;
   emit("submit", entry.id, {
     name: trimmed,
-    score: Math.max(0, Math.floor(Number(score.value) || 0)),
+    score: Math.trunc(Number(score.value) || 0),
   });
 }
 

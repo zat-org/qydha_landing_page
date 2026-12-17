@@ -196,12 +196,34 @@
         />
       </UFormField>
 
-      <UFormField label="إظهار أصحاب النقاط 0 في شريط OBS">
-        <UCheckbox
-          v-model="model.showZeroScores"
-          label="عرض الأسماء ذات النقاط 0 على شريط OBS"
-          @update:model-value="touch"
-        />
+      <UFormField
+        label="حد النقاط على شريط OBS"
+        class="sm:col-span-2"
+        hint="بدون حد تظهر كل القيم بما فيها السالبة والصفر"
+      >
+        <div class="flex flex-col gap-2">
+          <UCheckbox
+            v-model="model.scoreLimitEnabled"
+            label="تفعيل حد أدنى للنقاط على الشريط"
+            @update:model-value="touch"
+          />
+          <UInput
+            v-model.number="model.scoreLimit"
+            type="number"
+            step="1"
+            size="md"
+            :disabled="!model.scoreLimitEnabled"
+            placeholder="مثال: 1 أو 0 أو −1"
+            @update:model-value="touch"
+          />
+          <p class="text-xs text-gray-500">
+            {{
+              model.scoreLimitEnabled
+                ? `يظهر من لديه ${model.scoreLimit} نقطة فأكثر`
+                : "لا يوجد حد — كل الأسماء الظاهرة تُعرض بأي نقاط"
+            }}
+          </p>
+        </div>
       </UFormField>
 
       <UFormField label="وضع الصوت في OBS" class="sm:col-span-2">

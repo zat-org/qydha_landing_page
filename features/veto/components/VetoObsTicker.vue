@@ -191,9 +191,8 @@ const audioUnlockHandlers: Array<[string, EventListener]> = [];
 const LANE_WEIGHTS = [0, 0.36, -0.36, 0.68, -0.68, 0.18, -0.18];
 
 function scoreQualifies(score: number) {
-  const n = Number(score);
-  if (n >= 1) return true;
-  return props.design.showZeroScores === true && n >= 0;
+  if (!props.design.scoreLimitEnabled) return true;
+  return Number(score) >= Number(props.design.scoreLimit ?? 1);
 }
 
 function onBar(item: Pick<TickerItem, "score" | "visible">) {
@@ -669,13 +668,16 @@ function syncScoreChanges(next: TickerItem[]) {
       // Score dropped off (e.g. to 0 while zeros are hidden) → decrease rise + sound.
       // Visibility-only hide → no rise/sound.
       const scoreDroppedOff =
-        scoreQualifies(prev.score) && !scoreQualifies(cur?.score ?? -1);
+        !!cur &&
+        scoreQualifies(prev.score) &&
+        !scoreQualifies(cur.score);
       if (scoreDroppedOff) {
+        const delta = Number(cur.score) - Number(prev.score);
         burst.push({
           id: prev.id,
           name: prev.name,
-          score: cur?.score ?? 0,
-          delta: -Math.max(1, Number(prev.score) - Number(cur?.score ?? 0)),
+          score: cur.score,
+          delta: delta === 0 ? -1 : delta,
         });
       }
     }

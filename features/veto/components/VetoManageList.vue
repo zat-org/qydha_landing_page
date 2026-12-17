@@ -98,9 +98,7 @@
               variant="soft"
               size="xs"
               :loading="isRowScoreLoading(row.original.id)"
-              :disabled="
-                row.original.score <= 0 || isRowLocked(row.original.id)
-              "
+              :disabled="isRowLocked(row.original.id)"
               aria-label="إنقاص"
               @click="emit('adjust-request', row.original, -1)"
             />

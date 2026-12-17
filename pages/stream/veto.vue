@@ -182,7 +182,7 @@ function patchDraft(id: string, patch: VetoDraft) {
   const next: VetoDraft = {};
 
   if (typeof merged.score === "number" && Number.isFinite(merged.score)) {
-    const score = Math.max(0, Math.floor(merged.score));
+    const score = Math.trunc(merged.score);
     if (!live || score !== live.score) next.score = score;
   }
 
@@ -306,15 +306,15 @@ const settingsMenuItems = computed<DropdownMenuItem[][]>(() => [
   ],
   [
     {
-      label: obsDesign.value.showZeroScores
-        ? "إخفاء النقاط 0 من شريط OBS"
-        : "إظهار النقاط 0 في شريط OBS",
-      icon: obsDesign.value.showZeroScores
-        ? "i-heroicons-eye-slash"
-        : "i-heroicons-eye",
+      label: obsDesign.value.scoreLimitEnabled
+        ? `عرض كل النقاط (الحد الآن: ${obsDesign.value.scoreLimit})`
+        : "تفعيل حد أدنى للنقاط",
+      icon: obsDesign.value.scoreLimitEnabled
+        ? "i-heroicons-queue-list"
+        : "i-heroicons-funnel",
       onSelect: () => {
         void persistDesignPrefs({
-          showZeroScores: !obsDesign.value.showZeroScores,
+          scoreLimitEnabled: !obsDesign.value.scoreLimitEnabled,
         });
       },
     },
@@ -427,8 +427,7 @@ async function onAdd(name: string) {
 
 function onScoreAdjust(item: VetoEntry, direction: 1 | -1) {
   if (busyId.value || savingObsData.value) return;
-  if (direction < 0 && item.score <= 0) return;
-  const next = Math.max(0, item.score + direction);
+  const next = item.score + direction;
   patchDraft(item.id, { score: next });
   appendActionLog({
     type: "score",

@@ -22,8 +22,13 @@ export type VetoObsDesign = {
   riseDuration: number;
   /** Force continuous scroll in preview even if names fit. */
   forceScroll: boolean;
-  /** OBS ticker: include names with score 0. */
-  showZeroScores: boolean;
+  /**
+   * When true, OBS only shows names with score >= scoreLimit.
+   * When false, every visible score (including negatives) appears.
+   */
+  scoreLimitEnabled: boolean;
+  /** Minimum score on the OBS bar when scoreLimitEnabled is true. */
+  scoreLimit: number;
   /** OBS: play a sound per change, or one up / one down per burst. */
   soundMode: "each" | "batch";
 };
@@ -48,7 +53,8 @@ export const DEFAULT_VETO_OBS_DESIGN: VetoObsDesign = {
   riseDelay: 160,
   riseDuration: 4200,
   forceScroll: false,
-  showZeroScores: false,
+  scoreLimitEnabled: true,
+  scoreLimit: 1,
   soundMode: "each",
 };
 
@@ -106,10 +112,26 @@ export function normalizeVetoObsDesign(
   d.riseDelay = clamp(Number(d.riseDelay), 0, 800);
   d.riseDuration = clamp(Number(d.riseDuration), 1200, 6000);
   d.forceScroll = Boolean(d.forceScroll);
-  d.showZeroScores =
-    typeof raw.showZeroScores === "boolean"
-      ? raw.showZeroScores
-      : DEFAULT_VETO_OBS_DESIGN.showZeroScores;
+  // Migrate legacy showZeroScores → score limit (false = min 1, true = min 0).
+  if (
+    typeof raw.scoreLimitEnabled === "boolean" ||
+    typeof raw.scoreLimit === "number"
+  ) {
+    d.scoreLimitEnabled =
+      typeof raw.scoreLimitEnabled === "boolean"
+        ? raw.scoreLimitEnabled
+        : DEFAULT_VETO_OBS_DESIGN.scoreLimitEnabled;
+    d.scoreLimit = Number.isFinite(Number(raw.scoreLimit))
+      ? Math.trunc(Number(raw.scoreLimit))
+      : DEFAULT_VETO_OBS_DESIGN.scoreLimit;
+  } else if (typeof (raw as { showZeroScores?: unknown }).showZeroScores === "boolean") {
+    d.scoreLimitEnabled = true;
+    d.scoreLimit =
+      (raw as { showZeroScores?: boolean }).showZeroScores === true ? 0 : 1;
+  } else {
+    d.scoreLimitEnabled = DEFAULT_VETO_OBS_DESIGN.scoreLimitEnabled;
+    d.scoreLimit = DEFAULT_VETO_OBS_DESIGN.scoreLimit;
+  }
   d.soundMode = raw.soundMode === "batch" ? "batch" : "each";
   d.barBgStart = asColor(d.barBgStart, DEFAULT_VETO_OBS_DESIGN.barBgStart);
   d.barBgEnd = asColor(d.barBgEnd, DEFAULT_VETO_OBS_DESIGN.barBgEnd);
