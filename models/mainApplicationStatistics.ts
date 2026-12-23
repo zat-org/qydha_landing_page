@@ -54,6 +54,24 @@ export type DailyStatisticsParams =
   | { preset: Exclude<StatisticsRangePreset, "custom"> }
   | { from: string; to: string };
 
+/**
+ * Live snapshot from `GET /statistcs/premium/active`.
+ * Source counts can overlap when a user has remaining time from multiple
+ * sources — never sum them to derive `all`.
+ */
+export type ActivePremiumStatistics = {
+  /** Distinct users whose stored premium expiration is active at snapshot time. */
+  all: number;
+  /** Active users with remaining credited time from a non-refunded purchase. */
+  purchase: number;
+  /** Active users with remaining credited time from a used promo code. */
+  promoCode: number;
+  /** Active users with remaining credited time from a used influencer code. */
+  influencerCode: number;
+  /** Active users with remaining credited time from a used card code. */
+  cardCode: number;
+};
+
 /** @deprecated Prefer `DailyStatistics`. */
 export type MainApplicationStatisticsRange = DailyStatistics;
 /** @deprecated Prefer `DailyStatisticsParams`. */
