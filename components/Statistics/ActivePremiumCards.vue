@@ -10,7 +10,7 @@
           <UIcon name="i-mdi-crown-outline" class="h-6 w-6" />
         </span>
         <p class="min-w-0 flex-1 text-sm font-semibold text-gray-800 dark:text-gray-200">
-          إجمالي المستخدمين النشطين (بريميوم)
+          إجمالي الاشتراكات النشطة
         </p>
       </div>
       <p class="text-3xl font-bold text-gray-900 dark:text-white">

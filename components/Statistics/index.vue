@@ -23,7 +23,8 @@
       dir="rtl"
       :unmount-on-hide="false"
       :ui="{
-        trigger: 'px-2 text-xs sm:px-3 sm:text-sm',
+        list: 'overflow-x-auto',
+        trigger: 'shrink-0 px-2 text-xs sm:px-3 sm:text-sm',
       }"
     >
       <template #general>
@@ -244,6 +245,24 @@
           </div>
         </div>
       </template>
+
+      <template
+        v-for="emptyTab in emptyTabs"
+        :key="emptyTab.value"
+        #[emptyTab.slot]
+      >
+        <div
+          class="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 px-4 py-16 text-center dark:border-gray-700"
+        >
+          <UIcon
+            :name="emptyTab.icon"
+            class="mb-3 h-12 w-12 text-gray-400 dark:text-gray-500"
+          />
+          <p class="text-base font-medium text-gray-600 dark:text-gray-400">
+            لا توجد إحصائيات متاحة حاليًا
+          </p>
+        </div>
+      </template>
     </UTabs>
   </div>
 </template>
@@ -299,14 +318,47 @@ const selectedPreset = ref<StatisticsRangePreset>("last30Days");
 const customFromYmd = ref("");
 const customToYmd = ref("");
 
-type StatisticsTab = "general" | "financial";
+type StatisticsTab =
+  | "general"
+  | "financial"
+  | "tournaments"
+  | "games"
+  | "users"
+  | "notifications";
 
 const route = useRoute();
 const router = useRouter();
 
+const emptyTabs = [
+  {
+    label: "بطولات",
+    slot: "tournaments",
+    value: "tournaments",
+    icon: "i-mdi-trophy-outline",
+  },
+  {
+    label: "ألعاب",
+    slot: "games",
+    value: "games",
+    icon: "i-heroicons-puzzle-piece",
+  },
+  {
+    label: "مستخدمين",
+    slot: "users",
+    value: "users",
+    icon: "i-heroicons-users",
+  },
+  {
+    label: "إشعارات",
+    slot: "notifications",
+    value: "notifications",
+    icon: "i-heroicons-bell",
+  },
+] as const;
+
 const tabItems = [
   {
-    label: "إحصائيات عامة",
+    label: "نظرة عامة",
     slot: "general",
     value: "general",
     icon: "i-mdi-chart-box-outline",
@@ -317,17 +369,20 @@ const tabItems = [
     value: "financial",
     icon: "i-mdi-crown-outline",
   },
+  ...emptyTabs,
 ] as const;
+
+const validTabs = new Set<StatisticsTab>(tabItems.map((t) => t.value));
 
 const activeTab = ref<StatisticsTab>("general");
 
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab === "financial" || tab === "premium") {
+    if (tab === "premium") {
       activeTab.value = "financial";
-    } else if (tab === "general") {
-      activeTab.value = "general";
+    } else if (typeof tab === "string" && validTabs.has(tab as StatisticsTab)) {
+      activeTab.value = tab as StatisticsTab;
     }
   },
   { immediate: true },
@@ -472,22 +527,30 @@ const {
   isFetching: isFetchingFinancial,
 } = useActivePremiumStatistics({ enabled: financialEnabled });
 
-const isActiveTabRefreshing = computed(() =>
-  activeTab.value === "financial"
-    ? financialPending.value || isFetchingFinancial.value
-    : rangePending.value || isFetching.value,
-);
+const isActiveTabRefreshing = computed(() => {
+  if (activeTab.value === "financial") {
+    return financialPending.value || isFetchingFinancial.value;
+  }
+  if (activeTab.value === "general") {
+    return rangePending.value || isFetching.value;
+  }
+  return false;
+});
 
-const isActiveTabRefreshDisabled = computed(() =>
-  activeTab.value === "financial" ? false : !rangeEnabled.value,
-);
+const isActiveTabRefreshDisabled = computed(() => {
+  if (activeTab.value === "general") return !rangeEnabled.value;
+  if (activeTab.value === "financial") return false;
+  return true;
+});
 
 function refreshActiveTab() {
   if (activeTab.value === "financial") {
     void refreshFinancial();
     return;
   }
-  void refreshRange();
+  if (activeTab.value === "general") {
+    void refreshRange();
+  }
 }
 
 function formatCount(value: number) {
@@ -638,7 +701,7 @@ const rangeUserMetrics = computed(() =>
     ? metricsFrom(rangeData.value, [
         {
           key: "registeredUsers",
-          label: "المستخدمين الجدد",
+          label: "عدد المسجلين",
           icon: "i-heroicons-user-plus",
         },
         {
