@@ -8,181 +8,243 @@
         color="primary"
         variant="soft"
         icon="i-heroicons-arrow-path"
-        :loading="rangePending || isFetching"
-        :disabled="!rangeEnabled"
-        @click="refreshRange"
+        :loading="isActiveTabRefreshing"
+        :disabled="isActiveTabRefreshDisabled"
+        @click="refreshActiveTab"
       >
         تحديث
       </UButton>
     </header>
 
-    <!-- Period filter -->
-    <section
-      class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-900"
+    <UTabs
+      v-model="activeTab"
+      :items="tabItems"
+      class="w-full min-w-0"
+      dir="rtl"
+      :unmount-on-hide="false"
+      :ui="{
+        trigger: 'px-2 text-xs sm:px-3 sm:text-sm',
+      }"
     >
-      <div
-        class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-3"
-        role="radiogroup"
-        aria-label="فترة الإحصائيات"
-      >
-        <button
-          v-for="item in presetItems"
-          :key="item.value"
-          type="button"
-          role="radio"
-          class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-          :class="
-            selectedPreset === item.value
-              ? 'border-primary bg-primary/10 text-primary shadow-sm'
-              : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300 hover:bg-white dark:border-gray-700 dark:bg-gray-950/40 dark:text-gray-200 dark:hover:border-gray-600 dark:hover:bg-gray-900'
-          "
-          :aria-checked="selectedPreset === item.value"
-          :disabled="item.disabled"
-          @click="selectPreset(item.value)"
-        >
-          <UIcon :name="item.icon" class="h-4 w-4 shrink-0" />
-          <span class="text-sm font-semibold">{{ item.label }}</span>
-        </button>
-      </div>
-
-      <AsyncDateRangePicker
-        v-if="selectedPreset === 'custom'"
-        v-model="customRangeModel"
-        placement="bottom"
-        :columns="rangePickerColumns"
-        :min-date="coverageStartDate"
-        :max-date="yesterdayDate"
-        placeholder="اضغط لاختيار من — إلى"
-      />
-    </section>
-
-    <AppLoadingState
-      v-if="rangeEnabled && rangePending && !rangeData"
-      size="lg"
-      text="جاري تحميل الإحصائيات"
-      role="status"
-    />
-
-    <div
-      v-else-if="rangeEnabled && rangeError"
-      class="flex flex-col items-center justify-center py-16"
-      role="alert"
-    >
-      <UIcon
-        :name="
-          isPendingStatisticsError
-            ? 'i-heroicons-clock'
-            : 'i-heroicons-exclamation-circle'
-        "
-        class="mb-4 h-16 w-16"
-        :class="
-          isPendingStatisticsError
-            ? 'text-amber-500'
-            : 'text-red-500'
-        "
-      />
-      <p class="max-w-md text-center text-lg text-gray-600 dark:text-gray-400">
-        {{ rangeErrorMessage }}
-      </p>
-      <UButton
-        class="mt-4"
-        color="primary"
-        variant="soft"
-        :loading="isFetching"
-        @click="refreshRange"
-      >
-        {{ isPendingStatisticsError ? "تحديث بعد اكتمال الحساب" : "إعادة المحاولة" }}
-      </UButton>
-    </div>
-
-    <p
-      v-else-if="selectedPreset === 'custom' && !rangeEnabled"
-      class="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400"
-    >
-      اختر تاريخ البداية والنهاية لعرض الإحصائيات.
-    </p>
-
-    <div
-      v-else-if="rangeData"
-      class="space-y-8"
-      :class="{ 'opacity-60 transition-opacity': isFetching }"
-    >
-      <p
-        class="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
-      >
-        <span class="font-medium text-gray-900 dark:text-white">الفترة المعروضة:</span>
-        {{ resolvedRangeLabel }}
-      </p>
-
-      <section class="space-y-3">
-        <div class="flex items-center gap-2">
-          <UIcon name="i-heroicons-users" class="h-5 w-5 text-primary" />
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            المستخدمون والنشاط
-          </h2>
-        </div>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <article
-            v-for="metric in rangeUserMetrics"
-            :key="metric.key"
-            class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
+      <template #general>
+        <div class="space-y-8 pt-6">
+          <!-- Period filter -->
+          <section
+            class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-900"
           >
-            <div class="mb-3 flex items-center gap-2">
-              <span
-                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+            <div
+              class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-3"
+              role="radiogroup"
+              aria-label="فترة الإحصائيات"
+            >
+              <button
+                v-for="item in presetItems"
+                :key="item.value"
+                type="button"
+                role="radio"
+                class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+                :class="
+                  selectedPreset === item.value
+                    ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                    : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300 hover:bg-white dark:border-gray-700 dark:bg-gray-950/40 dark:text-gray-200 dark:hover:border-gray-600 dark:hover:bg-gray-900'
+                "
+                :aria-checked="selectedPreset === item.value"
+                :disabled="item.disabled"
+                @click="selectPreset(item.value)"
               >
-                <UIcon :name="metric.icon" class="h-5 w-5" />
-              </span>
-              <p class="text-sm text-gray-600 dark:text-gray-400">
-                {{ metric.label }}
-              </p>
+                <UIcon :name="item.icon" class="h-4 w-4 shrink-0" />
+                <span class="text-sm font-semibold">{{ item.label }}</span>
+              </button>
             </div>
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
-              {{ formatCount(metric.value) }}
-            </p>
-          </article>
-        </div>
-      </section>
 
-      <section class="space-y-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <UIcon
-            name="i-heroicons-arrow-down-tray"
-            class="h-5 w-5 text-sky-600 dark:text-sky-400"
+            <AsyncDateRangePicker
+              v-if="selectedPreset === 'custom'"
+              v-model="customRangeModel"
+              placement="bottom"
+              :columns="rangePickerColumns"
+              :min-date="coverageStartDate"
+              :max-date="yesterdayDate"
+              placeholder="اضغط لاختيار من — إلى"
+            />
+          </section>
+
+          <AppLoadingState
+            v-if="rangeEnabled && rangePending && !rangeData"
+            size="lg"
+            text="جاري تحميل الإحصائيات"
+            role="status"
           />
-          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
-            التحميلات
-          </h2>
-        </div>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <article
-            v-for="metric in rangeDownloadMetrics"
-            :key="metric.key"
-            class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
-          >
-            <div class="mb-3 flex items-center gap-2">
-              <span
-                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400"
-              >
-                <UIcon :name="metric.icon" class="h-5 w-5" />
-              </span>
-              <p class="text-sm text-gray-600 dark:text-gray-400">
-                {{ metric.label }}
-              </p>
-            </div>
-            <p class="text-2xl font-bold text-gray-900 dark:text-white">
-              {{ formatCount(metric.value) }}
-            </p>
-          </article>
-        </div>
-      </section>
 
-      <StatisticsGamesSection
-        :baloot-metrics="rangeBalootMetrics"
-        :hand-metrics="rangeHandMetrics"
-        :total-game-metrics="rangeTotalGameMetrics"
-      />
-    </div>
+          <div
+            v-else-if="rangeEnabled && rangeError"
+            class="flex flex-col items-center justify-center py-16"
+            role="alert"
+          >
+            <UIcon
+              :name="
+                isPendingStatisticsError
+                  ? 'i-heroicons-clock'
+                  : 'i-heroicons-exclamation-circle'
+              "
+              class="mb-4 h-16 w-16"
+              :class="
+                isPendingStatisticsError
+                  ? 'text-amber-500'
+                  : 'text-red-500'
+              "
+            />
+            <p class="max-w-md text-center text-lg text-gray-600 dark:text-gray-400">
+              {{ rangeErrorMessage }}
+            </p>
+            <UButton
+              class="mt-4"
+              color="primary"
+              variant="soft"
+              :loading="isFetching"
+              @click="refreshRange"
+            >
+              {{ isPendingStatisticsError ? "تحديث بعد اكتمال الحساب" : "إعادة المحاولة" }}
+            </UButton>
+          </div>
+
+          <p
+            v-else-if="selectedPreset === 'custom' && !rangeEnabled"
+            class="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400"
+          >
+            اختر تاريخ البداية والنهاية لعرض الإحصائيات.
+          </p>
+
+          <div
+            v-else-if="rangeData"
+            class="space-y-8"
+            :class="{ 'opacity-60 transition-opacity': isFetching }"
+          >
+            <p
+              class="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            >
+              <span class="font-medium text-gray-900 dark:text-white">الفترة المعروضة:</span>
+              {{ resolvedRangeLabel }}
+            </p>
+
+            <section class="space-y-3">
+              <div class="flex items-center gap-2">
+                <UIcon name="i-heroicons-users" class="h-5 w-5 text-primary" />
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  المستخدمون والنشاط
+                </h2>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <article
+                  v-for="metric in rangeUserMetrics"
+                  :key="metric.key"
+                  class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
+                >
+                  <div class="mb-3 flex items-center gap-2">
+                    <span
+                      class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                    >
+                      <UIcon :name="metric.icon" class="h-5 w-5" />
+                    </span>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">
+                      {{ metric.label }}
+                    </p>
+                  </div>
+                  <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                    {{ formatCount(metric.value) }}
+                  </p>
+                </article>
+              </div>
+            </section>
+
+            <section class="space-y-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <UIcon
+                  name="i-heroicons-arrow-down-tray"
+                  class="h-5 w-5 text-sky-600 dark:text-sky-400"
+                />
+                <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                  التحميلات
+                </h2>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <article
+                  v-for="metric in rangeDownloadMetrics"
+                  :key="metric.key"
+                  class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
+                >
+                  <div class="mb-3 flex items-center gap-2">
+                    <span
+                      class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400"
+                    >
+                      <UIcon :name="metric.icon" class="h-5 w-5" />
+                    </span>
+                    <p class="text-sm text-gray-600 dark:text-gray-400">
+                      {{ metric.label }}
+                    </p>
+                  </div>
+                  <p class="text-2xl font-bold text-gray-900 dark:text-white">
+                    {{ formatCount(metric.value) }}
+                  </p>
+                </article>
+              </div>
+            </section>
+
+            <StatisticsGamesSection
+              :baloot-metrics="rangeBalootMetrics"
+              :hand-metrics="rangeHandMetrics"
+              :total-game-metrics="rangeTotalGameMetrics"
+            />
+          </div>
+        </div>
+      </template>
+
+      <template #financial>
+        <div class="pt-6">
+          <AppLoadingState
+            v-if="financialPending && !financialData"
+            size="lg"
+            text="جاري تحميل الإحصائيات المالية"
+            role="status"
+          />
+
+          <div
+            v-else-if="financialError"
+            class="flex flex-col items-center justify-center py-16"
+            role="alert"
+          >
+            <UIcon
+              :name="
+                isFinancialForbidden
+                  ? 'i-heroicons-lock-closed'
+                  : 'i-heroicons-exclamation-circle'
+              "
+              class="mb-4 h-16 w-16"
+              :class="isFinancialUnavailable ? 'text-amber-500' : 'text-red-500'"
+            />
+            <p class="max-w-md text-center text-lg text-gray-600 dark:text-gray-400">
+              {{ financialErrorMessage }}
+            </p>
+            <UButton
+              v-if="!isFinancialForbidden"
+              class="mt-4"
+              color="primary"
+              variant="soft"
+              :loading="isFetchingFinancial"
+              @click="refreshFinancial"
+            >
+              إعادة المحاولة
+            </UButton>
+          </div>
+
+          <div
+            v-else-if="financialData"
+            :class="{ 'opacity-60 transition-opacity': isFetchingFinancial }"
+          >
+            <StatisticsActivePremiumCards :data="financialData" />
+          </div>
+        </div>
+      </template>
+    </UTabs>
   </div>
 </template>
 
@@ -192,7 +254,10 @@ import type {
   StatisticsRangePreset,
 } from "~/models/mainApplicationStatistics";
 import { STATISTICS_COVERAGE_START } from "~/models/mainApplicationStatistics";
-import { useDailyStatistics } from "~/composables/statistics";
+import {
+  useActivePremiumStatistics,
+  useDailyStatistics,
+} from "~/composables/statistics";
 import {
   addCalendarDays,
   clampYmd,
@@ -233,6 +298,46 @@ type PresetItem = {
 const selectedPreset = ref<StatisticsRangePreset>("last30Days");
 const customFromYmd = ref("");
 const customToYmd = ref("");
+
+type StatisticsTab = "general" | "financial";
+
+const route = useRoute();
+const router = useRouter();
+
+const tabItems = [
+  {
+    label: "إحصائيات عامة",
+    slot: "general",
+    value: "general",
+    icon: "i-mdi-chart-box-outline",
+  },
+  {
+    label: "إحصائيات مالية",
+    slot: "financial",
+    value: "financial",
+    icon: "i-mdi-crown-outline",
+  },
+] as const;
+
+const activeTab = ref<StatisticsTab>("general");
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === "financial" || tab === "premium") {
+      activeTab.value = "financial";
+    } else if (tab === "general") {
+      activeTab.value = "general";
+    }
+  },
+  { immediate: true },
+);
+
+watch(activeTab, (tab) => {
+  if (route.query.tab !== tab) {
+    void router.replace({ query: { ...route.query, tab } });
+  }
+});
 
 const yesterdayYmd = yesterdayReportingYmd();
 const coverageStartDate = ymdToLocalDate(STATISTICS_COVERAGE_START);
@@ -357,6 +462,34 @@ const {
   { enabled: rangeEnabled },
 );
 
+const financialEnabled = computed(() => activeTab.value === "financial");
+
+const {
+  data: financialData,
+  pending: financialPending,
+  error: financialError,
+  refresh: refreshFinancial,
+  isFetching: isFetchingFinancial,
+} = useActivePremiumStatistics({ enabled: financialEnabled });
+
+const isActiveTabRefreshing = computed(() =>
+  activeTab.value === "financial"
+    ? financialPending.value || isFetchingFinancial.value
+    : rangePending.value || isFetching.value,
+);
+
+const isActiveTabRefreshDisabled = computed(() =>
+  activeTab.value === "financial" ? false : !rangeEnabled.value,
+);
+
+function refreshActiveTab() {
+  if (activeTab.value === "financial") {
+    void refreshFinancial();
+    return;
+  }
+  void refreshRange();
+}
+
 function formatCount(value: number) {
   return value.toLocaleString("ar-EG");
 }
@@ -442,6 +575,40 @@ const rangeErrorMessage = computed(() =>
 const isPendingStatisticsError = computed(() =>
   isPendingStatisticsErrorCode(rangeError.value as ApiErr),
 );
+
+function resolveStatusCode(err: ApiErr): number | undefined {
+  if (!err) return undefined;
+  if (typeof err.statusCode === "number") return err.statusCode;
+  return undefined;
+}
+
+const financialStatusCode = computed(() =>
+  resolveStatusCode(financialError.value as ApiErr),
+);
+
+const isFinancialForbidden = computed(() => financialStatusCode.value === 403);
+
+const isFinancialUnavailable = computed(() =>
+  isUnavailableError(financialError.value as ApiErr),
+);
+
+const financialErrorMessage = computed(() => {
+  const err = financialError.value as ApiErr;
+  if (financialStatusCode.value === 401) {
+    return err?.data?.message || "يلزم تسجيل الدخول لعرض الإحصائيات المالية";
+  }
+  if (isFinancialForbidden.value) {
+    return err?.data?.message || "ليس لديك صلاحية لعرض الإحصائيات المالية";
+  }
+  if (isFinancialUnavailable.value) {
+    return err?.data?.message || UNAVAILABLE_MESSAGE;
+  }
+  return (
+    err?.data?.message ||
+    err?.message ||
+    "حدث خطأ أثناء تحميل الإحصائيات المالية"
+  );
+});
 
 const resolvedRangeLabel = computed(() => {
   const data = rangeData.value;
