@@ -33,8 +33,10 @@ export const appKeys = {
   getUserRoles: ["users", "roles"] as const,
 
   dailyStatistics: (params?: unknown) =>
-    ["statistics", "range", params ?? {}] as const,
-  activePremiumStatistics: ["statistics", "premium", "active"] as const,
+    ["statistics", "overview", params ?? {}] as const,
+  financialStatistics: (params?: unknown) =>
+    ["statistics", "financial", params ?? {}] as const,
+  userStatistics: ["statistics", "users"] as const,
 
   tournaments: {
     root: ["tournaments"] as const,

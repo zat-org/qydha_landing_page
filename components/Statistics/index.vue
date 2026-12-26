@@ -29,7 +29,6 @@
     >
       <template #general>
         <div class="space-y-8 pt-6">
-          <!-- Period filter -->
           <section
             class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-900"
           >
@@ -161,7 +160,7 @@
               <div class="flex flex-wrap items-center gap-2">
                 <UIcon
                   name="i-heroicons-arrow-down-tray"
-                  class="h-5 w-5 text-sky-600 dark:text-sky-400"
+                  class="h-5 w-5 text-primary"
                 />
                 <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
                   التحميلات
@@ -175,7 +174,7 @@
                 >
                   <div class="mb-3 flex items-center gap-2">
                     <span
-                      class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400"
+                      class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
                     >
                       <UIcon :name="metric.icon" class="h-5 w-5" />
                     </span>
@@ -200,16 +199,55 @@
       </template>
 
       <template #financial>
-        <div class="pt-6">
+        <div class="space-y-8 pt-6">
+          <section
+            class="space-y-4 rounded-xl border border-gray-200 bg-white p-4 sm:p-5 dark:border-gray-700 dark:bg-gray-900"
+          >
+            <div
+              class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-3"
+              role="radiogroup"
+              aria-label="فترة الإحصائيات"
+            >
+              <button
+                v-for="item in presetItems"
+                :key="item.value"
+                type="button"
+                role="radio"
+                class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-3 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+                :class="
+                  selectedPreset === item.value
+                    ? 'border-primary bg-primary/10 text-primary shadow-sm'
+                    : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-gray-300 hover:bg-white dark:border-gray-700 dark:bg-gray-950/40 dark:text-gray-200 dark:hover:border-gray-600 dark:hover:bg-gray-900'
+                "
+                :aria-checked="selectedPreset === item.value"
+                :disabled="item.disabled"
+                @click="selectPreset(item.value)"
+              >
+                <UIcon :name="item.icon" class="h-4 w-4 shrink-0" />
+                <span class="text-sm font-semibold">{{ item.label }}</span>
+              </button>
+            </div>
+
+            <AsyncDateRangePicker
+              v-if="selectedPreset === 'custom'"
+              v-model="customRangeModel"
+              placement="bottom"
+              :columns="rangePickerColumns"
+              :min-date="coverageStartDate"
+              :max-date="yesterdayDate"
+              placeholder="اضغط لاختيار من — إلى"
+            />
+          </section>
+
           <AppLoadingState
-            v-if="financialPending && !financialData"
+            v-if="financialEnabled && financialPending && !financialData"
             size="lg"
             text="جاري تحميل الإحصائيات المالية"
             role="status"
           />
 
           <div
-            v-else-if="financialError"
+            v-else-if="financialEnabled && financialError"
             class="flex flex-col items-center justify-center py-16"
             role="alert"
           >
@@ -217,10 +255,16 @@
               :name="
                 isFinancialForbidden
                   ? 'i-heroicons-lock-closed'
-                  : 'i-heroicons-exclamation-circle'
+                  : isFinancialPendingError
+                    ? 'i-heroicons-clock'
+                    : 'i-heroicons-exclamation-circle'
               "
               class="mb-4 h-16 w-16"
-              :class="isFinancialUnavailable ? 'text-amber-500' : 'text-red-500'"
+              :class="
+                isFinancialPendingError || isFinancialUnavailable
+                  ? 'text-amber-500'
+                  : 'text-red-500'
+              "
             />
             <p class="max-w-md text-center text-lg text-gray-600 dark:text-gray-400">
               {{ financialErrorMessage }}
@@ -233,15 +277,80 @@
               :loading="isFetchingFinancial"
               @click="refreshFinancial"
             >
+              {{
+                isFinancialPendingError
+                  ? "تحديث بعد اكتمال الحساب"
+                  : "إعادة المحاولة"
+              }}
+            </UButton>
+          </div>
+
+          <p
+            v-else-if="selectedPreset === 'custom' && !rangeEnabled"
+            class="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400"
+          >
+            اختر تاريخ البداية والنهاية لعرض الإحصائيات.
+          </p>
+
+          <div
+            v-else-if="financialData"
+            class="space-y-6"
+            :class="{ 'opacity-60 transition-opacity': isFetchingFinancial }"
+          >
+            <p
+              class="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            >
+              <span class="font-medium text-gray-900 dark:text-white">الفترة المعروضة:</span>
+              {{ financialRangeLabel }}
+            </p>
+            <StatisticsActivePremiumCards :data="financialData" />
+          </div>
+        </div>
+      </template>
+
+      <template #users>
+        <div class="pt-6">
+          <AppLoadingState
+            v-if="usersEnabled && usersPending && !usersData"
+            size="lg"
+            text="جاري تحميل إحصائيات المستخدمين"
+            role="status"
+          />
+
+          <div
+            v-else-if="usersEnabled && usersError"
+            class="flex flex-col items-center justify-center py-16"
+            role="alert"
+          >
+            <UIcon
+              :name="
+                isUsersForbidden
+                  ? 'i-heroicons-lock-closed'
+                  : 'i-heroicons-exclamation-circle'
+              "
+              class="mb-4 h-16 w-16"
+              :class="isUsersUnavailable ? 'text-amber-500' : 'text-red-500'"
+            />
+            <p class="max-w-md text-center text-lg text-gray-600 dark:text-gray-400">
+              {{ usersErrorMessage }}
+            </p>
+            <UButton
+              v-if="!isUsersForbidden"
+              class="mt-4"
+              color="primary"
+              variant="soft"
+              :loading="isFetchingUsers"
+              @click="refreshUsers"
+            >
               إعادة المحاولة
             </UButton>
           </div>
 
           <div
-            v-else-if="financialData"
-            :class="{ 'opacity-60 transition-opacity': isFetchingFinancial }"
+            v-else-if="usersData"
+            :class="{ 'opacity-60 transition-opacity': isFetchingUsers }"
           >
-            <StatisticsActivePremiumCards :data="financialData" />
+            <StatisticsUserStatisticsCards :data="usersData" />
           </div>
         </div>
       </template>
@@ -274,8 +383,9 @@ import type {
 } from "~/models/mainApplicationStatistics";
 import { STATISTICS_COVERAGE_START } from "~/models/mainApplicationStatistics";
 import {
-  useActivePremiumStatistics,
   useDailyStatistics,
+  useFinancialStatistics,
+  useUserStatistics,
 } from "~/composables/statistics";
 import {
   addCalendarDays,
@@ -343,12 +453,6 @@ const emptyTabs = [
     icon: "i-heroicons-puzzle-piece",
   },
   {
-    label: "مستخدمين",
-    slot: "users",
-    value: "users",
-    icon: "i-heroicons-users",
-  },
-  {
     label: "إشعارات",
     slot: "notifications",
     value: "notifications",
@@ -369,7 +473,30 @@ const tabItems = [
     value: "financial",
     icon: "i-mdi-crown-outline",
   },
-  ...emptyTabs,
+  {
+    label: "بطولات",
+    slot: "tournaments",
+    value: "tournaments",
+    icon: "i-mdi-trophy-outline",
+  },
+  {
+    label: "ألعاب",
+    slot: "games",
+    value: "games",
+    icon: "i-heroicons-puzzle-piece",
+  },
+  {
+    label: "مستخدمين",
+    slot: "users",
+    value: "users",
+    icon: "i-heroicons-users",
+  },
+  {
+    label: "إشعارات",
+    slot: "notifications",
+    value: "notifications",
+    icon: "i-heroicons-bell",
+  },
 ] as const;
 
 const validTabs = new Set<StatisticsTab>(tabItems.map((t) => t.value));
@@ -517,7 +644,9 @@ const {
   { enabled: rangeEnabled },
 );
 
-const financialEnabled = computed(() => activeTab.value === "financial");
+const financialEnabled = computed(
+  () => activeTab.value === "financial" && rangeEnabled.value,
+);
 
 const {
   data: financialData,
@@ -525,7 +654,23 @@ const {
   error: financialError,
   refresh: refreshFinancial,
   isFetching: isFetchingFinancial,
-} = useActivePremiumStatistics({ enabled: financialEnabled });
+} = useFinancialStatistics(
+  () =>
+    rangeParams.value ?? {
+      preset: "last30Days",
+    },
+  { enabled: financialEnabled },
+);
+
+const usersEnabled = computed(() => activeTab.value === "users");
+
+const {
+  data: usersData,
+  pending: usersPending,
+  error: usersError,
+  refresh: refreshUsers,
+  isFetching: isFetchingUsers,
+} = useUserStatistics({ enabled: usersEnabled });
 
 const isActiveTabRefreshing = computed(() => {
   if (activeTab.value === "financial") {
@@ -534,12 +679,17 @@ const isActiveTabRefreshing = computed(() => {
   if (activeTab.value === "general") {
     return rangePending.value || isFetching.value;
   }
+  if (activeTab.value === "users") {
+    return usersPending.value || isFetchingUsers.value;
+  }
   return false;
 });
 
 const isActiveTabRefreshDisabled = computed(() => {
-  if (activeTab.value === "general") return !rangeEnabled.value;
-  if (activeTab.value === "financial") return false;
+  if (activeTab.value === "general" || activeTab.value === "financial") {
+    return !rangeEnabled.value;
+  }
+  if (activeTab.value === "users") return false;
   return true;
 });
 
@@ -550,6 +700,10 @@ function refreshActiveTab() {
   }
   if (activeTab.value === "general") {
     void refreshRange();
+    return;
+  }
+  if (activeTab.value === "users") {
+    void refreshUsers();
   }
 }
 
@@ -616,7 +770,12 @@ function resolveErrorMessage(err: ApiErr) {
   if (isUnavailableError(err)) {
     return err.data?.message || err.message || UNAVAILABLE_MESSAGE;
   }
-  if (err.statusCode === 400) {
+  if (
+    err.statusCode === 400 ||
+    errorCode(err) === 4001 ||
+    errorCode(err) === "4001" ||
+    errorCode(err) === "InvalidBodyInput"
+  ) {
     return (
       formatValidationErrors(err) ||
       err.data?.message ||
@@ -655,6 +814,10 @@ const isFinancialUnavailable = computed(() =>
   isUnavailableError(financialError.value as ApiErr),
 );
 
+const isFinancialPendingError = computed(() =>
+  isPendingStatisticsErrorCode(financialError.value as ApiErr),
+);
+
 const financialErrorMessage = computed(() => {
   const err = financialError.value as ApiErr;
   if (financialStatusCode.value === 401) {
@@ -663,21 +826,59 @@ const financialErrorMessage = computed(() => {
   if (isFinancialForbidden.value) {
     return err?.data?.message || "ليس لديك صلاحية لعرض الإحصائيات المالية";
   }
-  if (isFinancialUnavailable.value) {
+  return resolveErrorMessage(err) || "حدث خطأ أثناء تحميل الإحصائيات المالية";
+});
+
+const usersStatusCode = computed(() =>
+  resolveStatusCode(usersError.value as ApiErr),
+);
+
+const isUsersForbidden = computed(() => usersStatusCode.value === 403);
+
+const isUsersUnavailable = computed(() =>
+  isUnavailableError(usersError.value as ApiErr),
+);
+
+const usersErrorMessage = computed(() => {
+  const err = usersError.value as ApiErr;
+  if (usersStatusCode.value === 401) {
+    return err?.data?.message || "يلزم تسجيل الدخول لعرض إحصائيات المستخدمين";
+  }
+  if (isUsersForbidden.value) {
+    return err?.data?.message || "ليس لديك صلاحية لعرض إحصائيات المستخدمين";
+  }
+  if (isUsersUnavailable.value) {
     return err?.data?.message || UNAVAILABLE_MESSAGE;
   }
   return (
     err?.data?.message ||
     err?.message ||
-    "حدث خطأ أثناء تحميل الإحصائيات المالية"
+    "حدث خطأ أثناء تحميل إحصائيات المستخدمين"
   );
 });
+
+function formatRangeLabel(from: string, to: string) {
+  if (from === to) return formatYmdDisplay(from);
+  return `من ${formatYmdDisplay(from)} إلى ${formatYmdDisplay(to)}`;
+}
 
 const resolvedRangeLabel = computed(() => {
   const data = rangeData.value;
   if (!data?.from || !data?.to) return "";
-  if (data.from === data.to) return formatYmdDisplay(data.from);
-  return `من ${formatYmdDisplay(data.from)} إلى ${formatYmdDisplay(data.to)}`;
+  return formatRangeLabel(data.from, data.to);
+});
+
+const selectedPresetLabel = computed(() => {
+  const match = presetItems.value.find((item) => item.value === selectedPreset.value);
+  return match?.label ?? "";
+});
+
+const financialRangeLabel = computed(() => {
+  if (resolvedRangeLabel.value) return resolvedRangeLabel.value;
+  if (selectedPreset.value === "custom" && customFromYmd.value && customToYmd.value) {
+    return formatRangeLabel(customFromYmd.value, customToYmd.value);
+  }
+  return selectedPresetLabel.value;
 });
 
 function metricsFrom<T extends Record<string, unknown>>(

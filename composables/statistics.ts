@@ -1,20 +1,27 @@
 import type {
-  ActivePremiumStatistics,
   DailyStatistics,
   DailyStatisticsParams,
+  FinancialStatistics,
+  UserAgeCounts,
+  UserGenderCounts,
+  UserStatistics,
 } from "~/models/mainApplicationStatistics";
 import { useAppQuery } from "~/composables/query/useAppQuery";
 import { appKeys } from "~/composables/queryKeys";
 import type { MaybeRefOrGetter } from "vue";
+
+const OVERVIEW_STATISTICS_PATH = "/statistics/overview";
+const FINANCIAL_STATISTICS_PATH = "/statistcs/financial";
+const USER_STATISTICS_PATH = "/statistics/users";
 
 function toNonNegativeInt(value: unknown): number {
   const n = Number(value);
   return Number.isFinite(n) ? Math.trunc(n) : 0;
 }
 
-export function normalizeActivePremiumStatistics(
+export function normalizeFinancialStatistics(
   raw: unknown,
-): ActivePremiumStatistics {
+): FinancialStatistics {
   const root =
     raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const nested =
@@ -32,6 +39,53 @@ export function normalizeActivePremiumStatistics(
   };
 }
 
+/** @deprecated Prefer `normalizeFinancialStatistics`. */
+export const normalizeActivePremiumStatistics = normalizeFinancialStatistics;
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function unwrapStatisticsBody(raw: unknown): Record<string, unknown> {
+  const root = asRecord(raw);
+  const nested =
+    root.data && typeof root.data === "object"
+      ? (root.data as Record<string, unknown>)
+      : null;
+  return nested ?? root;
+}
+
+export function normalizeUserStatistics(raw: unknown): UserStatistics {
+  const body = unwrapStatisticsBody(raw);
+  const age = asRecord(body.ageCounts);
+  const gender = asRecord(body.genderCounts);
+
+  const ageCounts: UserAgeCounts = {
+    age0To11: toNonNegativeInt(age.age0To11),
+    age12To17: toNonNegativeInt(age.age12To17),
+    age18To23: toNonNegativeInt(age.age18To23),
+    age24To29: toNonNegativeInt(age.age24To29),
+    age30To39: toNonNegativeInt(age.age30To39),
+    age40To49: toNonNegativeInt(age.age40To49),
+    age50Plus: toNonNegativeInt(age.age50Plus),
+    undetermined: toNonNegativeInt(age.undetermined),
+  };
+
+  const genderCounts: UserGenderCounts = {
+    male: toNonNegativeInt(gender.male),
+    female: toNonNegativeInt(gender.female),
+    undetermined: toNonNegativeInt(gender.undetermined),
+  };
+
+  return {
+    registeredUsers: toNonNegativeInt(body.registeredUsers),
+    ageCounts,
+    genderCounts,
+  };
+}
+
 export function useDailyStatistics(
   params: MaybeRefOrGetter<DailyStatisticsParams>,
   options?: { enabled?: MaybeRefOrGetter<boolean> },
@@ -41,23 +95,42 @@ export function useDailyStatistics(
   return useAppQuery<DailyStatistics>({
     queryKey: () => appKeys.dailyStatistics(toValue(params)),
     queryFn: () =>
-      $api("/statistcs/range", {
+      $api(OVERVIEW_STATISTICS_PATH, {
         query: toValue(params),
       }),
     enabled: options?.enabled,
   });
 }
 
-export function useActivePremiumStatistics(options?: {
+export function useFinancialStatistics(
+  params: MaybeRefOrGetter<DailyStatisticsParams>,
+  options?: { enabled?: MaybeRefOrGetter<boolean> },
+) {
+  const { $api } = useNuxtApp();
+
+  return useAppQuery<FinancialStatistics>({
+    queryKey: () => appKeys.financialStatistics(toValue(params)),
+    queryFn: async () => {
+      const response = await $api(FINANCIAL_STATISTICS_PATH, {
+        query: toValue(params),
+      });
+      return normalizeFinancialStatistics(response);
+    },
+    unwrap: false,
+    enabled: options?.enabled,
+  });
+}
+
+export function useUserStatistics(options?: {
   enabled?: MaybeRefOrGetter<boolean>;
 }) {
   const { $api } = useNuxtApp();
 
-  return useAppQuery<ActivePremiumStatistics>({
-    queryKey: appKeys.activePremiumStatistics,
+  return useAppQuery<UserStatistics>({
+    queryKey: appKeys.userStatistics,
     queryFn: async () => {
-      const response = await $api("/statistcs/premium/active");
-      return normalizeActivePremiumStatistics(response);
+      const response = await $api(USER_STATISTICS_PATH);
+      return normalizeUserStatistics(response);
     },
     unwrap: false,
     enabled: options?.enabled,
@@ -66,3 +139,5 @@ export function useActivePremiumStatistics(options?: {
 
 /** @deprecated Prefer `useDailyStatistics`. */
 export const useMainApplicationStatisticsRange = useDailyStatistics;
+/** @deprecated Prefer `useFinancialStatistics`. */
+export const useActivePremiumStatistics = useFinancialStatistics;

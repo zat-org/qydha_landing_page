@@ -10,7 +10,7 @@
           <UIcon name="i-mdi-crown-outline" class="h-6 w-6" />
         </span>
         <p class="min-w-0 flex-1 text-sm font-semibold text-gray-800 dark:text-gray-200">
-          إجمالي الاشتراكات النشطة
+          مستخدمون باشتراك مميز خلال الفترة
         </p>
       </div>
       <p class="text-3xl font-bold text-gray-900 dark:text-white">
@@ -20,7 +20,7 @@
 
     <section class="space-y-3">
       <h2 class="text-base font-semibold text-gray-900 dark:text-white">
-        المشتركون النشطون حسب المصدر
+        حسب مصدر الاشتراك المميز
       </h2>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -49,10 +49,10 @@
 </template>
 
 <script lang="ts" setup>
-import type { ActivePremiumStatistics } from "~/models/mainApplicationStatistics";
+import type { FinancialStatistics } from "~/models/mainApplicationStatistics";
 
 const props = defineProps<{
-  data: ActivePremiumStatistics;
+  data: FinancialStatistics;
 }>();
 
 function formatCount(value: number) {

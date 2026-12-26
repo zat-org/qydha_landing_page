@@ -1,4 +1,4 @@
-/** Named presets for `GET /statistcs/range`. */
+/** Named presets for `GET /statistics/overview` and `GET /statistcs/financial`. */
 export type StatisticsRangePreset =
   | "yesterday"
   | "last7Days"
@@ -9,7 +9,7 @@ export type StatisticsRangePreset =
   | "custom";
 
 /**
- * Response from `GET /statistcs/range`.
+ * Response from `GET /statistics/overview`.
  * Rolling presets are anchored to the latest calculated day — always display
  * the returned `from`/`to` instead of deriving dates from "today".
  */
@@ -55,23 +55,58 @@ export type DailyStatisticsParams =
   | { from: string; to: string };
 
 /**
- * Live snapshot from `GET /statistcs/premium/active`.
- * Source counts can overlap when a user has remaining time from multiple
+ * Counts from `GET /statistcs/financial`.
+ * Distinct users with premium active at any time in the selected range.
+ * Source counts can overlap when a user qualifies through multiple grant
  * sources — never sum them to derive `all`.
+ * The payload has no range metadata; keep the selected filter in dashboard state.
  */
-export type ActivePremiumStatistics = {
-  /** Distinct users whose stored premium expiration is active at snapshot time. */
+export type FinancialStatistics = {
+  /** Distinct users with premium active at any time in the selected range. */
   all: number;
-  /** Active users with remaining credited time from a non-refunded purchase. */
+  /** Distinct users qualifying through a purchase grant in the range. */
   purchase: number;
-  /** Active users with remaining credited time from a used promo code. */
+  /** Distinct users qualifying through a promo code grant in the range. */
   promoCode: number;
-  /** Active users with remaining credited time from a used influencer code. */
+  /** Distinct users qualifying through an influencer code grant in the range. */
   influencerCode: number;
-  /** Active users with remaining credited time from a used card code. */
+  /** Distinct users qualifying through a card code grant in the range. */
   cardCode: number;
 };
 
+/**
+ * Snapshot from `GET /statistics/users`.
+ * Current registered-user counts grouped by completed years and gender.
+ * Independent of overview/financial date filters. No timestamp is returned.
+ */
+export type UserAgeCounts = {
+  age0To11: number;
+  age12To17: number;
+  age18To23: number;
+  age24To29: number;
+  age30To39: number;
+  age40To49: number;
+  age50Plus: number;
+  /** Users with no birth date. */
+  undetermined: number;
+};
+
+export type UserGenderCounts = {
+  male: number;
+  female: number;
+  /** Users with no recorded gender. */
+  undetermined: number;
+};
+
+export type UserStatistics = {
+  /** All currently registered users. */
+  registeredUsers: number;
+  ageCounts: UserAgeCounts;
+  genderCounts: UserGenderCounts;
+};
+
+/** @deprecated Prefer `FinancialStatistics`. */
+export type ActivePremiumStatistics = FinancialStatistics;
 /** @deprecated Prefer `DailyStatistics`. */
 export type MainApplicationStatisticsRange = DailyStatistics;
 /** @deprecated Prefer `DailyStatisticsParams`. */
