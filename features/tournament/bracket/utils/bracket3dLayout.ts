@@ -7,8 +7,6 @@ export const BRACKET_3D_HALL = {
   margin: 2.6,
 } as const;
 
-export type Bracket3DHallShape = "wide" | "square";
-
 export type Bracket3DPoint = { x: number; y: number; z: number };
 
 export type Bracket3DMatchInput = {
@@ -63,16 +61,23 @@ export type Bracket3DLayout = {
   nodes: Bracket3DNode[];
   stages: Bracket3DStage[];
   bounds: Bracket3DBounds;
-  shape: Bracket3DHallShape;
 };
 
 function levelOf(match: Bracket3DMatchInput) {
   return Number(match.level ?? 1);
 }
 
-function roundLabel(name: string, fallback: number) {
-  if (!name) return `المستوى ${fallback}`;
-  return /^\d+$/.test(name) ? `الجولة ${name}` : name;
+function levelName(level: number) {
+  if (level <= 1) return "النهائي";
+  if (level === 2) return "نصف النهائي";
+  if (level === 3) return "ربع النهائي";
+  return `دور الـ${2 ** level}`;
+}
+
+function roundLabel(name: string, level: number, shared: boolean) {
+  if (name && !/^\d+$/.test(name)) return name;
+  const label = levelName(level);
+  return shared && name ? `${label} ${name}` : label;
 }
 
 function compareTables(a: Bracket3DMatchInput, b: Bracket3DMatchInput) {
@@ -107,7 +112,7 @@ export function buildBracket3DRounds(matches: Bracket3DMatchInput[]): Bracket3DR
   return rounds.map((round, index) => ({
     key: round.key,
     name: round.name,
-    label: roundLabel(round.name, index + 1),
+    label: roundLabel(round.name, round.level, rounds.filter((r) => r.level === round.level).length > 1),
     level: round.level,
     isFinal: index === rounds.length - 1,
     matchIds: round.list.map((m) => String(m.id)),
@@ -131,16 +136,12 @@ export function defaultBracket3DRound(rounds: Bracket3DRound[], finished = false
 }
 
 /** Places one round's tables on a single stage inside the hall. */
-export function buildBracket3DLayout(
-  round: Bracket3DRound | null | undefined,
-  shape: Bracket3DHallShape = "wide",
-): Bracket3DLayout {
+export function buildBracket3DLayout(round: Bracket3DRound | null | undefined): Bracket3DLayout {
   if (!round || round.matchIds.length === 0) {
     return {
       nodes: [],
       stages: [],
       bounds: { minX: 0, maxX: 0, minY: 0, maxY: 0, minZ: 0, maxZ: 0 },
-      shape,
     };
   }
 
@@ -148,22 +149,15 @@ export function buildBracket3DLayout(
   const count = round.matchIds.length;
   const isFinal = round.isFinal;
   const scale = isFinal && count <= 2 ? finalScale : 1;
-  let stepX = spacingX * scale;
-  let stepZ = spacingZ * scale;
+  const stepX = spacingX * scale;
+  const stepZ = spacingZ * scale;
 
-  const aspect = shape === "square" ? 1 : 2.2;
-  const columns = Math.min(count, Math.max(1, Math.ceil(Math.sqrt(count * aspect))));
+  const columns = Math.min(count, Math.max(1, Math.ceil(Math.sqrt(count * 2.2))));
   const rows = Math.ceil(count / columns);
   const pad = isFinal ? margin * 1.8 : margin;
 
-  let width = Math.max(columns * stepX + pad * 2 - stepX * 0.2, isFinal ? 20 : 12);
-  let depth = Math.max(rows * stepZ + pad * 2 - stepZ * 0.2, isFinal ? 16 : 10);
-  if (shape === "square") {
-    width = depth = Math.max(width, depth);
-    // Spread the tables evenly across the square floor.
-    stepX = Math.min(stepX * 1.5, (width - pad * 2) / (columns - 0.2));
-    stepZ = Math.min(stepZ * 1.5, (depth - pad * 2) / (rows - 0.2));
-  }
+  const width = Math.max(columns * stepX + pad * 2 - stepX * 0.2, isFinal ? 20 : 12);
+  const depth = Math.max(rows * stepZ + pad * 2 - stepZ * 0.2, isFinal ? 16 : 10);
 
   const y = isFinal ? finalStageHeight : stageHeight;
   const nodes = round.matchIds.map((id, i) => {
@@ -202,12 +196,11 @@ export function buildBracket3DLayout(
       minZ: stage.back,
       maxZ: stage.front,
     },
-    shape,
   };
 }
 
-/** Changes only when the visible round, its matches or the hall shape change. */
-export function bracket3DSignature(round: Bracket3DRound | null | undefined, shape: Bracket3DHallShape) {
-  if (!round) return shape;
-  return `${shape}#${round.key}:${round.label}:${round.isFinal}#${round.matchIds.join("|")}`;
+/** Changes only when the visible round or its matches change. */
+export function bracket3DSignature(round: Bracket3DRound | null | undefined) {
+  if (!round) return "empty";
+  return `${round.key}:${round.label}:${round.isFinal}#${round.matchIds.join("|")}`;
 }

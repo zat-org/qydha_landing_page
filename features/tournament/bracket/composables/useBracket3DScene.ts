@@ -153,9 +153,8 @@ function hallFrame(layout: Bracket3DLayout) {
   const stage = layout.stages[0]!;
   const stageW = b.maxX - b.minX;
   const stageD = b.maxZ - b.minZ;
-  let width = stageW + 12;
-  let depth = stageD + 12;
-  if (layout.shape === "square") width = depth = Math.max(width, depth);
+  const width = stageW + 12;
+  const depth = stageD + 12;
   const logoY = stage.y + (stage.isFinal ? 11.5 : 8);
   return {
     width,

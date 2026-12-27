@@ -37,14 +37,6 @@
       />
     </nav>
 
-    <div class="bracket-3d__legend" dir="rtl">
-      <span><i :style="{ background: TEAM_COLORS.us }" />الفريق الأول</span>
-      <span><i :style="{ background: TEAM_COLORS.them }" />الفريق الثاني</span>
-      <span class="bracket-3d__hint">
-        {{ dragMode === "pan" ? "اسحب للتنقل، والزر الأيمن للتدوير" : "اسحب للتدوير، والزر الأيمن للتنقل" }}
-      </span>
-    </div>
-
     <Transition name="bracket-3d-panel">
       <aside v-if="selectedMatch" class="bracket-3d__panel" dir="rtl" aria-label="تفاصيل المباراة">
         <div class="bracket-3d__panel-bar">
@@ -90,18 +82,6 @@
         :aria-label="dragMode === 'pan' ? 'تنقل' : 'تدوير'"
         :title="dragMode === 'pan' ? 'التبديل إلى التدوير' : 'التبديل إلى التنقل'"
         @click="toggleDragMode"
-      />
-      <UButton
-        :icon="hallShape === 'square' ? 'i-heroicons-stop' : 'i-heroicons-rectangle-stack'"
-        color="neutral"
-        variant="ghost"
-        size="sm"
-        class="bracket-3d__compact"
-        :label="hallShape === 'square' ? 'قاعة مربعة' : 'قاعة عريضة'"
-        :aria-label="hallShape === 'square' ? 'قاعة مربعة' : 'قاعة عريضة'"
-        :title="hallShape === 'square' ? 'التبديل إلى قاعة عريضة' : 'التبديل إلى قاعة مربعة'"
-        :aria-pressed="hallShape === 'square'"
-        @click="toggleHallShape"
       />
       <UButton
         icon="i-heroicons-plus"
@@ -156,11 +136,7 @@ import {
   buildBracket3DRounds,
   defaultBracket3DRound,
 } from "~/features/tournament/bracket/utils/bracket3dLayout";
-import type { Bracket3DHallShape } from "~/features/tournament/bracket/utils/bracket3dLayout";
-import {
-  TEAM_COLORS,
-  type Bracket3DTableData,
-} from "~/features/tournament/bracket/utils/bracket3dTextures";
+import type { Bracket3DTableData } from "~/features/tournament/bracket/utils/bracket3dTextures";
 import {
   createBracket3DScene,
   isWebGLAvailable,
@@ -280,18 +256,8 @@ watch(
   { flush: "post" },
 );
 
-const HALL_SHAPE_KEY = "bracket-3d-hall-shape";
-const hallShape = ref<Bracket3DHallShape>(
-  import.meta.client && localStorage.getItem(HALL_SHAPE_KEY) === "square" ? "square" : "wide",
-);
-
-function toggleHallShape() {
-  hallShape.value = hallShape.value === "square" ? "wide" : "square";
-  localStorage.setItem(HALL_SHAPE_KEY, hallShape.value);
-}
-
-const signature = computed(() => bracket3DSignature(activeRound.value, hallShape.value));
-const layout = computed(() => buildBracket3DLayout(activeRound.value, hallShape.value));
+const signature = computed(() => bracket3DSignature(activeRound.value));
+const layout = computed(() => buildBracket3DLayout(activeRound.value));
 const roundMatches = computed(() =>
   (activeRound.value?.matchIds ?? []).flatMap((id) => matchesById.value.get(id) ?? []),
 );
@@ -488,7 +454,6 @@ onBeforeUnmount(() => {
   touch-action: none;
 }
 
-.bracket-3d__legend,
 .bracket-3d__controls,
 .bracket-3d__rounds,
 .bracket-3d__panel-bar {
@@ -498,7 +463,6 @@ onBeforeUnmount(() => {
   color: #1c1917;
 }
 
-:global(.dark .bracket-3d__legend),
 :global(.dark .bracket-3d__controls),
 :global(.dark .bracket-3d__rounds),
 :global(.dark .bracket-3d__panel-bar) {
@@ -515,7 +479,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 2px;
-  max-width: min(640px, calc(100% - 240px));
+  max-width: min(760px, calc(100% - 32px));
   transform: translateX(-50%);
   padding: 4px;
 }
@@ -570,40 +534,6 @@ onBeforeUnmount(() => {
   height: 7px;
   border-radius: 50%;
   background: #22c55e;
-}
-
-.bracket-3d__legend {
-  position: absolute;
-  bottom: 16px;
-  left: 16px;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  max-width: 220px;
-  gap: 6px 12px;
-  padding: 6px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  pointer-events: none;
-}
-
-.bracket-3d__legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.bracket-3d__legend .bracket-3d__hint {
-  flex-basis: 100%;
-  font-size: 11px;
-  font-weight: 500;
-  opacity: 0.7;
-}
-
-.bracket-3d__legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
 }
 
 .bracket-3d__panel {
@@ -671,18 +601,6 @@ onBeforeUnmount(() => {
   .bracket-3d-panel-enter-from,
   .bracket-3d-panel-leave-to {
     transform: none;
-  }
-}
-
-@media (max-width: 900px) {
-  .bracket-3d__legend {
-    display: none;
-  }
-}
-
-@media (min-width: 901px) and (max-width: 1280px) {
-  .bracket-3d__legend {
-    bottom: 116px;
   }
 }
 

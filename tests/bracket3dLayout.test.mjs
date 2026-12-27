@@ -22,7 +22,7 @@ test("orders rounds from the first to the final", () => {
     match("s", 2),
     match("a", 3, "Created", { tableName: "2" }),
   ]);
-  assert.deepEqual(rounds.map((r) => r.label), ["الجولة 1", "الجولة 2", "الجولة 3"]);
+  assert.deepEqual(rounds.map((r) => r.label), ["ربع النهائي", "نصف النهائي", "النهائي"]);
   assert.deepEqual(rounds[0].matchIds, ["a", "b"]);
   assert.ok(rounds[2].isFinal && !rounds[0].isFinal);
 });
@@ -45,19 +45,14 @@ test("opens the live, first or last round by default", () => {
 test("keeps every table of the round inside its stage", () => {
   const matches = Array.from({ length: 20 }, (_, i) => match(`m${i}`, 2));
   const [round] = buildBracket3DRounds([...matches, match("f", 1)]);
-  for (const shape of ["wide", "square"]) {
-    const layout = buildBracket3DLayout(round, shape);
-    const [stage] = layout.stages;
-    assert.equal(layout.nodes.length, 20);
-    for (const n of layout.nodes) {
-      assert.ok(Math.abs(n.x) < stage.width / 2);
-      assert.ok(n.z < stage.front && n.z > stage.back);
-    }
+  const layout = buildBracket3DLayout(round);
+  const [stage] = layout.stages;
+  assert.equal(layout.nodes.length, 20);
+  for (const n of layout.nodes) {
+    assert.ok(Math.abs(n.x) < stage.width / 2);
+    assert.ok(n.z < stage.front && n.z > stage.back);
   }
-  const [wide] = buildBracket3DLayout(round, "wide").stages;
-  const [square] = buildBracket3DLayout(round, "square").stages;
-  assert.ok(wide.width > wide.front - wide.back);
-  assert.equal(square.width, square.front - square.back);
+  assert.ok(stage.width > stage.front - stage.back);
 });
 
 test("enlarges the final table", () => {
@@ -70,5 +65,5 @@ test("handles an empty bracket and keeps a stable signature", () => {
   assert.deepEqual(buildBracket3DLayout(null).nodes, []);
   const before = buildBracket3DRounds([match("a", 1)])[0];
   const after = buildBracket3DRounds([match("a", 1, "Running")])[0];
-  assert.equal(bracket3DSignature(before, "wide"), bracket3DSignature(after, "wide"));
+  assert.equal(bracket3DSignature(before), bracket3DSignature(after));
 });
