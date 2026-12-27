@@ -126,12 +126,6 @@ export interface CreateMatch {
   defaultGameSettings: DefaultGameSettings;
 }
 export type MatchLifecycleState = "Created" | "Running" | "Paused" | "Ended";
-export interface MatchTeamSummary {
-  id: string;
-  name: string;
-  players?: { id: string; name: string }[];
-}
-
 export interface Match {
   groupId: string;
   id: string;
@@ -153,8 +147,6 @@ export interface Match {
   tableId: string;
   usTeamId: string;
   usTeamName: string;
-  usTeam?: MatchTeamSummary | null;
-  themTeam?: MatchTeamSummary | null;
   isMarked: boolean;
   roundName: string;
   themTeamId: string;

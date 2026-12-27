@@ -3,17 +3,7 @@ import { Position } from "@vue-flow/core";
 import type { Node, Edge } from "@vue-flow/core";
 import type { Match } from "~/features/tournament/models/group";
 
-export type GraphDirection = "LR" | "LRC";
-
-export function resolveBracketDirection(
-  groupType: string,
-  gamesCount: number,
-  loserMatchesCount: number,
-): GraphDirection {
-  return (groupType.toLowerCase() == "final" && gamesCount > 32) || loserMatchesCount > 0
-    ? "LRC"
-    : "LR";
-}
+type GraphDirection = "LR" | "LRC";
 interface GraphData {
   nodes: Node<any, any, string>[];
   edges: Edge<any, any, string>[];
