@@ -23,6 +23,7 @@ import {
   RingGeometry,
   Scene,
   SphereGeometry,
+  Spherical,
   TOUCH,
   Vector2,
   Vector3,
@@ -30,8 +31,6 @@ import {
 } from "three";
 import type { BufferGeometry, Material, Object3D, Texture } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { buildBracket3DPath } from "~/features/tournament/bracket/utils/bracket3dLayout";
 import type {
   Bracket3DLayout,
   Bracket3DNode,
@@ -62,11 +61,17 @@ import {
 } from "~/features/tournament/bracket/utils/bracket3dModels";
 
 const FOV = 45;
-const OVERVIEW_AZIMUTH = MathUtils.degToRad(20);
-const OVERVIEW_POLAR = MathUtils.degToRad(56);
-const FLIGHT_MS = 800;
+const OVERVIEW_AZIMUTH = MathUtils.degToRad(12);
+const OVERVIEW_POLAR = MathUtils.degToRad(48);
+const FLIGHT_MIN_MS = 550;
+const FLIGHT_MAX_MS = 1100;
+const FADE_MS = 420;
+const ENTER_MS = 520;
+const SELECT_MS = 260;
 const CLICK_TOLERANCE = 6;
-const ANIMATION_FRAME_MS = 33;
+
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export type Bracket3DDragMode = "pan" | "rotate";
 
@@ -79,8 +84,6 @@ type Palette = {
   frame: string;
   stage: string;
   stageTop: string;
-  edge: string;
-  edgeDone: string;
   light: number;
 };
 
@@ -93,8 +96,6 @@ const LIGHT: Palette = {
   frame: "#fffaf0",
   stage: "#8a5c3a",
   stageTop: "#b08458",
-  edge: "#f1e2c6",
-  edgeDone: "#e0a526",
   light: 1.25,
 };
 
@@ -107,8 +108,6 @@ const DARK: Palette = {
   frame: "#3d3127",
   stage: "#4a3323",
   stageTop: "#6e4d33",
-  edge: "#8c755c",
-  edgeDone: "#e0a526",
   light: 1,
 };
 
@@ -147,7 +146,26 @@ const SEATS: { side: "us" | "them"; angle: number }[] = [
 ];
 
 const BOARD = { x: 0.45, z: -2.1, turn: 0.2, width: 3.2, bottom: 2.1 };
-const BACK_LOGO = { size: 7, y: 11.5 };
+const BACK_LOGO_SIZE = 7;
+
+function hallFrame(layout: Bracket3DLayout) {
+  const b = layout.bounds;
+  const stage = layout.stages[0]!;
+  const stageW = b.maxX - b.minX;
+  const stageD = b.maxZ - b.minZ;
+  let width = stageW + 12;
+  let depth = stageD + 12;
+  if (layout.shape === "square") width = depth = Math.max(width, depth);
+  const logoY = stage.y + (stage.isFinal ? 11.5 : 8);
+  return {
+    width,
+    depth,
+    back: -depth / 2,
+    front: depth / 2,
+    logoY,
+    height: Math.max(logoY + BACK_LOGO_SIZE / 2 + 3, 16),
+  };
+}
 const BOARD_TOP = BOARD.bottom + BOARD.width / 4 + (BOARD.width * 112) / 1024;
 
 export function createBracket3DScene(
@@ -170,13 +188,28 @@ export function createBracket3DScene(
   canvas.setAttribute("aria-label", "قاعة البطولة ثلاثية الأبعاد");
   host.appendChild(canvas);
 
+  // Holds the previous frame so a new layout can crossfade in.
+  const fade = document.createElement("canvas");
+  Object.assign(fade.style, {
+    position: "absolute",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    pointerEvents: "none",
+    opacity: "0",
+  });
+  fade.setAttribute("aria-hidden", "true");
+  host.appendChild(fade);
+  const fadeCtx = fade.getContext("2d");
+  let fadeAnimation: Animation | null = null;
+
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.1, 2000);
   camera.position.set(0, 20, 40);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = !reducedMotion.matches;
-  controls.dampingFactor = 0.12;
+  controls.dampingFactor = 0.09;
   controls.rotateSpeed = 0.55;
   controls.panSpeed = 1.1;
   controls.screenSpacePanning = false;
@@ -266,9 +299,7 @@ export function createBracket3DScene(
     trim: standard("#c9ad84", 0.9),
     frame: standard("#fffaf0", 0.9),
     floor: standard("#ffffff", 0.85),
-    edge: standard("#f1e2c6", 0.5),
-    edgeDone: standard("#e0a526", 0.4, 0.3),
-    edgeLive: standard("#22c55e", 0.4),
+    live: standard("#22c55e", 0.4),
     pause: standard("#8b5cf6", 0.5),
   };
   mat.pause.emissive.set("#4c1d95");
@@ -277,8 +308,7 @@ export function createBracket3DScene(
   mat.shemagh.map = shemaghTex;
   mat.shemagh.side = DoubleSide;
   mat.ghutra.side = DoubleSide;
-  mat.edgeDone.emissive.set("#7c4a03");
-  mat.edgeLive.emissive.set("#14532d");
+  mat.live.emissive.set("#14532d");
 
   const feltMat = standard("#ffffff", 0.95);
   const finalFeltMat = standard("#ffffff", 0.95);
@@ -292,7 +322,7 @@ export function createBracket3DScene(
   let wallLogoRequest = 0;
 
   const lampMat = keep(new MeshBasicMaterial({ color: "#ffe7b0" }));
-  const selectMat = keep(new MeshBasicMaterial({ color: "#fbbf24", side: DoubleSide }));
+  const selectMat = keep(new MeshBasicMaterial({ color: "#fbbf24", side: DoubleSide, transparent: true, depthWrite: false }));
 
   let palette = LIGHT;
   let layout: Bracket3DLayout | null = null;
@@ -300,7 +330,6 @@ export function createBracket3DScene(
   let owned: { dispose: () => void }[] = [];
   const tables = new Map<string, TableView>();
   let data = new Map<string, Bracket3DTableData>();
-  let connectors: { from: string; mesh: Mesh }[] = [];
   let parts: Record<string, InstancedMesh> | null = null;
   let liveTables: TableView[] = [];
   let selector: Mesh | null = null;
@@ -310,16 +339,20 @@ export function createBracket3DScene(
   let width = 1;
   let height = 1;
   let frame = 0;
-  let lastAnimation = 0;
-  let dirty = true;
   let disposed = false;
   let flight: {
     start: number;
+    duration: number;
     fromTarget: Vector3;
     toTarget: Vector3;
-    fromPosition: Vector3;
-    toPosition: Vector3;
+    from: Spherical;
+    to: Spherical;
   } | null = null;
+  const flightOffset = new Spherical();
+  const flightVector = new Vector3();
+  let tableLayer: Group | null = null;
+  let entering: number | null = null;
+  let selecting: { start: number; scale: number; from: number; to: number } | null = null;
 
   const animating = () => liveTables.length > 0 && !reducedMotion.matches && !document.hidden;
 
@@ -355,41 +388,60 @@ export function createBracket3DScene(
     t.set(x, y, z);
   }
 
+  function progress(start: number, now: number, duration: number) {
+    return MathUtils.clamp((now - start) / duration, 0, 1);
+  }
+
   function tick(now: number) {
     frame = 0;
     if (disposed) return;
-    let moved: boolean;
     if (flight) {
-      const t = Math.min((now - flight.start) / FLIGHT_MS, 1);
-      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      if (flight.start < 0) flight.start = now;
+      const t = progress(flight.start, now, flight.duration);
+      const eased = easeInOut(t);
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, eased);
-      camera.position.lerpVectors(flight.fromPosition, flight.toPosition, eased);
+      flightOffset.set(
+        MathUtils.lerp(flight.from.radius, flight.to.radius, eased),
+        MathUtils.lerp(flight.from.phi, flight.to.phi, eased),
+        MathUtils.lerp(flight.from.theta, flight.to.theta, eased),
+      );
+      camera.position.copy(controls.target).add(flightVector.setFromSpherical(flightOffset));
       camera.lookAt(controls.target);
-      moved = true;
       if (t >= 1) {
         flight = null;
         controls.update();
       }
     } else {
-      moved = controls.update();
+      controls.update();
       clampTarget();
     }
 
+    if (entering !== null && tableLayer) {
+      if (entering < 0) entering = now;
+      const t = progress(entering, now, ENTER_MS);
+      tableLayer.position.y = -0.6 * (1 - easeOut(t));
+      if (t >= 1) entering = null;
+    }
+
+    if (selecting && selector) {
+      if (selecting.start < 0) selecting.start = now;
+      const t = progress(selecting.start, now, SELECT_MS);
+      const eased = easeOut(t);
+      selectMat.opacity = MathUtils.lerp(selecting.from, selecting.to, eased);
+      selector.scale.setScalar(selecting.scale * MathUtils.lerp(0.9, 1, selectMat.opacity));
+      if (t >= 1) {
+        selector.visible = selecting.to > 0;
+        selecting = null;
+      }
+    }
+
     const live = animating();
-    const animateNow = live && now - lastAnimation >= ANIMATION_FRAME_MS;
-    if (animateNow) {
-      lastAnimation = now;
-      animateLive(now / 1000);
-    }
-    if (moved || animateNow || !live || dirty) {
-      dirty = false;
-      renderer.render(scene, camera);
-    }
-    if (flight || live) requestRender();
+    if (live) animateLive(now / 1000);
+    renderer.render(scene, camera);
+    if (flight || live || entering !== null || selecting) requestRender();
   }
 
   function invalidate() {
-    dirty = true;
     requestRender();
   }
 
@@ -419,7 +471,7 @@ export function createBracket3DScene(
   function overviewTarget() {
     if (!layout) return new Vector3();
     const b = layout.bounds;
-    return new Vector3(0, b.maxY * 0.4, (b.minZ + b.maxZ) / 2);
+    return new Vector3(0, (layout.stages[0]?.y ?? 0) + 1, (b.minZ + b.maxZ) / 2);
   }
 
   function overviewDistance() {
@@ -448,9 +500,12 @@ export function createBracket3DScene(
         }
       }
     }
-    const finalStage = layout.stages[layout.stages.length - 1]!;
-    corner.set(0, finalStage.y + BACK_LOGO.y + BACK_LOGO.size / 2 + 0.5, b.minZ - 6).sub(target);
+    const hall = hallFrame(layout);
+    corner.set(0, hall.logoY + BACK_LOGO_SIZE / 2 + 0.5, hall.back).sub(target);
     distance = Math.max(distance, Math.abs(corner.dot(up)) / tanV + corner.dot(back));
+    // Leave room for the controls docked at the bottom of the view.
+    corner.set(0, 0, b.maxZ).sub(target);
+    distance = Math.max(distance, Math.abs(corner.dot(up)) / (tanV * 0.72) + corner.dot(back));
     return Math.max(distance, b.maxY, controls.minDistance);
   }
 
@@ -464,22 +519,40 @@ export function createBracket3DScene(
     }
   }
 
+  /** Drops leftover drag inertia so it cannot jerk the camera after a flight. */
+  function settleControls() {
+    const damping = controls.enableDamping;
+    if (!damping) return;
+    const position = camera.position.clone();
+    const target = controls.target.clone();
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = damping;
+    camera.position.copy(position);
+    controls.target.copy(target);
+    camera.lookAt(target);
+  }
+
   function moveTo(target: Vector3, distance: number, azimuth: number, polar: number, animate = true) {
-    const position = new Vector3().setFromSphericalCoords(distance, polar, azimuth).add(target);
+    const to = new Spherical(distance, polar, azimuth);
+    if (!flight) settleControls();
     if (!animate || reducedMotion.matches) {
       flight = null;
       controls.target.copy(target);
-      camera.position.copy(position);
+      camera.position.copy(target).add(flightVector.setFromSpherical(to));
       controls.update();
       invalidate();
       return;
     }
+    const from = new Spherical().setFromVector3(flightVector.subVectors(camera.position, controls.target));
+    const travel = controls.target.distanceTo(target) + Math.abs(from.radius - to.radius);
     flight = {
-      start: performance.now(),
+      start: -1,
+      duration: MathUtils.clamp(FLIGHT_MIN_MS + travel * 12, FLIGHT_MIN_MS, FLIGHT_MAX_MS),
       fromTarget: controls.target.clone(),
       toTarget: target,
-      fromPosition: camera.position.clone(),
-      toPosition: position,
+      from,
+      to,
     };
     invalidate();
   }
@@ -507,11 +580,12 @@ export function createBracket3DScene(
   }
 
   function zoomBy(factor: number) {
-    const offset = camera.position.clone().sub(controls.target);
-    const distance = MathUtils.clamp(offset.length() * factor, controls.minDistance, controls.maxDistance);
-    const azimuth = Math.atan2(offset.x, offset.z);
-    const polar = Math.acos(MathUtils.clamp(offset.y / offset.length(), -1, 1));
-    moveTo(controls.target.clone(), distance, azimuth, polar);
+    const base = flight
+      ? flight.to.clone()
+      : new Spherical().setFromVector3(flightVector.subVectors(camera.position, controls.target));
+    const target = (flight ? flight.toTarget : controls.target).clone();
+    const distance = MathUtils.clamp(base.radius * factor, controls.minDistance, controls.maxDistance);
+    moveTo(target, distance, base.theta, base.phi);
   }
 
   const own = <T extends { dispose: () => void }>(item: T) => {
@@ -552,80 +626,58 @@ export function createBracket3DScene(
   }
 
   function buildHall(root: Group, next: Bracket3DLayout) {
-    const b = next.bounds;
-    const hallW = b.maxX - b.minX + 20;
-    const back = b.minZ - 6;
-    const front = b.maxZ + 24;
-    const hallD = front - back;
-    const midZ = (front + back) / 2;
-    const finalStage = next.stages[next.stages.length - 1]!;
-    const wallH = Math.max(finalStage.y + 20, 24);
+    const { width: hallW, depth: hallD, back, front, logoY, height: wallH } = hallFrame(next);
+    const stage = next.stages[0]!;
 
     const floorTex = own(createFloorTexture(palette.floor, palette.floorLine));
     floorTex.wrapS = floorTex.wrapT = RepeatWrapping;
-    floorTex.repeat.set(hallW / 6, (hallD + 60) / 6);
+    floorTex.repeat.set(hallW / 6, hallD / 6);
     mat.floor.map = floorTex;
     mat.floor.needsUpdate = true;
     const floor = new Mesh(geo.plane, mat.floor);
     floor.rotation.x = -Math.PI / 2;
-    floor.scale.set(hallW, hallD + 60, 1);
-    floor.position.set(0, 0, midZ + 30);
+    floor.scale.set(hallW, hallD, 1);
     root.add(floor);
 
     // Single-sided walls keep the hall visible when the camera pulls outside.
-    wall(root, mat.wall, hallW, wallH, 0, wallH / 2, back);
-    wall(root, mat.trim, hallW, 1.2, 0, 0.6, back + 0.03);
-    for (const side of [-1, 1]) {
-      const x = (side * hallW) / 2;
-      const rot = -side * (Math.PI / 2);
-      wall(root, mat.wall, hallD, wallH, x, wallH / 2, midZ, rot);
-      wall(root, mat.trim, hallD, 1.2, x - side * 0.03, 0.6, midZ, rot);
+    const sides: [number, number, number, number][] = [
+      [hallW, 0, back, 0],
+      [hallW, 0, front, Math.PI],
+      [hallD, -hallW / 2, 0, Math.PI / 2],
+      [hallD, hallW / 2, 0, -Math.PI / 2],
+    ];
+    for (const [w, x, z, rot] of sides) {
+      wall(root, mat.wall, w, wallH, x, wallH / 2, z, rot);
+      wall(root, mat.trim, w, 1.2, x + Math.sin(rot) * 0.03, 0.6, z + Math.cos(rot) * 0.03, rot);
     }
 
     if (!logoReady) return;
 
-    wallLogo(root, BACK_LOGO.size, 0, finalStage.y + BACK_LOGO.y, back + 0.06);
+    wallLogo(root, BACK_LOGO_SIZE, 0, logoY, back + 0.06);
 
-    const depth = b.maxZ - b.minZ;
-    const count = Math.max(2, Math.min(4, Math.round(depth / 20)));
-    const gap = depth / count;
+    const count = Math.max(1, Math.min(4, Math.round(hallD / 20)));
+    const gap = hallD / count;
     for (let i = 0; i < count; i++) {
-      const z = b.minZ + gap * (i + 0.5);
-      const stage = next.stages.find((s) => z <= s.front && z >= s.back);
-      const y = Math.max(5, (stage?.y ?? 0) + 4);
+      const z = back + gap * (i + 0.5);
       for (const side of [-1, 1]) {
-        wallLogo(root, 5, side * (hallW / 2 - 0.06), y, z, -side * (Math.PI / 2));
+        wallLogo(root, 4, side * (hallW / 2 - 0.06), stage.y + 5, z, -side * (Math.PI / 2));
       }
     }
   }
 
-  function buildStage(root: Group, stage: Bracket3DStage, previous: Bracket3DStage | undefined, last: Bracket3DStage) {
-    const depth = stage.front - last.back;
-    const base = previous?.y ?? 0;
-    const rise = stage.y - base;
-    const centerZ = (stage.front + last.back) / 2;
+  function buildStage(root: Group, stage: Bracket3DStage) {
+    const depth = stage.front - stage.back;
+    const centerZ = (stage.front + stage.back) / 2;
     const body = stage.isFinal ? mat.finalStage : mat.stage;
 
-    block(root, body, stage.width, rise, depth, 0, base + rise / 2, centerZ);
-    const topDepth = stage.front - stage.back;
-    block(root, stage.isFinal ? mat.carpet : mat.stageTop, stage.width, 0.08, topDepth, 0, stage.y + 0.04, (stage.front + stage.back) / 2);
+    block(root, body, stage.width, stage.y, depth, 0, stage.y / 2, centerZ);
+    block(root, stage.isFinal ? mat.carpet : mat.stageTop, stage.width, 0.08, depth, 0, stage.y + 0.04, centerZ);
     block(root, mat.gold, stage.width + 0.1, 0.16, 0.16, 0, stage.y, stage.front);
 
     const labelW = Math.min(stage.width * 0.5, stage.isFinal ? 9 : 7);
     const labelH = labelW * (160 / 1024);
     const labelMat = own(new MeshBasicMaterial({ map: own(createStageLabelTexture(stage.label, stage.isFinal)) }));
-    // Raised off the face so connector strips pass behind it.
-    block(root, mat.dark, labelW, labelH, 0.12, 0, base + rise / 2, stage.front + 0.06);
-    wall(root, labelMat, labelW, labelH, 0, base + rise / 2, stage.front + 0.125);
-
-    const steps = 5;
-    for (const side of [-1, 1]) {
-      const x = side * (stage.width / 2 - 1.3);
-      for (let i = 0; i < steps; i++) {
-        const h = (rise * (i + 1)) / (steps + 1);
-        block(root, mat.woodLight, 1.8, h, 0.4, x, base + h / 2, stage.front + (steps - i) * 0.4 - 0.2);
-      }
-    }
+    wall(root, labelMat, labelW, labelH, 0, stage.y / 2, stage.front + 0.02);
 
     if (stage.isFinal) {
       const archZ = stage.back + 0.8;
@@ -643,7 +695,7 @@ export function createBracket3DScene(
   }
 
   function buildFinalDais(root: Group, next: Bracket3DLayout) {
-    const finalIndex = next.stages.length - 1;
+    const finalIndex = next.stages.findIndex((stage) => stage.isFinal);
     for (const node of next.nodes) {
       if (node.stage !== finalIndex) continue;
       const r = 6.4 * node.scale;
@@ -713,7 +765,7 @@ export function createBracket3DScene(
   function buildTables(root: Group, next: Bracket3DLayout) {
     const nodes = next.nodes;
     const n = nodes.length;
-    const finalIndex = next.stages.length - 1;
+    const finalIndex = next.stages.findIndex((stage) => stage.isFinal);
 
     const p: Record<string, InstancedMesh> = {
       rug: instanced(geo.plane, mat.rug, n),
@@ -742,7 +794,7 @@ export function createBracket3DScene(
       ghutra: instanced(headGeo.scarf, mat.ghutra, n * 4),
       agal: instanced(headGeo.agal, mat.agal, n * 4),
       playedCard: instanced(geo.box, mat.card, n),
-      liveLamp: instanced(geo.sphere, mat.edgeLive, n),
+      liveLamp: instanced(geo.sphere, mat.live, n),
       deck: instanced(geo.box, mat.cardBack, n),
       hourglass: instanced(propGeo.hourglassFrame, mat.wood, n),
       sand: instanced(propGeo.hourglassSand, mat.sand, n),
@@ -830,42 +882,6 @@ export function createBracket3DScene(
     root.add(selector);
   }
 
-  function buildConnectors(root: Group, next: Bracket3DLayout) {
-    const stripWidth = 0.2;
-    const stripDepth = 0.05;
-    next.edges.forEach((edge, index) => {
-      const path = buildBracket3DPath(next, edge, index);
-      const segments: BufferGeometry[] = [];
-      // Stagger overlapping strips so they never share a plane.
-      const lift = (index % 4) * 0.004;
-      for (let i = 1; i < path.length; i++) {
-        const p = path[i - 1]!;
-        const q = path[i]!;
-        const dx = Math.abs(q.x - p.x);
-        const dy = Math.abs(q.y - p.y);
-        const dz = Math.abs(q.z - p.z);
-        const vertical = dy > 1e-4;
-        const segment = new BoxGeometry(
-          dx > 1e-4 ? dx + stripWidth : stripWidth,
-          vertical ? dy + stripDepth : stripDepth,
-          vertical ? stripDepth : dz > 1e-4 ? dz + stripWidth : stripWidth,
-        );
-        segment.translate(
-          (p.x + q.x) / 2,
-          (p.y + q.y) / 2 + (vertical ? 0 : lift),
-          (p.z + q.z) / 2 + (vertical ? lift : 0),
-        );
-        segments.push(segment);
-      }
-      if (!segments.length) return;
-      const merged = own(mergeGeometries(segments)!);
-      for (const segment of segments) segment.dispose();
-      const mesh = new Mesh(merged, mat.edge);
-      root.add(mesh);
-      connectors.push({ from: edge.from, mesh });
-    });
-  }
-
   function clearWorld() {
     if (world) scene.remove(world);
     for (const item of owned) item.dispose();
@@ -873,14 +889,49 @@ export function createBracket3DScene(
     textureCache.clear();
     owned = [];
     world = null;
+    tableLayer = null;
+    entering = null;
+    selecting = null;
     tables.clear();
-    connectors = [];
     parts = null;
     liveTables = [];
     selector = null;
   }
 
+  function captureFrame() {
+    if (!fadeCtx) return;
+    renderer.render(scene, camera);
+    const remaining = fadeAnimation ? Number(getComputedStyle(fade).opacity) : 0;
+    let previous: HTMLCanvasElement | null = null;
+    if (remaining > 0.01) {
+      previous = document.createElement("canvas");
+      previous.width = fade.width;
+      previous.height = fade.height;
+      previous.getContext("2d")?.drawImage(fade, 0, 0);
+    }
+    fadeAnimation?.cancel();
+    fade.width = canvas.width;
+    fade.height = canvas.height;
+    fadeCtx.globalAlpha = 1;
+    fadeCtx.drawImage(canvas, 0, 0);
+    if (previous) {
+      fadeCtx.globalAlpha = remaining;
+      fadeCtx.drawImage(previous, 0, 0, fade.width, fade.height);
+      fadeCtx.globalAlpha = 1;
+    }
+    const animation = fade.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: reducedMotion.matches ? 150 : FADE_MS,
+      easing: "cubic-bezier(0.33, 0, 0.2, 1)",
+    });
+    fadeAnimation = animation;
+    animation.onfinish = () => {
+      if (fadeAnimation === animation) fadeAnimation = null;
+    };
+  }
+
   function setLayout(next: Bracket3DLayout) {
+    const changing = !!world && next !== layout && next.nodes.length > 0;
+    if (changing) captureFrame();
     layout = next;
     clearWorld();
     if (next.nodes.length === 0) {
@@ -889,16 +940,20 @@ export function createBracket3DScene(
     }
     world = new Group();
     buildHall(world, next);
-    const last = next.stages[next.stages.length - 1]!;
-    next.stages.forEach((stage, i) => buildStage(world!, stage, next.stages[i - 1], last));
-    buildFinalDais(world, next);
-    buildTables(world, next);
-    buildConnectors(world, next);
+    for (const stage of next.stages) buildStage(world, stage);
+    tableLayer = new Group();
+    world.add(tableLayer);
+    buildFinalDais(tableLayer, next);
+    buildTables(tableLayer, next);
     scene.add(world);
     updatePanLimits(next);
     updateLimits();
     applyData();
-    select(selectedId);
+    select(selectedId, false);
+    if (changing && !reducedMotion.matches) {
+      entering = -1;
+      tableLayer.position.y = -0.6;
+    }
   }
 
   function setMap(
@@ -1070,10 +1125,6 @@ export function createBracket3DScene(
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    for (const { from, mesh } of connectors) {
-      const state = data.get(from)?.state;
-      mesh.material = state === "Ended" ? mat.edgeDone : state === "Running" ? mat.edgeLive : mat.edge;
-    }
     pruneTextures();
     invalidate();
   }
@@ -1093,20 +1144,21 @@ export function createBracket3DScene(
         const assigned = seat.side === "us" ? info.usSeated : info.themSeated;
         if (!assigned) return;
         const j = index * 4 + k;
-        const active = k === turn ? Math.sin(phase * Math.PI) : 0;
+        const active = k === turn ? 0.5 - 0.5 * Math.cos(phase * Math.PI * 2) : 0;
         poseArms(node, j, seat.angle, active * 0.18, active * 0.08);
         const head = seatPoint(seat.angle, SEAT_RADIUS, 0, -0.04);
-        const sway = Math.sin(time * 1.3 + j) * 0.25;
-        poseHead(node, j, seat.side, head.x, 1.22 + Math.sin(time * 2 + j) * 0.01, head.z, seat.angle + sway);
+        const sway = Math.sin(time * 0.9 + j) * 0.2;
+        poseHead(node, j, seat.side, head.x, 1.22 + Math.sin(time * 1.4 + j) * 0.008, head.z, seat.angle + sway);
       });
 
-      place(p.liveLamp!, index, node, BOARD.x, BOARD_TOP + 0.3, BOARD.z, 0.2 + Math.sin(time * 4) * 0.05);
+      place(p.liveLamp!, index, node, BOARD.x, BOARD_TOP + 0.3, BOARD.z, 0.21 + Math.sin(time * 2.4) * 0.03);
 
       const seat = SEATS[turn]!;
       const travel = MathUtils.smoothstep(phase, 0.2, 0.8);
       const card = seatPoint(seat.angle, MathUtils.lerp(0.85, 0.3, travel), 0.15);
       const arc = Math.sin(travel * Math.PI) * 0.25;
-      place(p.playedCard!, index, node, card.x, 0.92 + arc, card.z, 0.12, 0.01, 0.17, seat.angle + travel);
+      const shown = MathUtils.smoothstep(phase, 0, 0.2) * (1 - MathUtils.smoothstep(phase, 0.82, 1));
+      place(p.playedCard!, index, node, card.x, 0.92 + arc, card.z, 0.12 * shown, 0.01 * shown, 0.17 * shown, seat.angle + travel);
     }
     for (const key of ["arm", "hand", "fan", "face", "beard", "shemagh", "ghutra", "agal", "playedCard", "liveLamp"]) {
       p[key]!.instanceMatrix.needsUpdate = true;
@@ -1118,15 +1170,28 @@ export function createBracket3DScene(
     applyData();
   }
 
-  function select(id: string | null) {
+  function select(id: string | null, animate = true) {
+    const changed = id !== selectedId;
     selectedId = id;
     if (!selector) return;
     const table = id ? tables.get(id) : undefined;
-    selector.visible = !!table;
+    const smooth = animate && !reducedMotion.matches;
     if (table) {
       const { x, y, z, scale } = table.node;
       selector.position.set(x, y + 0.16, z);
-      selector.scale.setScalar(scale);
+      selector.visible = true;
+      if (smooth && changed) {
+        selectMat.opacity = 0;
+        selecting = { start: -1, scale, from: 0, to: 1 };
+      } else if (!selecting) {
+        selectMat.opacity = 1;
+        selector.scale.setScalar(scale);
+      }
+    } else if (smooth && selector.visible) {
+      if (changed) selecting = { start: -1, scale: selector.scale.x / MathUtils.lerp(0.9, 1, selectMat.opacity), from: selectMat.opacity, to: 0 };
+    } else {
+      selecting = null;
+      selector.visible = false;
     }
     invalidate();
   }
@@ -1139,8 +1204,6 @@ export function createBracket3DScene(
     mat.frame.color.set(palette.frame);
     mat.stage.color.set(palette.stage);
     mat.stageTop.color.set(palette.stageTop);
-    mat.edge.color.set(palette.edge);
-    mat.edgeDone.color.set(palette.edgeDone);
     ambient.intensity = 0.9 * palette.light;
     if (layout) setLayout(layout);
     invalidate();
@@ -1254,6 +1317,8 @@ export function createBracket3DScene(
     canvas.removeEventListener("pointerdown", onPointerDown);
     canvas.removeEventListener("pointerup", onPointerUp);
     canvas.removeEventListener("pointercancel", onPointerCancel);
+    fadeAnimation?.cancel();
+    fade.remove();
     controls.dispose();
     clearWorld();
     logoMat.map?.dispose();

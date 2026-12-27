@@ -1,93 +1,74 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  BRACKET_3D_HALL,
   bracket3DSignature,
   buildBracket3DLayout,
-  buildBracket3DPath,
+  buildBracket3DRounds,
+  defaultBracket3DRound,
 } from "../features/tournament/bracket/utils/bracket3dLayout.ts";
 
-const node = (id, level, extra = {}) => ({
+const match = (id, level, state = "Created", extra = {}) => ({
   id,
-  data: { match: { level, ...extra } },
+  level,
+  state,
+  roundName: String(4 - level),
+  ...extra,
 });
 
-test("climbs one stage per round up to the final", () => {
-  const layout = buildBracket3DLayout(
-    [node("f", 1), node("s", 2), node("q", 3)],
-    [],
-  );
-  const [q, s, f] = layout.stages;
-  assert.equal(q.level, 3);
-  assert.ok(s.y > q.y && f.y > s.y);
-  assert.equal(s.front, q.back);
-  assert.ok(f.isFinal && !s.isFinal);
-  assert.ok(q.width > s.width && s.width > f.width);
-  const final = layout.nodes.find((n) => n.id === "f");
-  assert.equal(final.y, f.y);
-  assert.ok(final.scale > 1);
-});
-
-test("keeps every table inside its stage and wraps wide rounds", () => {
-  const count = BRACKET_3D_HALL.maxColumns + 3;
-  const nodes = Array.from({ length: count }, (_, i) => node(`m${i}`, 2));
-  const layout = buildBracket3DLayout([...nodes, node("f", 1)], []);
-  for (const n of layout.nodes) {
-    const stage = layout.stages[n.stage];
-    assert.ok(Math.abs(n.x) < stage.width / 2);
-    assert.ok(n.z < stage.front && n.z > stage.back);
-  }
-  const rows = new Set(layout.nodes.filter((n) => n.stage === 0).map((n) => n.z));
-  assert.equal(rows.size, 2);
-});
-
-test("orients connectors from the qualifying match on both sides", () => {
-  const nodes = [
-    node("left", 2),
-    node("final", 1, { matchQualifyThemTeamId: "left", matchQualifyUsTeamId: "right" }),
-    node("right", 2),
-  ];
-  const layout = buildBracket3DLayout(nodes, [
-    { id: "1", source: "left", target: "final" },
-    { id: "2", source: "final", target: "right" },
-    { id: "3", source: "missing", target: "final" },
+test("orders rounds from the first to the final", () => {
+  const rounds = buildBracket3DRounds([
+    match("f", 1),
+    match("b", 3, "Created", { tableName: "10" }),
+    match("s", 2),
+    match("a", 3, "Created", { tableName: "2" }),
   ]);
-  assert.equal(layout.edges.length, 2);
-  assert.deepEqual(layout.edges.map((e) => [e.from, e.to]), [
-    ["left", "final"],
-    ["right", "final"],
-  ]);
+  assert.deepEqual(rounds.map((r) => r.label), ["الجولة 1", "الجولة 2", "الجولة 3"]);
+  assert.deepEqual(rounds[0].matchIds, ["a", "b"]);
+  assert.ok(rounds[2].isFinal && !rounds[0].isFinal);
 });
 
-test("routes connectors along the floors and up each stage face", () => {
-  const count = BRACKET_3D_HALL.maxColumns + 3;
-  const lower = Array.from({ length: count }, (_, i) => node(`m${i}`, 3));
-  const nodes = [...lower, node("s", 2), node("f", 1)];
-  const edges = [
-    ...lower.map((n) => ({ id: n.id, source: n.id, target: "s" })),
-    { id: "skip", source: "m0", target: "f" },
-  ];
-  const layout = buildBracket3DLayout(nodes, edges);
-  layout.edges.forEach((edge, i) => {
-    const path = buildBracket3DPath(layout, edge, i);
-    assert.ok(path.length > 2);
-    for (let k = 1; k < path.length; k++) {
-      const p = path[k - 1];
-      const q = path[k];
-      const axes = ["x", "y", "z"].filter((axis) => Math.abs(p[axis] - q[axis]) > 1e-4);
-      assert.equal(axes.length, 1);
-      if (axes[0] === "y") {
-        assert.ok(layout.stages.some((s) => Math.abs(s.front - p.z) < 0.1));
-      } else {
-        assert.ok(layout.stages.some((s) => Math.abs(s.y - p.y) < 0.2));
-      }
+test("opens the live, first or last round by default", () => {
+  const pick = (states, finished) =>
+    defaultBracket3DRound(
+      buildBracket3DRounds(states.map((state, i) => match(`m${i}`, 3 - i, state))),
+      finished,
+    );
+  assert.equal(pick(["Created", "Created", "Created"]), "r:1");
+  assert.equal(pick(["Ended", "Running", "Created"]), "r:2");
+  assert.equal(pick(["Ended", "Paused", "Created"]), "r:2");
+  assert.equal(pick(["Ended", "Created", "Created"]), "r:2");
+  assert.equal(pick(["Ended", "Ended", "Ended"]), "r:3");
+  assert.equal(pick(["Ended", "Created", "Created"], true), "r:3");
+  assert.equal(defaultBracket3DRound([]), null);
+});
+
+test("keeps every table of the round inside its stage", () => {
+  const matches = Array.from({ length: 20 }, (_, i) => match(`m${i}`, 2));
+  const [round] = buildBracket3DRounds([...matches, match("f", 1)]);
+  for (const shape of ["wide", "square"]) {
+    const layout = buildBracket3DLayout(round, shape);
+    const [stage] = layout.stages;
+    assert.equal(layout.nodes.length, 20);
+    for (const n of layout.nodes) {
+      assert.ok(Math.abs(n.x) < stage.width / 2);
+      assert.ok(n.z < stage.front && n.z > stage.back);
     }
-  });
+  }
+  const [wide] = buildBracket3DLayout(round, "wide").stages;
+  const [square] = buildBracket3DLayout(round, "square").stages;
+  assert.ok(wide.width > wide.front - wide.back);
+  assert.equal(square.width, square.front - square.back);
+});
+
+test("enlarges the final table", () => {
+  const rounds = buildBracket3DRounds([match("s", 2), match("f", 1)]);
+  assert.equal(buildBracket3DLayout(rounds[0]).nodes[0].scale, 1);
+  assert.ok(buildBracket3DLayout(rounds[1]).nodes[0].scale > 1);
 });
 
 test("handles an empty bracket and keeps a stable signature", () => {
-  assert.deepEqual(buildBracket3DLayout([], []).nodes, []);
-  const before = [node("a", 1, { state: "Created" })];
-  const after = [node("a", 1, { state: "Running" })];
-  assert.equal(bracket3DSignature(before, []), bracket3DSignature(after, []));
+  assert.deepEqual(buildBracket3DLayout(null).nodes, []);
+  const before = buildBracket3DRounds([match("a", 1)])[0];
+  const after = buildBracket3DRounds([match("a", 1, "Running")])[0];
+  assert.equal(bracket3DSignature(before, "wide"), bracket3DSignature(after, "wide"));
 });
