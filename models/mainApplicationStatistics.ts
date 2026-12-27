@@ -43,6 +43,12 @@ export type DailyStatistics = {
    */
   uniqueActiveUsers: number;
   /**
+   * Total recorded merch screen views in the range, including repeat visits
+   * by the same person. Dates before `2026-12-01` contribute zero.
+   * Absent on API deployments that predate this field.
+   */
+  merchScreenVisits?: number;
+  /**
    * Oldest `daily_statistics` update timestamp among the selected rows
    * (UTC). Not the GA4 request time.
    */

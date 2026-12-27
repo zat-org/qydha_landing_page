@@ -133,7 +133,14 @@
                   المستخدمون والنشاط
                 </h2>
               </div>
-              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div
+                class="grid grid-cols-1 gap-4"
+                :class="
+                  rangeUserMetrics.length > 2
+                    ? 'sm:grid-cols-3'
+                    : 'sm:grid-cols-2'
+                "
+              >
                 <article
                   v-for="metric in rangeUserMetrics"
                   :key="metric.key"
@@ -897,22 +904,39 @@ function metricsFrom<T extends Record<string, unknown>>(
   }));
 }
 
-const rangeUserMetrics = computed(() =>
-  rangeData.value
-    ? metricsFrom(rangeData.value, [
-        {
-          key: "registeredUsers",
-          label: "عدد المسجلين",
-          icon: "i-heroicons-user-plus",
-        },
-        {
-          key: "uniqueActiveUsers",
-          label: "المستخدمين النشطين للفترة",
-          icon: "i-heroicons-user-group",
-        },
-      ])
-    : [],
-);
+const rangeUserMetrics = computed(() => {
+  const stats = rangeData.value;
+  if (!stats) return [];
+
+  const metrics = metricsFrom(stats, [
+    {
+      key: "registeredUsers",
+      label: "عدد المسجلين",
+      icon: "i-heroicons-user-plus",
+    },
+    {
+      key: "uniqueActiveUsers",
+      label: "المستخدمين النشطين للفترة",
+      icon: "i-heroicons-user-group",
+    },
+  ]);
+
+  // Older API deployments omit this field; only a real count is shown.
+  const { merchScreenVisits } = stats;
+  if (
+    typeof merchScreenVisits === "number" &&
+    Number.isFinite(merchScreenVisits)
+  ) {
+    metrics.push({
+      key: "merchScreenVisits",
+      label: "زيارات المتجر",
+      icon: "i-heroicons-shopping-bag",
+      value: merchScreenVisits,
+    });
+  }
+
+  return metrics;
+});
 
 const rangeDownloadMetrics = computed(() =>
   rangeData.value
