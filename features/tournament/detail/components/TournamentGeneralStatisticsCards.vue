@@ -15,16 +15,27 @@
           {{ metric.label }}
         </p>
       </div>
-      <p
-        class="text-2xl font-bold"
-        :class="
-          metric.isEmpty
-            ? 'text-gray-400 dark:text-gray-500'
-            : 'text-gray-900 dark:text-white'
-        "
-      >
-        {{ metric.display }}
-      </p>
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p
+          class="text-2xl font-bold"
+          :class="
+            metric.isEmpty
+              ? 'text-gray-400 dark:text-gray-500'
+              : 'text-gray-900 dark:text-white'
+          "
+        >
+          {{ metric.display }}
+        </p>
+        <p
+          v-if="metric.rate"
+          class="text-sm text-gray-600 dark:text-gray-400"
+        >
+          <span class="font-semibold text-gray-900 dark:text-white">{{
+            metric.rate
+          }}</span>
+          من المسجلين
+        </p>
+      </div>
     </article>
   </div>
 </template>
@@ -42,9 +53,18 @@ function formatCount(value: number) {
   return value.toLocaleString("ar-EG");
 }
 
+const percentFormatter = new Intl.NumberFormat("ar-EG", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+
 const metrics = computed(() => {
   const d = props.data;
   const median = d.medianMatchDurationMinutes;
+  const rateOfParticipants = (count: number) =>
+    d.participantTeamsCount > 0
+      ? percentFormatter.format(count / d.participantTeamsCount)
+      : undefined;
 
   return [
     {
@@ -59,6 +79,7 @@ const metrics = computed(() => {
       label: "منسحبون قبل أول مباراة",
       icon: "i-mdi-account-remove",
       display: formatCount(d.withdrawnTeamsBeforeFirstMatchCount),
+      rate: rateOfParticipants(d.withdrawnTeamsBeforeFirstMatchCount),
       isEmpty: false,
     },
     {
@@ -66,6 +87,7 @@ const metrics = computed(() => {
       label: "فرق غائبة",
       icon: "i-mdi-account-off",
       display: formatCount(d.absentTeamsCount),
+      rate: rateOfParticipants(d.absentTeamsCount),
       isEmpty: false,
     },
     {

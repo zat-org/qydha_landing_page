@@ -10,7 +10,7 @@
     ]"
   >
   <NuxtLoadingIndicator color="#f59e0b" :height="3" />
-  <UApp >   
+  <UApp :locale="ar">
     <div  class="w-full h-full flex flex-col flex-1" data-vaul-drawer-wrapper>
       <NuxtLayout >
         <NuxtPage  />
@@ -24,6 +24,8 @@
 </template>
 
 <script setup lang="ts">
+import { ar } from "@nuxt/ui/locale";
+
 const showDevtools = import.meta.dev;
 const VueQueryDevtools = showDevtools
   ? defineAsyncComponent(() =>

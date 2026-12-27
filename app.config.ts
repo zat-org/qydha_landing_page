@@ -41,13 +41,6 @@ export default defineAppConfig({
                 content: "flex flex-col  flex-1"
             }
         },
-        pagination: {
-            slots: {
-                list: 'flex-row-reverse',
-
-            }
-        },
-        
         input: {
             slots: {
                 root: 'w-full',
