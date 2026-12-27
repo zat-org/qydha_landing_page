@@ -1,118 +1,185 @@
 <template>
-  <section id="calculators"
-    class="py-16 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
-    <div class="container mx-auto px-4">
-      <div class="text-center space-y-4 mb-12" data-aos="fade-down" data-aos-once="true">
-        <h2
-          class="text-4xl font-bold bg-gradient-to-r h-[50px] from-amber-500 to-amber-600 dark:from-amber-400 dark:to-amber-500 bg-clip-text text-transparent">
-          حاسبات قيدها
-        </h2>
-        <p class="text-xl text-gray-700 dark:text-gray-300">
-          اختر العبة اللى تريدها وحنا نقيدها
-        </p>
+  <section id="calculators" class="l-section">
+    <div class="l-container">
+      <div class="l-head" data-aos="fade-up" data-aos-once="true">
+        <h2 class="l-title">حاسبات قيدها</h2>
+        <p class="l-lead">اختر العبة اللى تريدها وحنا نقيدها</p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-
-        <!-- Baloot Calculator Card -->
-        <UCard data-aos="fade-up" data-aos-delay="100" data-aos-once="true"
-          class="transform transition-all duration-300 hover:scale-105">
-          <div class="flex flex-col items-center space-y-4">
-            <div class="p-4 rounded-full bg-amber-100 dark:bg-white/10">
-              <img src="@/assets/images/baloot.svg" class="h-16 w-16" alt="baloot" />
-            </div>
-            <h3 class="text-2xl font-bold text-amber-900 dark:text-white">حاسبة بلوت</h3>
-            <div class="text-sm text-gray-700 dark:text-gray-100 space-y-3">
-              <div class="flex items-center gap-2">
-                <Icon name="material-symbols:playing-cards" class="text-amber-600 dark:text-white" />
-                <span>عدد الورق: (32 ورقة)</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <Icon name="material-symbols:group" class="text-amber-600 dark:text-white" />
-                <span>عدد اللاعبين: 4 لاعبين</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <Icon name="material-symbols:groups" class="text-amber-600 dark:text-white" />
-                <span>عدد الفرق: فريقين (كل فريق لاعبين)</span>
-              </div>
-              <div class="pt-2">
-                <p class="font-semibold text-amber-700 dark:text-white mb-2">طريقة اللعبة:</p>
-                <ul class="list-decimal ms-5 space-y-2 text-gray-600 dark:text-gray-300">
-                  <li>عدة جولات</li>
-                  <li>الفائز الذي جمع عدد نقاط من الجولات بناء على ورق اللعب</li>
-                </ul>
-              </div>
-            </div>
+      <div class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <article
+          v-for="game in games"
+          :key="game.title"
+          class="l-panel c-card"
+          :class="`c-${game.key}`"
+        >
+          <div class="c-art">
+            <img
+              :src="game.image"
+              :alt="game.title"
+              width="112"
+              height="112"
+              loading="lazy"
+            />
+            <span v-if="game.soon" class="l-badge c-soon">قريبا</span>
           </div>
-        </UCard>
-
-
-        <!-- Hand Calculator Card -->
-        <UCard data-aos="fade-up" data-aos-once="true" class="transform transition-all duration-300 hover:scale-105">
-          <div class="flex flex-col items-center space-y-4">
-            <div class="p-4 rounded-full bg-blue-100 dark:bg-white/10">
-              <img src="@/assets/images/hand.svg" class="h-16 w-16" alt="hand" />
-            </div>
-            <h3 class="text-2xl font-bold text-blue-900 dark:text-white">حاسبة هاند</h3>
-            <div class="text-sm text-gray-700 dark:text-gray-300 space-y-3">
-              <div class="flex items-center gap-2">
-                <Icon name="material-symbols:playing-cards" class="text-blue-600 dark:text-amber-400" />
-                <span>عدد الورق (52 ورقة)</span>
-              </div>
-              <div class="flex items-center gap-2">
-                <Icon name="material-symbols:group" class="text-blue-600 dark:text-amber-400" />
-                <span>عدد اللاعبين 2 إلى 5 لاعب</span>
-              </div>
-              <div class="pt-2">
-                <p class="font-semibold text-blue-700 dark:text-amber-400 mb-2">طريقة اللعبة:</p>
-                <ul class="list-decimal ms-5 space-y-2 text-gray-600 dark:text-gray-300">
-                  <li>تكوين مجموعات من الأوراق (تسلسلات أو مجموعات من نفس القيمة) لإنهاء يدك بأسرع وقت ممكن</li>
-                  <li>تتم اللعبة على عدة جولات</li>
-                  <li>يسعى اللاعبون لتقليل مجموع نقاطهم، إذ أن الأوراق المتبقية في يد اللاعب تحتسب كنقاط سلبية عند
-                    الجولة انتهاء</li>
-                  <li>الفائز باللعبة الذي يجمع أقل عدد من النقاط بعد عدد محدد من الجولات.</li>
-                </ul>
-              </div>
-            </div>
+          <div class="c-body">
+            <h3 class="c-title">{{ game.title }}</h3>
+            <ul class="c-meta">
+              <li v-for="meta in game.meta" :key="meta.text">
+                <UIcon :name="meta.icon" class="c-meta-icon" />
+                <span>{{ meta.text }}</span>
+              </li>
+            </ul>
+            <p class="c-rules-title">طريقة اللعبة:</p>
+            <ol class="c-rules">
+              <li v-for="rule in game.rules" :key="rule">{{ rule }}</li>
+            </ol>
           </div>
-        </UCard>
-
-        <!-- Trex Calculator Card -->
-        <UCard data-aos="fade-up" data-aos-delay="200" data-aos-once="true"
-          class="transform transition-all duration-300 hover:scale-105">
-          <div class="flex flex-col items-center space-y-4">
-            <div class="p-4 rounded-full bg-purple-100 dark:bg-white/10">
-              <img src="@/assets/images/trex.svg" class="h-16 w-16" alt="trex" />
-            </div>
-            <div class="flex items-center gap-2">
-              <h3 class="text-2xl font-bold text-purple-900 dark:text-white">حاسبة تريكس</h3>
-              <UBadge color="warning" class="text-xs">قريبا</UBadge>
-            </div>
-            <div class="text-sm text-gray-700 dark:text-gray-300 space-y-3">
-              <div class="flex items-center gap-2">
-                <Icon name="material-symbols:group" class="text-purple-600 dark:text-amber-400" />
-                <span>عدد اللاعبين: 4 لاعبين</span>
-              </div>
-              <div class="pt-2">
-                <p class="font-semibold text-purple-700 dark:text-amber-400 mb-2">طريقة اللعبة:</p>
-                <ul class="list-decimal ms-5 space-y-2 text-gray-600 dark:text-gray-300">
-                  <li>خمس ألعاب مختلفة تُلعب على مدار أربع جولات</li>
-                  <li>الألعاب الخمس بالترتيب هي: "التريكس"، "الملكة"، "اللطوش"، "الديناري"، و"الكبوش" في كل جولة يتم
-                    تعيين "ملك" (اللاعب الذي يختار ترتيب الألعاب)</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </UCard>
+        </article>
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-// Add any component logic here
+import baloot from "~/assets/images/baloot.svg";
+import hand from "~/assets/images/hand.svg";
+import trex from "~/assets/images/trex.svg";
+
+const cards = "i-heroicons-square-2-stack";
+const players = "i-heroicons-user-group";
+const teams = "i-heroicons-users";
+
+const games = [
+  {
+    key: "baloot",
+    title: "حاسبة بلوت",
+    image: baloot,
+    soon: false,
+    meta: [
+      { icon: cards, text: "عدد الورق: (32 ورقة)" },
+      { icon: players, text: "عدد اللاعبين: 4 لاعبين" },
+      { icon: teams, text: "عدد الفرق: فريقين (كل فريق لاعبين)" },
+    ],
+    rules: [
+      "عدة جولات",
+      "الفائز الذي جمع عدد نقاط من الجولات بناء على ورق اللعب",
+    ],
+  },
+  {
+    key: "hand",
+    title: "حاسبة هاند",
+    image: hand,
+    soon: false,
+    meta: [
+      { icon: cards, text: "عدد الورق (52 ورقة)" },
+      { icon: players, text: "عدد اللاعبين 2 إلى 5 لاعب" },
+    ],
+    rules: [
+      "تكوين مجموعات من الأوراق (تسلسلات أو مجموعات من نفس القيمة) لإنهاء يدك بأسرع وقت ممكن",
+      "تتم اللعبة على عدة جولات",
+      "يسعى اللاعبون لتقليل مجموع نقاطهم، إذ أن الأوراق المتبقية في يد اللاعب تحتسب كنقاط سلبية عند الجولة انتهاء",
+      "الفائز باللعبة الذي يجمع أقل عدد من النقاط بعد عدد محدد من الجولات.",
+    ],
+  },
+  {
+    key: "trex",
+    title: "حاسبة تريكس",
+    image: trex,
+    soon: true,
+    meta: [{ icon: players, text: "عدد اللاعبين: 4 لاعبين" }],
+    rules: [
+      "خمس ألعاب مختلفة تُلعب على مدار أربع جولات",
+      'الألعاب الخمس بالترتيب هي: "التريكس"، "الملكة"، "اللطوش"، "الديناري"، و"الكبوش" في كل جولة يتم تعيين "ملك" (اللاعب الذي يختار ترتيب الألعاب)',
+    ],
+  },
+];
 </script>
 
 <style scoped>
-/* Add any component-specific styles here */
+.c-baloot {
+  --c-from: #1d1a45;
+  --c-to: #6b2a63;
+}
+.c-hand {
+  --c-from: #0d1a3d;
+  --c-to: #133a8a;
+}
+.c-trex {
+  --c-from: #141c3d;
+  --c-to: #1b6b6a;
+}
+
+.c-card {
+  overflow: hidden;
+}
+
+.c-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 11rem;
+  background: linear-gradient(180deg, var(--c-from), var(--c-to));
+}
+
+.c-art img {
+  width: 7rem;
+  height: 7rem;
+  object-fit: contain;
+}
+
+.c-soon {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-end: 1rem;
+}
+
+.c-body {
+  padding: 1.5rem;
+}
+
+.c-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.c-meta {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 1rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--l-line);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.c-meta li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.c-meta-icon {
+  flex-shrink: 0;
+  font-size: 1.15rem;
+  color: var(--l-accent);
+}
+
+.c-rules-title {
+  font-weight: 600;
+  color: var(--l-accent);
+  margin-block-end: 0.4rem;
+}
+
+.c-rules {
+  display: grid;
+  gap: 0.4rem;
+  padding-inline-start: 1.25rem;
+  list-style: decimal;
+  font-size: 0.95rem;
+  line-height: 1.8;
+  color: var(--l-muted);
+}
 </style>

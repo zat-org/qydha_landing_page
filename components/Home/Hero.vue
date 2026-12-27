@@ -1,158 +1,136 @@
 <template>
   <section
     id="hero"
-    class="flex justify-center items-center min-h-[90vh] relative overflow-hidden bg-white dark:bg-gray-900"
+    class="hero relative isolate flex items-center overflow-hidden"
   >
-    <!-- Background decoration -->
-    <div
-      class="absolute inset-0 bg-linear-to-br from-amber-50/50 to-blue-50/50 dark:from-gray-800/50 dark:to-gray-900/50"
-    ></div>
-    <div
-      class="absolute inset-0 bg-center bg-no-repeat opacity-10 dark:opacity-5"
-    ></div>
-
-    <!-- Animated gradient overlay -->
-    <div
-      class="absolute inset-0 bg-linear-to-r from-transparent via-white/5 to-transparent dark:via-gray-800/5 animate-shimmer bg-size-[200%_100%]"
-    ></div>
+    <div class="hero-backdrop absolute inset-0 -z-10" aria-hidden="true" />
 
     <div
-      class="container mx-auto px-4 sm:px-4 flex flex-col lg:flex-row items-center justify-between gap-12 relative z-10"
+      class="l-container grid grid-cols-1 items-center gap-4 pb-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8 lg:pb-10"
     >
-      <div class="w-full lg:w-1/2 space-y-8 text-center lg:text-right">
-        <div class="space-y-5">
-          <h2
-            class="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 dark:text-white leading-loose dark:drop-shadow-lg"
-          >
-            <span
-              class="py-2 bg-linear-to-r from-gray-900 to-gray-700 dark:from-primary-400 dark:to-primary-600 bg-clip-text text-transparent"
-            >
-              ماتحلى الجلسه
-            </span>
-            <br />
+      <div class="relative z-10 min-w-0 text-center lg:text-start">
+        <h1 class="hero-title font-bold">
+          <span class="block">ماتحلى الجلسه</span>
+          <span class="hero-title-accent block">إلا بقيدها</span>
+        </h1>
 
-            <span class="text-gray-900 dark:text-gray-100 inline-block"
-              >إلا بقيدها</span
-            >
-          </h2>
-          <p
-            class="text-lg sm:text-xl text-gray-700 dark:text-gray-300 leading-relaxed max-w-2xl mx-auto lg:mx-0"
-          >
-            سهلناها عليكم … تطبيق حاسبة بلوت بإنعكاس شاشتين👏
-            <br />
-            سرعوا اللعب يا شباب حملوا التطبيق وخلونا نشوف لعبكم
-          </p>
-        </div>
+        <p
+          class="hero-body mx-auto mt-4 max-w-xl text-base sm:text-xl lg:mx-0 lg:mt-6"
+        >
+          سهلناها عليكم … تطبيق حاسبة بلوت بإنعكاس شاشتين👏
+          <br />
+          سرعوا اللعب يا شباب حملوا التطبيق وخلونا نشوف لعبكم
+        </p>
 
         <div
-          class="flex flex-col sm:flex-row gap-4 sm:gap-6 justify-center lg:justify-start items-center"
+          class="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap sm:gap-4 lg:mt-8 lg:justify-start"
         >
-          <UButton
-            color="primary"
-            class="w-full sm:w-auto px-8 sm:px-10 py-3 sm:py-4 text-base sm:text-lg font-semibold shadow-lg hover-lift"
+          <NuxtLink
             to="#download-section"
-            padded
+            class="l-btn l-btn--primary w-full sm:w-auto"
           >
-            <span class="flex items-center justify-center gap-2">
-              <UIcon name="i-heroicons-arrow-down-tray" class="text-xl" />
-              حمل التطبيق الان
-            </span>
-          </UButton>
-          <UButton
-            color="secondary"
-            variant="outline"
-            class="w-full sm:w-auto px-8 sm:px-10 py-3 sm:py-4 text-base sm:text-lg font-semibold hover-lift"
-            to="#features"
-            padded
-          >
-            <span class="flex items-center justify-center gap-2">
-              <UIcon name="i-heroicons-information-circle" class="text-xl" />
-              تعرف على خدماتنا
-            </span>
-          </UButton>
+            <UIcon name="i-heroicons-arrow-down-tray" class="text-xl" />
+            حمل التطبيق الان
+          </NuxtLink>
+          <NuxtLink to="#features" class="l-btn l-btn--ghost w-full sm:w-auto">
+            <UIcon name="i-heroicons-information-circle" class="text-xl" />
+            تعرف على خدماتنا
+          </NuxtLink>
         </div>
 
-        <div class="grid grid-cols-3 gap-4 sm:gap-8 pt-4">
-          <div class="text-center">
-            <div
-              class="text-xl sm:text-2xl font-bold text-primary-500 dark:text-primary-400"
-            >
-              +150K
-            </div>
-            <div class="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-              تنزيلات
-            </div>
+        <dl
+          class="hero-stats mx-auto mt-6 grid max-w-md grid-cols-3 lg:mx-0 lg:mt-10"
+        >
+          <div
+            v-for="stat in stats"
+            :key="stat.label"
+            class="hero-stat flex flex-col-reverse items-center gap-1 px-3 lg:items-start lg:first:ps-0"
+          >
+            <dt class="hero-stat-label text-sm">{{ stat.label }}</dt>
+            <dd class="hero-stat-value text-2xl font-bold sm:text-3xl">
+              <bdi dir="ltr">{{ stat.value }}</bdi>
+            </dd>
           </div>
-          <div class="text-center">
-            <div
-              class="text-xl sm:text-2xl font-bold text-primary-500 dark:text-primary-400"
-            >
-              50K+
-            </div>
-            <div class="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-              مستخدمين
-            </div>
-          </div>
-          <div class="text-center">
-            <div
-              class="text-xl sm:text-2xl font-bold text-primary-500 dark:text-primary-400"
-            >
-              4.8
-            </div>
-            <div class="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-              تقييم
-            </div>
-          </div>
-        </div>
+        </dl>
       </div>
 
-      <!-- Images container - hidden on mobile -->
-      <div class="hidden lg:block w-1/2 relative">
-        <div class="flex justify-center items-center h-full w-full">
-          <div class="relative h-[600px] w-[360px]">
-            <div
-              v-for="phone in phones"
-              :key="phone.src"
-              class="absolute"
-              :class="phone.position"
-            >
-              <div
-                class="phone-frame relative rounded-[2.75rem] bg-gray-900 p-2.5 shadow-2xl ring-1 ring-gray-700/60 dark:ring-gray-600 hover-scale"
-                :class="phone.width"
+      <div class="flex min-w-0 flex-col items-center">
+        <div
+          class="hero-stage relative w-full"
+          aria-hidden="true"
+          @click="toggleScene"
+        >
+          <div
+            class="hero-fallback absolute inset-0"
+            :class="{
+              'is-hidden': sceneState === 'ready',
+              'is-shown': sceneState === 'failed',
+            }"
+          >
+            <template v-if="scene === 'cards'">
+              <span
+                v-for="(card, i) in fallbackCards"
+                :key="i"
+                class="hero-fallback-card"
+                :class="{ 'is-back': card.back }"
+                :style="{ '--i': i - 2 }"
               >
-                <!-- Side buttons -->
-                <span
-                  class="absolute -left-[3px] top-24 h-8 w-[3px] rounded-l bg-gray-800"
-                ></span>
-                <span
-                  class="absolute -left-[3px] top-36 h-12 w-[3px] rounded-l bg-gray-800"
-                ></span>
-                <span
-                  class="absolute -right-[3px] top-32 h-16 w-[3px] rounded-r bg-gray-800"
-                ></span>
-
-                <!-- Screen -->
-                <div
-                  class="relative overflow-hidden rounded-[2.25rem] bg-black aspect-[1170/2532]"
-                >
-                  <!-- Dynamic island -->
+                <template v-if="!card.back">
                   <span
-                    class="absolute top-2 left-1/2 -translate-x-1/2 z-10 h-5 w-20 rounded-full bg-black"
-                  ></span>
-                  <img
-                    :src="phone.src"
-                    :alt="phone.alt"
-                    width="1170"
-                    height="2532"
-                    :loading="phone.main ? 'eager' : 'lazy'"
-                    :fetchpriority="phone.main ? 'high' : 'auto'"
-                    decoding="async"
-                    class="h-full w-full object-cover object-top dark:brightness-90"
-                  />
-                </div>
-              </div>
-            </div>
+                    class="hero-fallback-rank"
+                    :class="{ 'is-red': card.red }"
+                    >{{ card.rank }}</span
+                  >
+                  <span
+                    class="hero-fallback-suit"
+                    :class="{ 'is-red': card.red }"
+                    >{{ card.suit }}</span
+                  >
+                </template>
+              </span>
+            </template>
+            <template v-else>
+              <span
+                v-for="phone in fallbackPhones"
+                :key="phone.src"
+                class="hero-fallback-phone"
+                :style="{ '--i': phone.i }"
+              >
+                <img
+                  :src="phone.src"
+                  alt=""
+                  width="1170"
+                  height="2532"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </span>
+            </template>
           </div>
+
+          <ClientOnly>
+            <LazyHomeHeroCardsScene
+              class="hero-canvas"
+              :class="{ 'is-ready': sceneState === 'ready' }"
+              :mode="scene"
+              @ready="sceneState = 'ready'"
+              @fail="sceneState = 'failed'"
+            />
+          </ClientOnly>
+        </div>
+
+        <div class="hero-switch" role="group" aria-label="اختر العرض">
+          <button
+            v-for="option in sceneOptions"
+            :key="option.value"
+            type="button"
+            class="hero-switch-btn"
+            :aria-pressed="scene === option.value"
+            @click="scene = option.value"
+          >
+            <UIcon :name="option.icon" class="text-lg" />
+            {{ option.label }}
+          </button>
         </div>
       </div>
     </div>
@@ -160,77 +138,303 @@
 </template>
 
 <script setup lang="ts">
+import type { HeroScene } from "~/composables/useHeroCardsScene";
 import homeImg from "~/assets/images/home_page-portrait.jpeg";
 import balootImg from "~/assets/images/baloot_page-portrait.jpeg";
 import subscriptionImg from "~/assets/images/subscription_page-portrait.jpeg";
 
-const phones = [
+const sceneState = ref<"loading" | "ready" | "failed">("loading");
+const scene = ref<HeroScene>("cards");
+const toggleScene = () => {
+  scene.value = scene.value === "cards" ? "phones" : "cards";
+};
+
+const sceneOptions: { value: HeroScene; label: string; icon: string }[] = [
+  { value: "cards", label: "أوراق البلوت", icon: "i-heroicons-square-2-stack" },
   {
-    src: balootImg,
-    alt: "",
-    width: "w-[230px]",
-    position:
-      "top-1/2 right-0 -translate-y-1/2 translate-x-1/3 rotate-15 z-10",
-    main: false,
+    value: "phones",
+    label: "التطبيق",
+    icon: "i-heroicons-device-phone-mobile",
   },
-  {
-    src: subscriptionImg,
-    alt: "",
-    width: "w-[230px]",
-    position:
-      "top-1/2 left-0 -translate-y-1/2 -translate-x-1/3 rotate-[-15deg] z-10",
-    main: false,
-  },
-  {
-    src: homeImg,
-    alt: "تطبيق قيدها",
-    width: "w-[270px]",
-    position: "top-0 left-1/2 -translate-x-1/2 z-20",
-    main: true,
-  },
+];
+
+const stats = [
+  { value: "+150K", label: "تنزيلات" },
+  { value: "50K+", label: "مستخدمين" },
+  { value: "4.8", label: "تقييم" },
+];
+
+const fallbackCards = [
+  { rank: "", suit: "", red: false, back: true },
+  { rank: "10", suit: "♣", red: false, back: false },
+  { rank: "K", suit: "♦", red: true, back: false },
+  { rank: "J", suit: "♥", red: true, back: false },
+  { rank: "A", suit: "♠", red: false, back: false },
+];
+
+const fallbackPhones = [
+  { src: subscriptionImg, i: -1 },
+  { src: balootImg, i: 1 },
+  { src: homeImg, i: 0 },
 ];
 </script>
 
 <style scoped>
-@keyframes pulse-glow {
-  0%,
-  100% {
-    box-shadow:
-      0 0 20px rgba(245, 158, 11, 0.5),
-      0 0 40px rgba(245, 158, 11, 0.3);
+.hero {
+  min-height: 100svh;
+  padding-block-start: calc(var(--l-header) + 1.5rem);
+  background: var(--l-ground);
+  color: var(--l-ink);
+}
+
+.hero-backdrop {
+  background:
+    radial-gradient(60% 70% at 26% 52%, var(--l-wash-plum) 0%, transparent 70%),
+    radial-gradient(
+      40% 45% at 18% 88%,
+      var(--l-wash-orange) 0%,
+      transparent 70%
+    ),
+    radial-gradient(50% 50% at 85% 0%, var(--l-wash-navy) 0%, transparent 70%),
+    var(--l-ground);
+}
+
+.hero-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    color-mix(in oklch, var(--l-ink) 7%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  mask-image: radial-gradient(70% 70% at 30% 50%, #000 0%, transparent 75%);
+}
+
+.hero-title {
+  font-size: clamp(2.4rem, 1.6rem + 3.4vw, 4.25rem);
+  line-height: 1.35;
+  color: var(--l-ink);
+}
+
+.hero-title-accent {
+  color: var(--l-accent-display);
+}
+
+.hero-body {
+  color: var(--l-muted);
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+
+.hero-stats {
+  border-block-start: 1px solid var(--l-line);
+  padding-block-start: 1.25rem;
+}
+
+.hero-stat + .hero-stat {
+  border-inline-start: 1px solid var(--l-line);
+}
+
+.hero-stat-value {
+  color: var(--l-accent-display);
+  line-height: 1.3;
+}
+
+.hero-stat-label {
+  color: var(--l-muted);
+  line-height: 1.6;
+}
+
+.hero-stage {
+  height: clamp(17rem, 80vw, 26rem);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hero-canvas {
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+
+.hero-canvas.is-ready {
+  opacity: 1;
+}
+
+.hero-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--l-line);
+  border-radius: 999px;
+  background: var(--l-surface);
+  box-shadow: var(--l-shadow);
+}
+
+.hero-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--l-muted);
+  cursor: pointer;
+  transition:
+    background-color 180ms ease-out,
+    color 180ms ease-out;
+}
+
+.hero-switch-btn:hover {
+  color: var(--l-ink);
+}
+
+.hero-switch-btn[aria-pressed="true"] {
+  background: var(--l-ink);
+  color: var(--l-ground);
+}
+
+/* Held back briefly so the static cards only appear when the scene is slow or unavailable. */
+.hero-fallback {
+  animation: hero-fallback-in 400ms ease-out 1.6s both;
+}
+
+.hero-fallback.is-shown {
+  animation: none;
+  opacity: 1;
+}
+
+.hero-fallback.is-hidden {
+  animation: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+@keyframes hero-fallback-in {
+  from {
+    opacity: 0;
   }
-  50% {
-    box-shadow:
-      0 0 30px rgba(245, 158, 11, 0.8),
-      0 0 60px rgba(245, 158, 11, 0.5);
+  to {
+    opacity: 1;
   }
 }
 
-@keyframes bounce-slow {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
+.hero-fallback-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7.5rem;
+  aspect-ratio: 5 / 7;
+  border-radius: 0.7rem;
+  background: #fbf4e6;
+  border: 2px solid #2a2f5c;
+  box-shadow: var(--l-shadow);
+  transform-origin: 50% 120%;
+  transform: translate(-50%, -55%) rotate(calc(var(--i) * 16deg));
+  color: #1b1f45;
+  direction: ltr;
 }
 
-.animate-pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
+.dark .hero-fallback-card:not(.is-back) {
+  border-color: #ff7a1a;
 }
 
-.animate-bounce-slow {
-  animation: bounce-slow 2s ease-in-out infinite;
+.hero-fallback-card.is-back {
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgb(245 158 11 / 0.2) 0 2px,
+      transparent 2px 12px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgb(245 158 11 / 0.2) 0 2px,
+      transparent 2px 12px
+    ),
+    linear-gradient(160deg, #262b63, #4a2050);
+  border: 4px solid #fbf4e6;
+  outline: 2px solid var(--l-orange);
+  outline-offset: -9px;
 }
 
-.phone-frame {
+.hero-fallback-rank {
+  position: absolute;
+  inset-block-start: 0.4rem;
+  inset-inline-start: 0.5rem;
+  font-family: Georgia, serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.hero-fallback-suit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: Georgia, serif;
+  font-size: 3rem;
+}
+
+.is-red {
+  color: #d8341a;
+}
+
+.hero-fallback-phone {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: calc(88% - var(--i) * var(--i) * 12%);
+  aspect-ratio: 1170 / 2532;
+  padding: 0.3rem;
+  border-radius: 1.6rem;
+  background: #0f1128;
   box-shadow:
-    inset 0 0 0 2px rgba(255, 255, 255, 0.08),
-    0 25px 50px -12px rgba(0, 0, 0, 0.45);
+    0 0 0 1px #4a5090,
+    var(--l-shadow);
+  transform: translate(calc(-50% + var(--i) * 62%), -50%)
+    rotate(calc(var(--i) * 8deg));
 }
 
-.delay-300 {
-  animation-delay: 0.3s;
+.hero-fallback-phone img {
+  width: 100%;
+  height: 100%;
+  border-radius: 1.3rem;
+  object-fit: cover;
+}
+
+@media (max-width: 1023px) {
+  .hero-body {
+    text-wrap: balance;
+  }
+
+  .hero-backdrop {
+    background:
+      radial-gradient(
+        80% 40% at 50% 80%,
+        var(--l-wash-plum) 0%,
+        transparent 70%
+      ),
+      radial-gradient(
+        60% 25% at 30% 100%,
+        var(--l-wash-orange) 0%,
+        transparent 70%
+      ),
+      var(--l-ground);
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-stage {
+    width: calc(100% + 5rem);
+    height: min(38rem, calc(100svh - 12rem));
+    min-height: 26rem;
+    margin-inline: -2rem -3rem;
+  }
+
+  .hero-fallback-card {
+    width: 10rem;
+  }
 }
 </style>

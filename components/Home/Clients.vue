@@ -1,53 +1,55 @@
 <template>
-    <section
-        class="py-12 lg:py-16 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-2xl relative overflow-hidden">
-        <!-- Background decoration -->
-
-        <div class="container mx-auto px-4 relative z-10">
-            <h2 class="text-2xl sm:text-3xl font-bold text-center leading-[70px] mb-8" data-aos="fade-up" data-aos-duration="400"
-                data-aos-once="true">
-                <p
-                    class="bg-gradient-to-r from-gray-900  to-gray-700 dark:from-amber-400 dark:to-amber-500 bg-clip-text text-transparent">
-                    شركائنا بالنجاح
-        </p>
-            </h2>
-            <div class="flex  items-center justify-center gap-8 ">
-
-                <!-- Zat Logo -->
-                <div class="bg-white   backdrop-blur-sm p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
-                    data-aos="fade-up" data-aos-duration="400" data-aos-delay="200" data-aos-once="true">
-                    <img src="@/assets/images/zat-logo-black.svg" class="w-40 h-40 object-contain " alt="Zat">
-                </div>
-
-
-                <!-- SportMins  Logo -->
-                <div class="bg-white backdrop-blur-sm p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105"
-                    data-aos="fade-up" data-aos-duration="400" data-aos-delay="200" data-aos-once="true">
-                    <img src="@/assets/images/sportMinsLogo.svg" class="w-40 h-40 object-contain " alt="SportMins">
-                </div>
-
-
-            </div>
+  <section id="clients" class="l-section">
+    <div
+      class="l-container grid items-center gap-8 md:grid-cols-[1fr_auto]"
+      data-aos="fade-up"
+      data-aos-once="true"
+    >
+      <h2 class="l-title">شركائنا بالنجاح</h2>
+      <div class="grid grid-cols-2 gap-4 sm:flex sm:gap-6">
+        <div class="p-tile">
+          <img
+            src="@/assets/images/zat-logo-black.svg"
+            alt="زات"
+            width="160"
+            height="160"
+            loading="lazy"
+          />
         </div>
-
-
-    </section>
-    <!-- Partner Description -->
-    <!-- <div class="max-w-2xl text-center" data-aos="fade-up" data-aos-duration="400" data-aos-delay="300"
-        data-aos-once="true">
-        <p class="text-gray-700 dark:text-gray-300 text-lg">
-            نحن فخورون بشراكتنا مع زات، الشريك الاستراتيجي الذي يساعدنا في تقديم أفضل الخدمات لعملائنا
-        </p>
-    </div> -->
+        <div class="p-tile">
+          <img
+            src="@/assets/images/sportMinsLogo.svg"
+            alt="وزارة الرياضة"
+            width="160"
+            height="160"
+            loading="lazy"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
 </template>
 
-<script>
-</script>
-
 <style scoped>
-@media (max-width: 640px) {
-    #clients {
-        border-radius: 1rem;
-    }
+.p-tile {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 1.25rem;
+  border-radius: var(--l-radius-m);
+  border: 1px solid var(--l-line);
+  background: #ffffff;
+}
+
+.p-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+@media (min-width: 640px) {
+  .p-tile {
+    width: 12rem;
+  }
 }
 </style>
