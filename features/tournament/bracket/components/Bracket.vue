@@ -30,7 +30,10 @@ import { VueFlow, type VueFlowStore } from "@vue-flow/core";
 import type { Group } from "@/features/tournament/models/group";
 import { useTournamentBracketStore } from "~/features/tournament/bracket/stores";
 import MatchNode from "./MatchNode.vue";
-import { useLayout } from "~/features/tournament/bracket/composables/useLayout";
+import {
+  resolveBracketDirection,
+  useLayout,
+} from "~/features/tournament/bracket/composables/useLayout";
 import {
   buildBracketExportFilename,
   useExportBracket,
@@ -57,11 +60,13 @@ const allMatches = computed(
   () => tourStore.selectedGroup?.matches ?? [],
 );
 
-const direction = computed(() => {
-  return ((props.group.type.toLowerCase() == "final" && games.value.length > 32) || (loserMatches.value?.length && loserMatches.value.length > 0))
-    ? "LRC"
-    : "LR";
-});
+const direction = computed(() =>
+  resolveBracketDirection(
+    props.group.type,
+    games.value.length,
+    loserMatches.value?.length ?? 0,
+  ),
+);
 
 const OrderedNodes = computed(() => {
   if (matchesTree.value === undefined || loserMatches.value === undefined) {
@@ -265,32 +270,5 @@ html.bracket-obs .bracket-container .vue-flow__edge {
 
 .bracket-flow--obs :deep(.vue-flow__edge) {
   stroke-width: 7px;
-}
-
-.bracket-logo-theme {
-  position: absolute;
-  top: calc(var(--bracket-header-height, 56px) + 8px);
-  left: 16px;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.bracket-logo {
-  width: 80px;
-  pointer-events: none;
-}
-
-.theme-toggle-btn {
-  transition: background 0.2s, color 0.2s;
-  outline: none;
-  cursor: pointer;
-  width: 80px;
-  direction: rtl;
-}
-
-.theme-toggle-btn:focus {
-  box-shadow: 0 0 0 2px #f59e0b66;
 }
 </style>

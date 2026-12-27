@@ -157,7 +157,7 @@
         <span class="truncate">{{ sakkaText }}</span>
       </span>
       <UDropdownMenu
-        v-if="userStore.user && hasStaffOrAdminPrivileges"
+        v-if="canUseAdminActions"
         :items="adminActionItems"
         :popper="{ placement: 'bottom-end' }"
       >
@@ -200,31 +200,10 @@
 
 <script lang="ts" setup>
 import type { Match } from "@/features/tournament/models/group";
-import { useMyAuthStore } from "@/store/Auth";
-import StatusModal from "./StatusModal.vue";
-import EditModal from "./EditModal.vue";
-import MatchTeamPlayersModal from "./MatchTeamPlayersModal.vue";
 import { useMatchNodeShared } from "~/features/tournament/bracket/composables/useMatchNodeShared";
-import type { MatchActionType } from "~/features/tournament/match/types/matchAction.types";
-import { useMatch } from "~/features/tournament/shared/composables/match";
-import { matchManagementErrorDescription } from "~/features/tournament/match/utils/matchManagementError";
+import { useMatchNodeActions } from "~/features/tournament/bracket/composables/useMatchNodeActions";
 
-const refereeWarning = {
-  warningIcon: "i-mdi-account-off-outline",
-  warningTitle: "تأكد من خروج الحكم من التطبيق",
-  warningDescription:
-    "يجب أن يكون الحكم قد خرج من شاشة المباراة في تطبيق قيدها قبل تنفيذ هذا الإجراء، وإلا قد تحدث مشاكل في حالة اللعبة.",
-};
-
-const userStore = useMyAuthStore();
 const props = defineProps<{ data: { match: Match; showLogo?: boolean } }>();
-
-const overlay = useOverlay();
-const toast = useToast();
-
-const route = useRoute();
-const config = useRuntimeConfig();
-const tournamentId = route.params.id?.toString() ?? "";
 
 const match = computed(() => props.data.match);
 
@@ -245,189 +224,27 @@ const {
   themScore,
   usMoshtaraScore,
   themMoshtaraScore,
+  tableText,
+  roundText,
+  timeText,
+  sakkaText,
 } = useMatchNodeShared(match);
 
-const showRefereeIcon = computed(
-  () => hasStaffOrAdminPrivileges.value && props.data.match.referee,
-);
-const canOpenUsTeamPlayers = computed(
-  () =>
-    !!userStore.user &&
-    hasStaffOrAdminPrivileges.value &&
-    !!props.data.match.usTeamId,
-);
-const canOpenThemTeamPlayers = computed(
-  () =>
-    !!userStore.user &&
-    hasStaffOrAdminPrivileges.value &&
-    !!props.data.match.themTeamId,
-);
-
-const openTeamPlayers = (side: "us" | "them") => {
-  const teamId =
-    side === "us" ? props.data.match.usTeamId : props.data.match.themTeamId;
-  const teamName =
-    side === "us" ? props.data.match.usTeamName : props.data.match.themTeamName;
-  const canOpen =
-    side === "us" ? canOpenUsTeamPlayers.value : canOpenThemTeamPlayers.value;
-  if (!canOpen || !teamId || !tournamentId) return;
-
-  overlay
-    .create(MatchTeamPlayersModal, {
-      props: {
-        tournamentId,
-        teamId: String(teamId),
-        teamName,
-      },
-    })
-    .open();
-};
-
-const tableText = computed(() => props.data.match.tableName || "بدون طاولة");
-const roundText = computed(() => props.data.match.roundName || "بدون جولة");
-const timeText = computed(() =>
-  props.data.match.startAt ? formatMatchNodeDateTime(props.data.match.startAt) : "بدون وقت",
-);
-const sakkaText = computed(() => {
-  const count = props.data.match.roundGameSettings?.sakkasCount;
-  if (count == null || count <= 0) return "—";
-  if (count === 1) return "صكة واحدة";
-  if (count === 3) return "3 صكات";
-  if (count === 5) return "5 صكات";
-  return `${count} صكات`;
-});
-
-const openStatusModal = () => {
-  overlay.create(StatusModal, { props: { m: props.data.match } }).open();
-};
-
-const { MatchReset, MatchBack } = useMatch();
-const MatchResetREQ = MatchReset();
-const MatchBackREQ = MatchBack();
-
-const resetConfirmOpen = ref(false);
-const backConfirmOpen = ref(false);
-
-const isResetPending = computed(() => MatchResetREQ.status.value === "pending");
-const isBackPending = computed(() => MatchBackREQ.status.value === "pending");
-
-const openResetConfirm = () => {
-  resetConfirmOpen.value = true;
-};
-
-const openBackConfirm = () => {
-  backConfirmOpen.value = true;
-};
-
-const confirmReset = async () => {
-  await MatchResetREQ.fetchREQ(props.data.match.qydhaGameId);
-  if (MatchResetREQ.status.value === "success") {
-    resetConfirmOpen.value = false;
-  }
-  toast.add({
-    title: MatchResetREQ.status.value === "success" ? "تم الضبط بنجاح" : "خطأ في الضبط",
-    description:
-      MatchResetREQ.status.value === "success"
-        ? undefined
-        : matchManagementErrorDescription(
-            MatchResetREQ.error.value,
-            "حدث خطأ أثناء إعادة الضبط",
-          ),
-    color: MatchResetREQ.status.value === "success" ? "success" : "error",
-  });
-};
-
-const confirmBack = async () => {
-  await MatchBackREQ.fetchREQ(props.data.match.qydhaGameId);
-  if (MatchBackREQ.status.value === "success") {
-    backConfirmOpen.value = false;
-  }
-  toast.add({
-    title: MatchBackREQ.status.value === "success" ? "تم العودة بنجاح" : "خطأ في العودة",
-    description:
-      MatchBackREQ.status.value === "success"
-        ? undefined
-        : matchManagementErrorDescription(
-            MatchBackREQ.error.value,
-            "حدث خطأ أثناء العودة",
-          ),
-    color: MatchBackREQ.status.value === "success" ? "success" : "error",
-  });
-};
-
-const copyClibboard = async () => {
-  try {
-    await navigator.clipboard.writeText(`
-    id:${props.data.match.id}
-    qydhaGameId: ${props.data.match.qydhaGameId}
-    refereeId: ${props.data.match.referee?.id}
-    `);
-    toast.add({
-      title: "Copied!",
-      description: "Match details copied to clipboard",
-      duration: 2000,
-    });
-  } catch (error) {
-    console.error("Failed to copy text to clipboard:", error);
-    toast.add({ title: "Error", description: "Failed to copy to clipboard", color: "error" });
-  }
-};
-
-const onEdit = () => {
-  overlay.create(EditModal, { props: { match: props.data.match } }).open();
-};
-
-const copyStream = async () => {
-  const tableId = props.data.match.tableId;
-  if (!tournamentId || !tableId) {
-    toast.add({
-      title: "Error",
-      description: "لا يمكن نسخ رابط البث بدون البطولة والطاولة",
-      color: "error",
-    });
-    return;
-  }
-
-  try {
-    const base = String(config.public.streamBase).replace(/\/+$/, "");
-    const streamUrl = `${base}/tournament/${tournamentId}/${tableId}/`;
-    await navigator.clipboard.writeText(streamUrl);
-    toast.add({
-      title: "Copied!",
-      description: "Stream URL copied to clipboard",
-      duration: 2000,
-    });
-  } catch (error) {
-    console.error("Failed to copy text to clipboard:", error);
-    toast.add({ title: "Error", description: "Failed to copy to clipboard", color: "error" });
-  }
-};
-
-const runAdminAction = (type: MatchActionType) => {
-  switch (type) {
-    case "edit":
-      onEdit();
-      break;
-    case "reset":
-      openResetConfirm();
-      break;
-    case "back":
-      openBackConfirm();
-      break;
-    case "copy":
-      copyClibboard();
-      break;
-    case "copyStream":
-      copyStream();
-      break;
-  }
-};
-
-const adminActionItems = computed(() => [
-  vm.value.adminActions.map((action) => ({
-    label: action.label,
-    icon: action.icon,
-    onSelect: () => runAdminAction(action.type),
-  })),
-]);
+const {
+  refereeWarning,
+  canUseAdminActions,
+  showRefereeIcon,
+  canOpenUsTeamPlayers,
+  canOpenThemTeamPlayers,
+  openTeamPlayers,
+  openStatusModal,
+  resetConfirmOpen,
+  backConfirmOpen,
+  isResetPending,
+  isBackPending,
+  confirmReset,
+  confirmBack,
+  adminActionItems,
+} = useMatchNodeActions(match, vm, hasStaffOrAdminPrivileges);
 </script>
+

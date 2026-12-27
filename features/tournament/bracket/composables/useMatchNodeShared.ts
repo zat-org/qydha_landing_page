@@ -4,9 +4,9 @@ import { useMatchViewModel } from "~/features/tournament/match/composables/useMa
 import { normalizeMatchState } from "~/features/tournament/match/utils/matchState.utils";
 import { useTournamentBracketStore } from "~/features/tournament/bracket/stores";
 
-const SCORE_VISIBLE_STATES = new Set(["Running", "Paused", "Ended"]);
+export const SCORE_VISIBLE_STATES = new Set(["Running", "Paused", "Ended"]);
 
-function buildTeamDisplay(
+export function buildTeamDisplay(
   match: Match,
   teamName?: string | null,
   hasTeamId?: string | null,
@@ -131,7 +131,30 @@ export function useMatchNodeShared(match: Ref<Match>) {
     return viewModel.secondTeamClasses;
   });
 
+  const tableText = computed(() => match.value.tableName || "بدون طاولة");
+  const roundText = computed(() => match.value.roundName || "بدون جولة");
+  const timeText = computed(() =>
+    match.value.startAt ? formatMatchNodeDateTime(match.value.startAt) : "بدون وقت",
+  );
+  const sakkaText = computed(() => {
+    const count = match.value.roundGameSettings?.sakkasCount;
+    if (count == null || count <= 0) return "—";
+    if (count === 1) return "صكة واحدة";
+    if (count === 3) return "3 صكات";
+    if (count === 5) return "5 صكات";
+    return `${count} صكات`;
+  });
+
+  const sakkaScores = computed(() =>
+    showScore.value ? (liveGame.value?.game.sakkas ?? []) : [],
+  );
+
   return {
+    tableText,
+    roundText,
+    timeText,
+    sakkaText,
+    sakkaScores,
     vm,
     roundOpacityClass,
     requesterMatchClass,
