@@ -64,6 +64,27 @@
             </span>
           </button>
         </UDropdownMenu>
+        <div
+          v-if="canShowBracket"
+          class="bracket-view-toggle mt-2"
+          role="group"
+          aria-label="طريقة عرض الخريطة"
+        >
+          <button
+            type="button"
+            :aria-pressed="!is3DView"
+            @click="setView('2d')"
+          >
+            2D
+          </button>
+          <button
+            type="button"
+            :aria-pressed="is3DView"
+            @click="setView('3d')"
+          >
+            3D
+          </button>
+        </div>
         <UButton
           v-if="tourStore.myMatchId"
           color="primary"
@@ -106,7 +127,20 @@
         v-else-if="canShowBracket"
         class="bracket-page__bracket-wrap relative min-h-0 w-full flex-1"
       >
+        <template v-if="is3DView">
+          <Bracket3D
+            :group="tourStore.selectedGroup!.data"
+            @unavailable="on3DUnavailable"
+          />
+          <div v-if="exportMountActive" class="bracket-export-mount" aria-hidden="true" inert>
+            <Bracket
+              ref="bracketRef"
+              :group="tourStore.selectedGroup!.data"
+            />
+          </div>
+        </template>
         <Bracket
+          v-else
           ref="bracketRef"
           :group="tourStore.selectedGroup!.data"
           :obs-mode="obsMode"
@@ -192,6 +226,7 @@ import UpdateRoundDrawer from "~/features/tournament/group/components/Round/Upda
 import UpdateLevelGameSettingsDrawer from "~/features/tournament/group/components/Round/UpdateLevelGameSettingsDrawer.vue";
 import CreateMatchDrawer from "~/features/tournament/group/components/CreateMatchDrawer.vue";
 import QydhaLogo from "@/assets/images/qydha-logo.svg";
+import AppLoadingState from "~/components/App/AppLoadingState.vue";
 import {
   approvePlanConfirm,
   startTournamentConfirm,
@@ -215,6 +250,22 @@ useHead({
   meta: [{ name: "description", content: "خريطة البطولة" }],
 });
 
+const Bracket3D = defineAsyncComponent({
+  loader: () => import("~/features/tournament/bracket/components/Bracket3D.vue"),
+  loadingComponent: defineComponent({
+    setup: () => () =>
+      h("div", { class: "flex min-h-screen items-center justify-center" }, [
+        h(AppLoadingState, { size: "lg" }),
+      ]),
+  }),
+  delay: 0,
+  onError: (_error, _retry, fail) => {
+    fail();
+    on3DUnavailable();
+  },
+});
+
+const VIEW_QUERY = "view";
 const OBS_MODE_QUERY = "obsMode";
 const THEME_QUERY = "theme";
 const BRACKET_OBS_THEME_KEY = "bracket-overlay-theme";
@@ -252,6 +303,18 @@ const obsMode = computed<boolean>(() =>
   parseObsModeQuery(route.query[OBS_MODE_QUERY]),
 );
 
+const is3DView = computed(
+  () => !obsMode.value && route.query[VIEW_QUERY] === "3d",
+);
+
+function setView(view: "2d" | "3d") {
+  if ((view === "3d") === is3DView.value) return;
+  void router.replace({
+    path: route.path,
+    query: { ...route.query, [VIEW_QUERY]: view === "3d" ? "3d" : undefined },
+  });
+}
+
 const colorMode = useColorMode();
 const isDark = computed(() => colorMode.value === "dark");
 
@@ -270,7 +333,12 @@ function goToObsMode(theme: BracketTheme) {
   localStorage.setItem(BRACKET_OBS_THEME_KEY, theme);
   const resolved = router.resolve({
     path: route.path,
-    query: { ...route.query, [OBS_MODE_QUERY]: "true", [THEME_QUERY]: theme },
+    query: {
+      ...route.query,
+      [VIEW_QUERY]: undefined,
+      [OBS_MODE_QUERY]: "true",
+      [THEME_QUERY]: theme,
+    },
   });
   window.open(resolved.href, "_blank", "noopener,noreferrer");
 }
@@ -509,13 +577,51 @@ const bracketRef = useTemplateRef<{
   exporting: boolean | Ref<boolean>;
 }>("bracketRef");
 
+const exportMountActive = ref(false);
+
 const isBracketExporting = computed(() => {
+  if (exportMountActive.value) return true;
   const exposed = bracketRef.value?.exporting;
   if (typeof exposed === "boolean") return exposed;
   return !!exposed?.value;
 });
 
+function isFlowExporting() {
+  const exposed = bracketRef.value?.exporting;
+  if (typeof exposed === "boolean") return exposed;
+  return !!exposed?.value;
+}
+
+function on3DUnavailable() {
+  setView("2d");
+  toast.add({
+    title: "تعذّر تشغيل العرض ثلاثي الأبعاد",
+    description: "تم الرجوع إلى العرض العادي.",
+    color: "warning",
+  });
+}
+
+async function exportFrom3D(format: BracketExportFormat) {
+  if (exportMountActive.value) return;
+  exportMountActive.value = true;
+  try {
+    await nextTick();
+    // Give the off-screen flow time to measure and fit its nodes.
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    bracketRef.value?.exportBracket(format);
+    while (isFlowExporting()) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  } finally {
+    exportMountActive.value = false;
+  }
+}
+
 function onExportBracket(format: BracketExportFormat) {
+  if (is3DView.value) {
+    void exportFrom3D(format);
+    return;
+  }
   // Fire-and-forget — export runs as a background job inside Bracket.
   bracketRef.value?.exportBracket(format);
 }
@@ -596,6 +702,72 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   min-height: 100vh;
+}
+
+.bracket-logo-theme {
+  position: absolute;
+  top: calc(var(--bracket-header-height, 56px) + 8px);
+  left: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.bracket-logo {
+  width: 80px;
+  pointer-events: none;
+}
+
+.theme-toggle-btn {
+  transition: background 0.2s, color 0.2s;
+  outline: none;
+  cursor: pointer;
+  width: 80px;
+  direction: rtl;
+}
+
+.theme-toggle-btn:focus {
+  box-shadow: 0 0 0 2px #f59e0b66;
+}
+
+.bracket-view-toggle {
+  display: grid;
+  width: 80px;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #111827;
+  direction: ltr;
+}
+
+:global(.dark .bracket-view-toggle) {
+  border-color: #1f2937;
+  background: #111827;
+  color: #ffffff;
+}
+
+.bracket-view-toggle button {
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bracket-view-toggle button[aria-pressed="true"] {
+  background: var(--ui-primary);
+  color: #111827;
+}
+
+.bracket-export-mount {
+  position: fixed;
+  top: 0;
+  left: -200vw;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
 }
 
 .bracket-page--obs {
