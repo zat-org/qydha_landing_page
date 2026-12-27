@@ -79,13 +79,18 @@ export type FinancialStatistics = {
  * Current registered-user counts grouped by completed years and gender.
  * Independent of overview/financial date filters. No timestamp is returned.
  */
+/**
+ * Completed years as of today in Saudi time (UTC+03:00).
+ * Each range includes its lower bound and excludes its upper bound.
+ */
 export type UserAgeCounts = {
-  age0To11: number;
-  age12To17: number;
-  age18To23: number;
-  age24To29: number;
-  age30To39: number;
-  age40To49: number;
+  age0To12: number;
+  age12To18: number;
+  age18To24: number;
+  age24To30: number;
+  age30To40: number;
+  age40To50: number;
+  /** Age 50 and above. */
   age50Plus: number;
   /** Users with no birth date. */
   undetermined: number;

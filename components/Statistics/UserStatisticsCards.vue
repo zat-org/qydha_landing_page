@@ -16,6 +16,9 @@
       <p class="text-3xl font-bold text-gray-900 dark:text-white">
         {{ formatCount(data.registeredUsers) }}
       </p>
+      <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        توزيع العمر والجنس يشمل جميع المستخدمين المسجلين حاليًا، ولا يتأثر بفلتر التاريخ.
+      </p>
     </article>
 
     <section class="space-y-3">
@@ -34,9 +37,21 @@
             >
               <UIcon :name="bucket.icon" class="h-5 w-5" />
             </span>
-            <p class="min-w-0 flex-1 text-sm text-gray-600 dark:text-gray-400">
-              {{ bucket.label }}
-            </p>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm text-gray-600 dark:text-gray-400">
+                <template v-if="bucket.range">
+                  <span class="whitespace-nowrap" :dir="bucket.ltr ? 'ltr' : undefined">{{ bucket.range }}</span>
+                  سنة
+                </template>
+                <template v-else>{{ bucket.label }}</template>
+              </p>
+              <p
+                v-if="bucket.note"
+                class="text-xs text-gray-500 dark:text-gray-400"
+              >
+                {{ bucket.note }}
+              </p>
+            </div>
           </div>
           <p class="text-2xl font-bold text-gray-900 dark:text-white">
             {{ formatCount(bucket.value) }}
@@ -61,9 +76,17 @@
             >
               <UIcon :name="bucket.icon" class="h-5 w-5" />
             </span>
-            <p class="min-w-0 flex-1 text-sm text-gray-600 dark:text-gray-400">
-              {{ bucket.label }}
-            </p>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm text-gray-600 dark:text-gray-400">
+                {{ bucket.label }}
+              </p>
+              <p
+                v-if="bucket.note"
+                class="text-xs text-gray-500 dark:text-gray-400"
+              >
+                {{ bucket.note }}
+              </p>
+            </div>
           </div>
           <p class="text-2xl font-bold text-gray-900 dark:text-white">
             {{ formatCount(bucket.value) }}
@@ -75,7 +98,10 @@
 </template>
 
 <script lang="ts" setup>
-import type { UserStatistics } from "~/models/mainApplicationStatistics";
+import type {
+  UserAgeCounts,
+  UserStatistics,
+} from "~/models/mainApplicationStatistics";
 
 const props = defineProps<{
   data: UserStatistics;
@@ -85,58 +111,48 @@ function formatCount(value: number) {
   return value.toLocaleString("ar-EG");
 }
 
-const ageMetrics = computed(() => [
-  {
-    key: "age0To11",
-    label: "0–11 سنة",
+type Bucket = {
+  key: string;
+  icon: string;
+  value: number;
+  label?: string;
+  range?: string;
+  ltr?: boolean;
+  note?: string;
+};
+
+const AGE_RANGES: Array<{
+  key: Exclude<keyof UserAgeCounts, "undetermined">;
+  range: string;
+  ltr?: boolean;
+}> = [
+  { key: "age0To12", range: "0–12" },
+  { key: "age12To18", range: "12–18" },
+  { key: "age18To24", range: "18–24" },
+  { key: "age24To30", range: "24–30" },
+  { key: "age30To40", range: "30–40" },
+  { key: "age40To50", range: "40–50" },
+  { key: "age50Plus", range: "50+", ltr: true },
+];
+
+const ageMetrics = computed<Bucket[]>(() => [
+  ...AGE_RANGES.map(({ key, range, ltr }) => ({
+    key,
+    range,
+    ltr,
     icon: "i-heroicons-user",
-    value: props.data.ageCounts.age0To11,
-  },
-  {
-    key: "age12To17",
-    label: "12–17 سنة",
-    icon: "i-heroicons-user",
-    value: props.data.ageCounts.age12To17,
-  },
-  {
-    key: "age18To23",
-    label: "18–23 سنة",
-    icon: "i-heroicons-user",
-    value: props.data.ageCounts.age18To23,
-  },
-  {
-    key: "age24To29",
-    label: "24–29 سنة",
-    icon: "i-heroicons-user",
-    value: props.data.ageCounts.age24To29,
-  },
-  {
-    key: "age30To39",
-    label: "30–39 سنة",
-    icon: "i-heroicons-user",
-    value: props.data.ageCounts.age30To39,
-  },
-  {
-    key: "age40To49",
-    label: "40–49 سنة",
-    icon: "i-heroicons-user",
-    value: props.data.ageCounts.age40To49,
-  },
-  {
-    key: "age50Plus",
-    label: "50 سنة فأكثر",
-    icon: "i-heroicons-user",
-    value: props.data.ageCounts.age50Plus,
-  },
+    value: props.data.ageCounts[key],
+  })),
   {
     key: "undetermined",
-    label: "بدون تاريخ ميلاد",
+    label: "غير محدد",
+    note: "بدون تاريخ ميلاد",
     icon: "i-heroicons-question-mark-circle",
     value: props.data.ageCounts.undetermined,
   },
 ]);
 
-const genderMetrics = computed(() => [
+const genderMetrics = computed<Bucket[]>(() => [
   {
     key: "male",
     label: "ذكر",
@@ -151,7 +167,8 @@ const genderMetrics = computed(() => [
   },
   {
     key: "undetermined",
-    label: "بدون جنس مسجل",
+    label: "غير محدد",
+    note: "بدون جنس مسجل",
     icon: "i-heroicons-question-mark-circle",
     value: props.data.genderCounts.undetermined,
   },

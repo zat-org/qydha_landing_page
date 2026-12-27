@@ -62,13 +62,14 @@ export function normalizeUserStatistics(raw: unknown): UserStatistics {
   const age = asRecord(body.ageCounts);
   const gender = asRecord(body.genderCounts);
 
+  // Fall back to the former field names until the revised contract is deployed.
   const ageCounts: UserAgeCounts = {
-    age0To11: toNonNegativeInt(age.age0To11),
-    age12To17: toNonNegativeInt(age.age12To17),
-    age18To23: toNonNegativeInt(age.age18To23),
-    age24To29: toNonNegativeInt(age.age24To29),
-    age30To39: toNonNegativeInt(age.age30To39),
-    age40To49: toNonNegativeInt(age.age40To49),
+    age0To12: toNonNegativeInt(age.age0To12 ?? age.age0To11),
+    age12To18: toNonNegativeInt(age.age12To18 ?? age.age12To17),
+    age18To24: toNonNegativeInt(age.age18To24 ?? age.age18To23),
+    age24To30: toNonNegativeInt(age.age24To30 ?? age.age24To29),
+    age30To40: toNonNegativeInt(age.age30To40 ?? age.age30To39),
+    age40To50: toNonNegativeInt(age.age40To50 ?? age.age40To49),
     age50Plus: toNonNegativeInt(age.age50Plus),
     undetermined: toNonNegativeInt(age.undetermined),
   };
