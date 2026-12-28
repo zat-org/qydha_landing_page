@@ -148,6 +148,13 @@ export function normalizeVetoObsDesign(
   if (d.accentColor.toLowerCase() === "#e10600") {
     d.accentColor = DEFAULT_VETO_OBS_DESIGN.accentColor;
   }
+  // The flat SVG bar ignored this colour; a light start would wash out the 3D bar.
+  if (
+    d.barBgStart.toLowerCase() === "#ededed" &&
+    d.barBgEnd.toLowerCase() === DEFAULT_VETO_OBS_DESIGN.barBgEnd.toLowerCase()
+  ) {
+    d.barBgStart = DEFAULT_VETO_OBS_DESIGN.barBgStart;
+  }
   if (
     d.barBgStart.toLowerCase() === "#000000" &&
     d.barBgEnd.toLowerCase() === "#000000"

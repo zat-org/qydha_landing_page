@@ -4,8 +4,25 @@
     :class="{ 'veto-ticker--preview': preview }"
     :style="rootStyle"
   >
+    <VetoObsScene
+      v-if="sceneMounted && sceneState !== 'failed'"
+      ref="sceneRef"
+      class="veto-ticker__scene"
+      :class="preview ? 'veto-ticker__scene--preview' : 'veto-ticker__scene--obs'"
+      :design="design"
+      :items="orderedItems"
+      :entering="enteringIds"
+      :flashes="flashDirs"
+      :pops="scorePops"
+      :preview="preview"
+      @ready="sceneState = 'ready'"
+      @fail="sceneState = 'failed'"
+    />
     <!-- Figma canvas 1920×96 — all slots use design-space percentages -->
-    <div class="veto-ticker__frame">
+    <div
+      class="veto-ticker__frame"
+      :class="{ 'veto-ticker__frame--hidden': sceneState !== 'failed' }"
+    >
       <img
         class="veto-ticker__bar-bg"
         src="/veto/bar.svg"
@@ -94,7 +111,7 @@
       </div>
     </div>
 
-    <Teleport to="body" :disabled="preview">
+    <Teleport v-if="sceneState === 'failed'" to="body" :disabled="preview">
       <div
         class="veto-ticker__fx"
         :class="{ 'veto-ticker__fx--preview': preview }"
@@ -134,6 +151,17 @@
 <script lang="ts" setup>
 import type { VetoObsDesign } from "~/features/veto/types/obsDesign";
 import type { VetoEntry } from "~/composables/useVetoEntries";
+
+const sceneMounted = ref(false);
+const sceneState = ref<"loading" | "ready" | "failed">("loading");
+const sceneRef = ref<{ isCardOnScreen: (id: string) => boolean } | null>(null);
+const VetoObsScene = defineAsyncComponent({
+  loader: () => import("./VetoObsScene.client.vue"),
+  onError: (_err, _retry, fail) => {
+    sceneState.value = "failed";
+    fail();
+  },
+});
 
 const props = withDefaults(
   defineProps<{
@@ -493,6 +521,9 @@ function dismissFlash(id: string) {
 }
 
 function isCardOnScreen(id: string) {
+  if (sceneState.value === "ready" && sceneRef.value) {
+    return sceneRef.value.isCardOnScreen(id);
+  }
   const wrap = wrapRef.value;
   if (!wrap || !import.meta.client) return false;
   const root = wrap.getBoundingClientRect();
@@ -704,7 +735,7 @@ const rootStyle = computed(() => {
     "--vt-bar-start": d.barBgStart,
     "--vt-bar-end": d.barBgEnd,
     "--rise-end": props.preview
-      ? "9.5rem"
+      ? "232px"
       : "calc(100vh - var(--vt-h, 96px) + 1.5rem)",
   } as Record<string, string>;
 });
@@ -767,6 +798,7 @@ async function measure() {
 let resizeObserver: ResizeObserver | null = null;
 
 onMounted(() => {
+  sceneMounted.value = true;
   prevItems.value = new Map(props.items.map((i) => [i.id, { ...i }]));
   bindAudioUnlock();
   void unlockAudio();
@@ -883,6 +915,29 @@ defineExpose({ demoRise });
   width: 100%;
   height: max(var(--vt-h, 96px), calc(var(--vt-title-box-h) + 12px));
   overflow: visible;
+}
+
+.veto-ticker__frame--hidden {
+  visibility: hidden;
+}
+
+.veto-ticker__frame--hidden .veto-ticker__track--scroll {
+  animation-play-state: paused;
+}
+
+.veto-ticker__scene--obs {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.veto-ticker__scene--preview {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(100% + 240px);
+  z-index: 1;
 }
 
 .veto-ticker__bar-bg {
@@ -1125,7 +1180,7 @@ defineExpose({ demoRise });
   left: 0;
   right: 0;
   bottom: 100%;
-  height: 10rem;
+  height: 240px;
   z-index: 20;
 }
 

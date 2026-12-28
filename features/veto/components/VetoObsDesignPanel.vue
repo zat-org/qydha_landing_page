@@ -47,7 +47,7 @@
             @click="tickerRef?.demoRise()"
           />
         </div>
-        <div class="relative pt-40">
+        <div class="relative pt-60">
           <VetoObsTicker
             ref="tickerRef"
             :design="model"
