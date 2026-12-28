@@ -187,6 +187,10 @@ const fallbackPhones = [
   color: var(--l-ink);
 }
 
+.l-btn--primary {
+  color: #ffffff;
+}
+
 .hero-backdrop {
   background:
     radial-gradient(60% 70% at 26% 52%, var(--l-wash-plum) 0%, transparent 70%),
