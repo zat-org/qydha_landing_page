@@ -315,6 +315,13 @@
         </div>
       </template>
 
+      <template #tournaments>
+        <StatisticsTournamentStatisticsTab
+          ref="tournamentsTabRef"
+          :active="activeTab === 'tournaments'"
+        />
+      </template>
+
       <template #users>
         <div class="pt-6">
           <AppLoadingState
@@ -448,12 +455,6 @@ const router = useRouter();
 
 const emptyTabs = [
   {
-    label: "بطولات",
-    slot: "tournaments",
-    value: "tournaments",
-    icon: "i-mdi-trophy-outline",
-  },
-  {
     label: "ألعاب",
     slot: "games",
     value: "games",
@@ -509,6 +510,14 @@ const tabItems = [
 const validTabs = new Set<StatisticsTab>(tabItems.map((t) => t.value));
 
 const activeTab = ref<StatisticsTab>("general");
+
+type TournamentStatisticsTabExpose = {
+  refresh: () => unknown;
+  isRefreshing: boolean;
+  refreshDisabled: boolean;
+};
+
+const tournamentsTabRef = ref<TournamentStatisticsTabExpose | null>(null);
 
 watch(
   () => route.query.tab,
@@ -689,6 +698,9 @@ const isActiveTabRefreshing = computed(() => {
   if (activeTab.value === "users") {
     return usersPending.value || isFetchingUsers.value;
   }
+  if (activeTab.value === "tournaments") {
+    return tournamentsTabRef.value?.isRefreshing ?? false;
+  }
   return false;
 });
 
@@ -697,6 +709,9 @@ const isActiveTabRefreshDisabled = computed(() => {
     return !rangeEnabled.value;
   }
   if (activeTab.value === "users") return false;
+  if (activeTab.value === "tournaments") {
+    return tournamentsTabRef.value?.refreshDisabled ?? false;
+  }
   return true;
 });
 
@@ -711,6 +726,10 @@ function refreshActiveTab() {
   }
   if (activeTab.value === "users") {
     void refreshUsers();
+    return;
+  }
+  if (activeTab.value === "tournaments") {
+    void tournamentsTabRef.value?.refresh();
   }
 }
 

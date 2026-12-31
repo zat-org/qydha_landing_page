@@ -11,9 +11,15 @@
         <p>{{ items?.toLocaleString() }} مستخدم</p>
       </div>
     </template>
-      <AppLoadingState v-if="usersREQ.status.value == 'pending'" size="lg" />
+      <AppLoadingState v-if="usersREQ.status.value == 'pending' && !rows" size="lg" />
 
-      <UTable v-else  v-model:sorting="sorting" :data="rows" :columns="cols" >
+      <UTable
+        v-else
+        v-model:sorting="sorting"
+        :data="rows"
+        :columns="cols"
+        :sorting-options="{ manualSorting: true }"
+      >
         <template #phone-cell="{ row }">
   
           <p>{{ `${(row.original.phone as string).replace('+', '')}+` }}</p>
@@ -43,9 +49,99 @@
 
 <script lang="ts" setup>
 import type { User } from "~/models/user";
+import type { UsersOrderBy, UsersOrderDirection } from "~/composables/users";
+
 const userApi = useUsers()
 const UButton = resolveComponent('UButton')
 const UBadge = resolveComponent('UBadge')
+
+const COLUMN_ORDER_BY: Record<string, UsersOrderBy> = {
+  username: "Username",
+  expireDate: "SubscriptionDays",
+};
+
+const ORDER_BY_COLUMN: Record<UsersOrderBy, string> = {
+  Username: "username",
+  SubscriptionDays: "expireDate",
+};
+
+function isUsersOrderBy(value: unknown): value is UsersOrderBy {
+  return value === "Username" || value === "SubscriptionDays";
+}
+
+function getErrorStatus(err: unknown): number | undefined {
+  const e = err as {
+    statusCode?: number;
+    status?: number;
+    response?: { status?: number };
+  } | null;
+  return e?.statusCode ?? e?.status ?? e?.response?.status;
+}
+
+function sortingFromQuery(orderBy: unknown, orderDirection: unknown) {
+  if (!isUsersOrderBy(orderBy)) return [];
+  return [
+    {
+      id: ORDER_BY_COLUMN[orderBy],
+      desc: orderDirection === "DESC",
+    },
+  ];
+}
+
+function sortParamsFromSorting(state: { id: string; desc: boolean }[]) {
+  const active = state[0];
+  if (!active) {
+    return {
+      orderBy: undefined as UsersOrderBy | undefined,
+      orderDirection: undefined as UsersOrderDirection | undefined,
+    };
+  }
+  const orderBy = COLUMN_ORDER_BY[active.id];
+  if (!orderBy) {
+    return {
+      orderBy: undefined as UsersOrderBy | undefined,
+      orderDirection: undefined as UsersOrderDirection | undefined,
+    };
+  }
+  return {
+    orderBy,
+    orderDirection: (active.desc ? "DESC" : "ASC") as UsersOrderDirection,
+  };
+}
+
+type SortableColumn = {
+  getIsSorted: () => false | "asc" | "desc";
+  toggleSorting: (desc?: boolean, isMulti?: boolean) => void;
+};
+
+function sortHeader(label: string) {
+  return ({ column }: { column: SortableColumn }) => {
+    const isSorted = column.getIsSorted();
+    const icon =
+      isSorted === "asc"
+        ? "i-heroicons-bars-arrow-up"
+        : isSorted === "desc"
+          ? "i-heroicons-bars-arrow-down"
+          : "i-heroicons-arrows-up-down";
+    const ariaLabel =
+      isSorted === "asc"
+        ? `ترتيب ${label} تصاعدياً`
+        : isSorted === "desc"
+          ? `ترتيب ${label} تنازلياً`
+          : `ترتيب حسب ${label}`;
+    return h(UButton, {
+      color: isSorted ? "primary" : "neutral",
+      variant: "soft",
+      label,
+      trailingIcon: icon,
+      class: "cursor-pointer",
+      "aria-label": ariaLabel,
+      title: ariaLabel,
+      onClick: () =>
+        column.toggleSorting(column.getIsSorted() === "asc", false),
+    });
+  };
+}
 
 // definePageMeta({
 //   keepAlive: true,
@@ -64,15 +160,98 @@ const roleFilter = ref<string>((route.query.role as string) || "User");
 const page = ref(
   (route.query.page ? +route.query.page : 1) || usersREQ.data.value?.currentPage!
 );
-
-await usersREQ.fetchREQ(
-  query.value,
-  page.value,
-  exactSearch.value,
-  roleFilter.value,
-
+const sorting = ref(
+  sortingFromQuery(route.query.orderBy, route.query.orderDirection),
 );
-const items = ref(usersREQ.data.value?.totalCount!);
+const items = ref<number>();
+
+const lastGood = ref<{
+  rows: User[] | undefined;
+  totalCount: number | undefined;
+  search: string;
+  page: number;
+  exact: boolean;
+  role: string;
+  sorting: { id: string; desc: boolean }[];
+} | null>(null);
+const restoringGrid = ref(false);
+
+function rememberSuccessfulGrid() {
+  lastGood.value = {
+    rows: usersREQ.data.value?.items,
+    totalCount: usersREQ.data.value?.totalCount,
+    search: query.value,
+    page: page.value,
+    exact: exactSearch.value,
+    role: roleFilter.value,
+    sorting: sorting.value.map((entry) => ({ ...entry })),
+  };
+}
+
+function restoreLastGoodGrid() {
+  if (!lastGood.value) return;
+  restoringGrid.value = true;
+  query.value = lastGood.value.search;
+  page.value = lastGood.value.page;
+  exactSearch.value = lastGood.value.exact;
+  roleFilter.value = lastGood.value.role;
+  sorting.value = lastGood.value.sorting.map((entry) => ({ ...entry }));
+  items.value = lastGood.value.totalCount;
+  const { orderBy, orderDirection } = sortParamsFromSorting(sorting.value);
+  void router.replace({
+    query: {
+      search: query.value || undefined,
+      page: page.value.toString(),
+      exact: `${exactSearch.value}`,
+      role: roleFilter.value,
+      orderBy: orderBy,
+      orderDirection: orderBy ? orderDirection : undefined,
+    },
+  });
+  nextTick(() => {
+    restoringGrid.value = false;
+  });
+}
+
+async function syncUsersList() {
+  const { orderBy, orderDirection } = sortParamsFromSorting(sorting.value);
+  await router.replace({
+    query: {
+      search: query.value || undefined,
+      page: page.value.toString(),
+      exact: `${exactSearch.value}`,
+      role: roleFilter.value,
+      orderBy: orderBy,
+      orderDirection: orderBy ? orderDirection : undefined,
+    },
+  });
+  await usersREQ.fetchREQ(
+    query.value,
+    page.value,
+    exactSearch.value,
+    roleFilter.value,
+    orderBy,
+    orderDirection,
+  );
+
+  const status = getErrorStatus(usersREQ.error.value);
+  if (usersREQ.error.value) {
+    if (status === 400) {
+      console.error("Invalid users grid filter", usersREQ.error.value);
+      appToast.fromError(usersREQ.error.value, "تعذر تطبيق التصفية");
+    }
+    restoreLastGoodGrid();
+    return;
+  }
+
+  rememberSuccessfulGrid();
+  items.value = usersREQ.data.value?.totalCount;
+}
+
+await syncUsersList();
+if (items.value == null) {
+  items.value = lastGood.value?.totalCount ?? usersREQ.data.value?.totalCount;
+}
 
 
 const copyToClipboard = (text: string) => {
@@ -81,36 +260,20 @@ const copyToClipboard = (text: string) => {
 };
 
 const rows = computed(() => {
-  return usersREQ.data.value?.items;
+  return lastGood.value?.rows ?? usersREQ.data.value?.items;
 });
 const cols = [
   // { accessorKey: "id", header: "#" },
   {
     accessorKey: "username",
-    header: ({ column }: { column: any }) => {
-      const isSorted = column.getIsSorted()
-      return h(UButton, {
-        color: 'neutral',
-        variant: 'ghost',
-        label: 'الاسم',
-        icon: isSorted
-          ? isSorted === 'asc'
-            ? 'i-lucide-arrow-up-narrow-wide'
-            : 'i-lucide-arrow-down-wide-narrow'
-          : 'i-lucide-arrow-up-down',
-        class: '-mx-2.5',
-        onClick: () => column.toggleSorting(column.getIsSorted() === 'asc', false)
-      })
-    },
-    sortingFn: (rowA: any, rowB: any) => {
-      return rowA.original.username.toLowerCase().localeCompare(rowB.original.username.toLowerCase())
-    }
+    header: sortHeader("الاسم"),
   },
-  { accessorKey: "phone", header: "رقم الهاتف" },
-  { accessorKey: "roles", header: "الفئة" },
-  { id: "action", header: "الاجراءات" },
+  { accessorKey: "phone", header: "رقم الهاتف", enableSorting: false },
+  { accessorKey: "roles", header: "الفئة", enableSorting: false },
+  { id: "action", header: "الاجراءات", enableSorting: false },
   {
-    accessorKey: "expireDate", header: "الاشتركات",
+    accessorKey: "expireDate",
+    header: sortHeader("الاشتركات"),
     cell: ({ row }: { row: any }) => {
       return h(UBadge, {
         color: 'neutral',
@@ -124,33 +287,22 @@ const cols = [
 
 ];
 
-const sorting = ref([
-  {
-    id: 'username',
-    desc: false
-  }
-])
-watch([page, query, exactSearch, roleFilter], async (newValue, oldValue) => {
-  if (oldValue[1] !== newValue[1] || oldValue[2] !== newValue[2]|| oldValue[3] !== newValue[3]) {
+watch([page, query, exactSearch, roleFilter, sorting], async (newValue, oldValue) => {
+  if (restoringGrid.value) return;
+
+  const filtersChanged =
+    oldValue[1] !== newValue[1] ||
+    oldValue[2] !== newValue[2] ||
+    oldValue[3] !== newValue[3];
+  const sortChanged =
+    JSON.stringify(oldValue[4]) !== JSON.stringify(newValue[4]);
+  if ((filtersChanged || sortChanged) && page.value !== 1) {
     page.value = 1;
+    return;
   }
 
-  await router.replace({
-    query: {
-      search: query.value || undefined,
-      page: page.value.toString(),
-      exact: `${exactSearch.value}`,
-      role: roleFilter.value,
-    },
-  });
-  await usersREQ.fetchREQ(
-    query.value,
-    page.value,
-    exactSearch.value,
-    roleFilter.value
-  );
-  items.value = usersREQ.data.value?.totalCount!;
-},);
+  await syncUsersList();
+}, { deep: true });
 
 const roleOptions = [
   { value: "SuperAdmin", label: "الادمن" },

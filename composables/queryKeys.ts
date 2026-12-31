@@ -37,6 +37,8 @@ export const appKeys = {
   financialStatistics: (params?: unknown) =>
     ["statistics", "financial", params ?? {}] as const,
   userStatistics: ["statistics", "users"] as const,
+  tournamentRangeStatistics: (params?: unknown) =>
+    ["statistics", "tournaments", params ?? {}] as const,
 
   tournaments: {
     root: ["tournaments"] as const,

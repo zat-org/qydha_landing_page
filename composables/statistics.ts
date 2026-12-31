@@ -2,17 +2,32 @@ import type {
   DailyStatistics,
   DailyStatisticsParams,
   FinancialStatistics,
+  StatisticsRangePreset,
+  TournamentRangeStatistics,
+  TournamentRangeStatisticsParams,
   UserAgeCounts,
   UserGenderCounts,
   UserStatistics,
 } from "~/models/mainApplicationStatistics";
 import { useAppQuery } from "~/composables/query/useAppQuery";
 import { appKeys } from "~/composables/queryKeys";
+import { STATISTICS_REPORTING_TIMEZONE } from "~/utils/statisticsDates";
 import type { MaybeRefOrGetter } from "vue";
 
 const OVERVIEW_STATISTICS_PATH = "/statistics/overview";
 const FINANCIAL_STATISTICS_PATH = "/statistcs/financial";
 const USER_STATISTICS_PATH = "/statistics/users";
+const TOURNAMENT_RANGE_STATISTICS_PATH = "/statistics/tournaments";
+
+const STATISTICS_RANGE_PRESETS = new Set<StatisticsRangePreset>([
+  "yesterday",
+  "last7Days",
+  "last30Days",
+  "previousMonth",
+  "yearToDate",
+  "lifeTime",
+  "custom",
+]);
 
 function toNonNegativeInt(value: unknown): number {
   const n = Number(value);
@@ -132,6 +147,94 @@ export function useUserStatistics(options?: {
     queryFn: async () => {
       const response = await $api(USER_STATISTICS_PATH);
       return normalizeUserStatistics(response);
+    },
+    unwrap: false,
+    enabled: options?.enabled,
+  });
+}
+
+function pickRaw(
+  source: Record<string, unknown>,
+  camel: string,
+): unknown {
+  const pascal = camel.charAt(0).toUpperCase() + camel.slice(1);
+  return source[camel] ?? source[pascal];
+}
+
+function pickCount(source: Record<string, unknown>, camel: string): number {
+  const raw = pickRaw(source, camel);
+  if (raw === undefined || raw === null || raw === "") return 0;
+  return toNonNegativeInt(raw);
+}
+
+function pickString(
+  source: Record<string, unknown>,
+  camel: string,
+  fallback = "",
+): string {
+  const raw = pickRaw(source, camel);
+  return typeof raw === "string" && raw ? raw : fallback;
+}
+
+function pickPreset(source: Record<string, unknown>): StatisticsRangePreset {
+  const raw = pickRaw(source, "preset");
+  if (
+    typeof raw === "string" &&
+    STATISTICS_RANGE_PRESETS.has(raw as StatisticsRangePreset)
+  ) {
+    return raw as StatisticsRangePreset;
+  }
+  return "custom";
+}
+
+/**
+ * Preserves null for median — never coerces missing/null to 0.
+ * Returns a finite number when present and valid; otherwise null.
+ */
+function pickNullableMedian(
+  source: Record<string, unknown>,
+): number | null {
+  const raw = pickRaw(source, "medianMatchDurationMinutes");
+  if (raw === undefined || raw === null || raw === "") return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function normalizeTournamentRangeStatistics(
+  raw: unknown,
+): TournamentRangeStatistics {
+  const body = unwrapStatisticsBody(raw);
+
+  return {
+    preset: pickPreset(body),
+    from: pickString(body, "from"),
+    to: pickString(body, "to"),
+    timeZone: pickString(body, "timeZone", STATISTICS_REPORTING_TIMEZONE),
+    finishedTournamentsCount: pickCount(body, "finishedTournamentsCount"),
+    participantTeamsCount: pickCount(body, "participantTeamsCount"),
+    withdrawnTeamsBeforeFirstMatchCount: pickCount(
+      body,
+      "withdrawnTeamsBeforeFirstMatchCount",
+    ),
+    absentTeamsCount: pickCount(body, "absentTeamsCount"),
+    medianMatchDurationMinutes: pickNullableMedian(body),
+    openRefereeChatEventsCount: pickCount(body, "openRefereeChatEventsCount"),
+  };
+}
+
+export function useTournamentRangeStatistics(
+  params: MaybeRefOrGetter<TournamentRangeStatisticsParams>,
+  options?: { enabled?: MaybeRefOrGetter<boolean> },
+) {
+  const { $api } = useNuxtApp();
+
+  return useAppQuery<TournamentRangeStatistics>({
+    queryKey: () => appKeys.tournamentRangeStatistics(toValue(params)),
+    queryFn: async () => {
+      const response = await $api(TOURNAMENT_RANGE_STATISTICS_PATH, {
+        query: toValue(params),
+      });
+      return normalizeTournamentRangeStatistics(response);
     },
     unwrap: false,
     enabled: options?.enabled,

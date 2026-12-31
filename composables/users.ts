@@ -30,6 +30,9 @@ type UsersPage = {
   totalPages: number;
 };
 
+export type UsersOrderBy = "Username" | "SubscriptionDays";
+export type UsersOrderDirection = "ASC" | "DESC";
+
 export const useUsers = () => {
   const { $api } = useNuxtApp();
 
@@ -38,6 +41,8 @@ export const useUsers = () => {
     const pageNumber = ref();
     const exactSearch = ref(false);
     const roleFilter = ref();
+    const orderBy = ref<UsersOrderBy | undefined>();
+    const orderDirection = ref<UsersOrderDirection | undefined>();
 
     const { data, pending, error, refresh, status, load } =
       useAppOnDemandQuery<UsersPage>({
@@ -47,6 +52,8 @@ export const useUsers = () => {
             pageNumber: pageNumber.value,
             exactSearch: exactSearch.value,
             role: roleFilter.value,
+            orderBy: orderBy.value,
+            orderDirection: orderDirection.value,
           }),
         ),
         queryFn: () =>
@@ -56,6 +63,12 @@ export const useUsers = () => {
               pageNumber: pageNumber.value,
               Matching: exactSearch.value ? "Exact" : "Like",
               Role: roleFilter.value,
+              ...(orderBy.value
+                ? {
+                    OrderBy: orderBy.value,
+                    OrderDirection: orderDirection.value ?? "ASC",
+                  }
+                : {}),
             },
           }),
       });
@@ -65,6 +78,8 @@ export const useUsers = () => {
       _pageNumber?: number,
       _exactSearch: boolean = false,
       _roleFilter: string = "User",
+      _orderBy?: UsersOrderBy | null,
+      _orderDirection?: UsersOrderDirection | null,
     ) => {
       searchtoken.value = search_token;
       if (_pageNumber) {
@@ -72,6 +87,12 @@ export const useUsers = () => {
       }
       exactSearch.value = _exactSearch;
       roleFilter.value = _roleFilter;
+      orderBy.value = _orderBy || undefined;
+      orderDirection.value = _orderBy
+        ? _orderDirection === "DESC"
+          ? "DESC"
+          : "ASC"
+        : undefined;
       await load();
     };
 

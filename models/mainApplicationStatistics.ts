@@ -61,6 +61,39 @@ export type DailyStatisticsParams =
   | { from: string; to: string };
 
 /**
+ * Response from `GET /statistics/tournaments`.
+ * Range metadata is independent of overview/financial daily-statistics dates —
+ * always display the returned `from`/`to`/`preset`.
+ * Tournaments qualify by Finished state and latest scheduled place end date
+ * in Saudi time (`Etc/GMT-3`).
+ */
+export type TournamentRangeStatistics = {
+  preset: StatisticsRangePreset;
+  /** Inclusive start date (YYYY-MM-DD) in the reporting timezone. */
+  from: string;
+  /** Inclusive end date (YYYY-MM-DD) in the reporting timezone. */
+  to: string;
+  /** Reporting timezone for day boundaries; typically `Etc/GMT-3`. */
+  timeZone: string;
+  /** Finished tournaments whose scheduled end date falls in the range. */
+  finishedTournamentsCount: number;
+  /** Teams registered in the selected tournaments. */
+  participantTeamsCount: number;
+  withdrawnTeamsBeforeFirstMatchCount: number;
+  absentTeamsCount: number;
+  /**
+   * Median across qualifying matches from all selected tournaments,
+   * excluding withdrawn matches. Null when there are no qualifying matches.
+   * Never treat as 0.
+   */
+  medianMatchDurationMinutes: number | null;
+  openRefereeChatEventsCount: number;
+};
+
+/** Same query shape as overview/financial: a named preset or a complete custom range. */
+export type TournamentRangeStatisticsParams = DailyStatisticsParams;
+
+/**
  * Counts from `GET /statistcs/financial`.
  * Distinct users with premium active at any time in the selected range.
  * Source counts can overlap when a user qualifies through multiple grant
